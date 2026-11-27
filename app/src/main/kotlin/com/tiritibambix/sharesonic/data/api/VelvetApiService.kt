@@ -21,6 +21,10 @@ import com.tiritibambix.sharesonic.data.api.models.NativeSearchRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchResponse
 import com.tiritibambix.sharesonic.data.api.models.ScrobbleFilepathRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetLoginRequest
+import com.tiritibambix.sharesonic.data.api.models.VelvetPairStartResponse
+import com.tiritibambix.sharesonic.data.api.models.VelvetPairStatusResponse
+import com.tiritibambix.sharesonic.data.api.models.VelvetUserSettingsRequest
+import com.tiritibambix.sharesonic.data.api.models.VelvetUserSettingsResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetLoginResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetRandomSongsRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetRandomSongsResponse
@@ -49,6 +53,27 @@ interface VelvetApiService {
     /** Refresh the JWT — call on boot to get a token signed by the current server secret. */
     @GET("api/v1/auth/refresh")
     suspend fun refreshToken(@Header("x-access-token") token: String): VelvetRefreshResponse
+
+    /** Start a cross-device pairing: this device shows the returned code. No auth. */
+    @POST("api/v1/auth/pair/start")
+    suspend fun pairStart(): VelvetPairStartResponse
+
+    /** Poll until another signed-in device approves the code. No auth. */
+    @GET("api/v1/auth/pair/status")
+    suspend fun pairStatus(@Query("pairId") pairId: String): VelvetPairStatusResponse
+
+    // ── Cross-device session ──────────────────────────────────────────────────
+
+    /** The user's server-stored preferences and queue. */
+    @GET("api/v1/user/settings")
+    suspend fun getUserSettings(@Header("x-access-token") token: String): VelvetUserSettingsResponse
+
+    /** Merged write — sending only `queue` leaves the web player's prefs alone. */
+    @POST("api/v1/user/settings")
+    suspend fun saveUserSettings(
+        @Header("x-access-token") token: String,
+        @Body request: VelvetUserSettingsRequest
+    ): okhttp3.ResponseBody
 
     // ── File explorer ─────────────────────────────────────────────────────────
 

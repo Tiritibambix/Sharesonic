@@ -45,6 +45,12 @@
     <string name="server_testing">Probando…</string>
     <string name="server_test_success">Conexión exitosa</string>
     <string name="server_test_failure">Error de conexión: %1$s</string>
+    <string name="server_pair_start">Iniciar sesión desde otro dispositivo</string>
+    <string name="server_pair_starting">Solicitando un código al servidor…</string>
+    <string name="server_pair_instructions">Introduce este código en Velvet en un dispositivo que ya haya iniciado sesión.</string>
+    <string name="resume_offer_title">¿Reanudar desde otro dispositivo?</string>
+    <string name="resume_offer_message">Lo dejaste en %1$s. ¿Cargar esa cola aquí?</string>
+    <string name="resume_offer_confirm">Reanudar</string>
 
     <string name="theme_title">Tema</string>
     <string name="theme_intro">Velvet es el tema predeterminado. Las 5 paletas provienen de Velvet.</string>

@@ -45,6 +45,12 @@
     <string name="server_testing">테스트 중…</string>
     <string name="server_test_success">연결 성공</string>
     <string name="server_test_failure">연결 실패: %1$s</string>
+    <string name="server_pair_start">다른 기기에서 로그인</string>
+    <string name="server_pair_starting">서버에 코드를 요청하는 중…</string>
+    <string name="server_pair_instructions">이미 로그인한 기기의 Velvet에서 이 코드를 입력하세요.</string>
+    <string name="resume_offer_title">다른 기기에서 이어서 재생할까요?</string>
+    <string name="resume_offer_message">%1$s 에서 중단했습니다. 이 대기열을 여기에 불러올까요?</string>
+    <string name="resume_offer_confirm">이어서 재생</string>
 
     <string name="theme_title">테마</string>
     <string name="theme_intro">Velvet가 기본 테마입니다. 5가지 팔레트는 Velvet에서 가져왔습니다.</string>

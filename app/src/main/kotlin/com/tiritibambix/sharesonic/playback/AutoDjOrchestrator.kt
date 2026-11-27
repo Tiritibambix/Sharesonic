@@ -29,7 +29,7 @@ import kotlin.random.Random
  * Both read the same persistent flag ([SettingsRepository.autoDjEnabled]) and
  * tunables ([SettingsRepository.autoDjSettings]).
  *
- * ## Soft-scoring architecture (ported from Velvet v0.4.0 / v0.3.22)
+ * ## Soft-scoring architecture (ported from Velvet, aligned with v0.10.5)
  *
  * The old design sent hard filters (BPM window, Camelot keys, genre) to the
  * server and escalated through fallback tiers. This mirrors Velvet's redesign:
@@ -41,11 +41,19 @@ import kotlin.random.Random
  * candidate's score; nothing but the hard filters and the client-side keyword
  * filter can exclude a song.
  *
- * Scoring weights (when Last.fm similar-artist data exists):
+ * Scoring weights (when the similar-artists source has data for the artist):
  *   similar-artist 35% · BPM 25% · genre 13% · harmonic 7% · year 10% · diversity 10%.
  * When there's no similar-artist data the 35% is redistributed proportionally
  * into BPM/genre/harmonic. A hard artist-repeat floor (last 3 played artists)
  * sits on top of the scoring as the only artist-based exclusion.
+ *
+ * Three session anchors keep one odd track from steering the rest of the run:
+ * BPM and year blend 60% the current track with 40% a rolling average, and the
+ * **genre anchor** is the family dominating the manually started song (counted
+ * twice) plus the last 8 picks. All three re-seed when the user starts a song by
+ * hand. A similar-artist lookup that comes back empty mid-session **keeps the
+ * last list that worked** rather than dropping the scope, which otherwise sent
+ * the next pick anywhere in the library with no way back.
  *
  * Volatile session state (ignore list, artist history, anchors, similar cache)
  * is per-instance — losing it on an app kill is fine; the server re-explores.
@@ -81,12 +89,22 @@ class AutoDjOrchestrator(
     @Volatile
     private var lastPickFree: Boolean = false
 
+    /** Genre family of the last manually started song — seeds the genre anchor. */
+    @Volatile
+    private var seedFamily: String? = null
+
+    /** Genre family of the last [FAMILY_WINDOW] DJ picks — the rest of the anchor. */
+    private val familyHistory = ArrayDeque<String>()
+
     /** Per-artist Last.fm similar-artist cache (artist → response) so alternating
      *  artists don't re-hit the server on every fetch. Cleared by [reset]. */
     private val similarCache = mutableMapOf<String, SimilarArtistsResponse>()
     /** Similar-artist data in effect for the current fetch. */
     private var similarArtists: List<String> = emptyList()
     private var variantRankMap: Map<String, Int> = emptyMap()
+    /** Artist the list in [similarArtists] actually came from. Differs from the
+     *  current artist when the list was kept after a miss (see [fetchNext]). */
+    private var similarSource: String = ""
 
     /** Repository (and its OkHttp connection pool) reused across fetches; rebuilt
      *  only when the server URL changes, so Auto-DJ doesn't open a fresh TCP+TLS
@@ -101,6 +119,17 @@ class AutoDjOrchestrator(
      * sized from [AutoDjSettings.artistCooldown] at fetch time.
      */
     fun onTrackChanged(track: EntryDto, cooldownSize: Int) {
+        // A song this orchestrator queued is a DJ pick; anything else was started
+        // by hand. Velvet re-seeds the session on a manual start so one deliberate
+        // choice sets the direction instead of the anchors dragging the old one
+        // along (`!s?._dj` in the web player).
+        if (track.id.isNotBlank() && track.id !in recentPaths) {
+            seedFamily = genreFamilyOf(track)
+            bpmHistory.clear()
+            yearHistory.clear()
+            familyHistory.clear()
+            lastPickFree = false
+        }
         val artist = track.artist?.takeIf { it.isNotBlank() } ?: return
         pushArtistHistory(artist)
     }
@@ -117,6 +146,9 @@ class AutoDjOrchestrator(
         similarCache.clear()
         similarArtists = emptyList()
         variantRankMap = emptyMap()
+        similarSource = ""
+        seedFamily = null
+        familyHistory.clear()
     }
 
     private fun repoFor(url: String): VelvetRepository {
@@ -168,11 +200,28 @@ class AutoDjOrchestrator(
                     similarCache[artist] = fetched
                     fetched
                 }
-                similarArtists = data.artists
-                variantRankMap = data.variantRankMap
+                if (data.artists.isNotEmpty()) {
+                    similarArtists = data.artists
+                    variantRankMap = data.variantRankMap
+                    similarSource = artist
+                } else {
+                    // The source knows nothing about this artist. Mid-session, keep
+                    // steering by the last artist that DID have a list (Velvet's
+                    // `_djNoSimilarFor`): without this one obscure pick drops the
+                    // similar-artist scope, the next pick comes from anywhere in the
+                    // library and Auto-DJ rarely finds its way back. Only a song the
+                    // user started by hand starts fresh.
+                    val currentIsDjPick = current.id.isNotBlank() && current.id in recentPaths
+                    if (!(currentIsDjPick && similarArtists.isNotEmpty())) {
+                        similarArtists = emptyList()
+                        variantRankMap = emptyMap()
+                        similarSource = ""
+                    }
+                }
             } else {
                 similarArtists = emptyList()
                 variantRankMap = emptyMap()
+                similarSource = ""
             }
 
             // ── Hard scope only — NO bpm/key/genre (those are scored client-side) ─
@@ -214,6 +263,7 @@ class AutoDjOrchestrator(
             lastPickFree = pick.bpm == null
             pick.bpm?.let { pushBpmHistory(it.roundToInt()) }
             pick.year?.let { pushYearHistory(it) }
+            genreFamilyOf(pick)?.let { pushFamilyHistory(it) }
             pick.id.takeIf { it.isNotBlank() }?.let { rememberPath(it) }
             pick.artist?.takeIf { it.isNotBlank() }?.let { pushArtistHistory(it) }
 
@@ -256,7 +306,7 @@ class AutoDjOrchestrator(
         }
 
         // Precompute the current-track references once for the whole batch.
-        val ref = ScoringRef.from(current, bpmAnchor(), yearAnchor(), lastPickFree)
+        val ref = ScoringRef.from(current, bpmAnchor(), yearAnchor(), lastPickFree, genreAnchor())
 
         var best: EntryDto? = null
         var bestScore = Double.NEGATIVE_INFINITY
@@ -276,9 +326,19 @@ class AutoDjOrchestrator(
         val camelot: String?,
         val neighbours: Set<String>,
         val genreRaw: String?,
+        /** Genre family of the current track, or null when it has no genre at all. */
+        val genreFamily: String?,
+        /** Dominant family of the session, or null before anything is known. */
+        val genreAnchor: String?,
     ) {
         companion object {
-            fun from(current: EntryDto?, bpmAnchor: Int?, yearAnchor: Int?, lastPickFree: Boolean): ScoringRef {
+            fun from(
+                current: EntryDto?,
+                bpmAnchor: Int?,
+                yearAnchor: Int?,
+                lastPickFree: Boolean,
+                genreAnchor: String?,
+            ): ScoringRef {
                 val curBpm = current?.bpm?.roundToInt()
                 val bpmBlend = when {
                     curBpm != null && bpmAnchor != null && !lastPickFree ->
@@ -297,6 +357,8 @@ class AutoDjOrchestrator(
                     camelot = camelot,
                     neighbours = CamelotWheel.neighbours(camelot),
                     genreRaw = current?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                    genreFamily = genreFamilyOf(current),
+                    genreAnchor = genreAnchor,
                 )
             }
         }
@@ -336,7 +398,7 @@ class AutoDjOrchestrator(
         // ── Genre — user whitelist/blacklist blended with continuity matrix ────
         val candGenreRaw = song.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")
         val filterScore = genreFilterScore(candGenreRaw, autoDj)
-        val contScore = genreCompatScore(ref.genreRaw, candGenreRaw)
+        val contScore = genreContinuityScore(ref, song, candGenreRaw)
         score += wGenre * (if (filterScore != null) 0.6 * filterScore + 0.4 * contScore else contScore)
 
         // ── Similar-artist / Last.fm rank ──────────────────────────────────────
@@ -398,6 +460,27 @@ class AutoDjOrchestrator(
     }
 
     /**
+     * Genre continuity for a candidate: 60% the current song, 40% the session
+     * anchor; the anchor alone when the current song has no genre at all. Port of
+     * the web player's `_djGenreContinuityScore` — without the anchor a single
+     * untagged or off-genre track would decide the direction on its own.
+     */
+    private fun genreContinuityScore(ref: ScoringRef, cand: EntryDto, candGenreRaw: String?): Double {
+        val candFamily = genreFamilyOf(cand)
+        val curScore = when {
+            // Exact same genre tag always wins, whatever the families say.
+            !ref.genreRaw.isNullOrBlank() && !candGenreRaw.isNullOrBlank() &&
+                ref.genreRaw.lowercase() == candGenreRaw.lowercase() -> 1.0
+            ref.genreFamily == null || candFamily == null -> 0.6
+            else -> genreCatCompat(ref.genreFamily, candFamily)
+        }
+        val anchor = ref.genreAnchor
+        if (anchor == null || candFamily == null) return curScore
+        val anchored = genreCatCompat(anchor, candFamily)
+        return if (ref.genreFamily != null) 0.6 * curScore + 0.4 * anchored else anchored
+    }
+
+    /**
      * Explicit user genre whitelist/blacklist as a soft 0..1 score (never a hard
      * block). Null when no filter is configured — caller falls back to continuity.
      */
@@ -420,6 +503,25 @@ class AutoDjOrchestrator(
     private fun bpmAnchor(): Int? = bpmHistory.takeIf { it.isNotEmpty() }?.let { (it.sum().toDouble() / it.size).roundToInt() }
     private fun yearAnchor(): Int? = yearHistory.takeIf { it.isNotEmpty() }?.let { (it.sum().toDouble() / it.size).roundToInt() }
 
+    /**
+     * Session genre anchor: the family that dominates the manually started song
+     * (counted twice) and the last [FAMILY_WINDOW] DJ picks. Like the BPM and year
+     * anchors it stops one off-genre or untagged pick from steering the session.
+     */
+    private fun genreAnchor(): String? {
+        val recent = buildList {
+            seedFamily?.let { add(it); add(it) }
+            addAll(familyHistory)
+        }
+        if (recent.isEmpty()) return null
+        return recent.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    }
+
+    private fun pushFamilyHistory(family: String) {
+        familyHistory.addLast(family)
+        while (familyHistory.size > FAMILY_WINDOW) familyHistory.removeFirst()
+    }
+
     private fun pushBpmHistory(bpm: Int) { bpmHistory.addLast(bpm); while (bpmHistory.size > ANCHOR_WINDOW) bpmHistory.removeFirst() }
     private fun pushYearHistory(year: Int) { yearHistory.addLast(year); while (yearHistory.size > ANCHOR_WINDOW) yearHistory.removeFirst() }
 
@@ -438,6 +540,8 @@ class AutoDjOrchestrator(
     companion object {
         /** Rolling window for the BPM/year anchor averages (webapp: 8). */
         private const val ANCHOR_WINDOW = 8
+        /** DJ picks kept for the session genre anchor (webapp: last 8). */
+        private const val FAMILY_WINDOW = 8
         /** Diversity scoring window (webapp DJ_ARTIST_COOLDOWN). */
         private const val DIVERSITY_WINDOW = 15
         /** Never repeat the same artist within this many picks (webapp DJ_ARTIST_HARD_FLOOR). */
@@ -513,18 +617,20 @@ class AutoDjOrchestrator(
             a.isNotEmpty() && b.isNotEmpty() && a.any { it in b }
 
         /**
-         * Genre-compatibility continuity score (0..1) — ported from the Velvet
-         * web player's `_djGenreCompatScore`. Same genre 1.0, same category 0.9,
-         * cross-category from a curated matrix, missing data neutral.
+         * Genre family of a song: the one the server attached when an admin has
+         * approved genre-family rules, else a keyword match on the genre tag.
+         * Null when the song carries no genre at all.
          */
-        fun genreCompatScore(curGenre: String?, candGenre: String?): Double {
-            if (curGenre.isNullOrBlank() || candGenre.isNullOrBlank()) return 0.6
-            val lc1 = curGenre.lowercase(); val lc2 = candGenre.lowercase()
-            if (lc1 == lc2) return 1.0
-            val c1 = genreCategory(lc1); val c2 = genreCategory(lc2)
-            if (c1 == c2) return 0.9
-            return GENRE_MATRIX["$c1→$c2"] ?: 0.5
+        fun genreFamilyOf(song: EntryDto?): String? {
+            song ?: return null
+            song.genreFamily?.takeIf { it.isNotBlank() }?.let { return it }
+            val raw = song.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: return null
+            return genreCategory(raw.lowercase())
         }
+
+        /** Family-to-family compatibility (web player's `_djGenreCatCompat`). */
+        fun genreCatCompat(c1: String, c2: String): Double =
+            if (c1 == c2) 0.9 else GENRE_MATRIX["$c1→$c2"] ?: 0.5
 
         private fun genreCategory(g: String): String = when {
             g.contains("ambient") || g.contains("chillout") || g.contains("downtempo") || g.contains("new age") -> "ambient"

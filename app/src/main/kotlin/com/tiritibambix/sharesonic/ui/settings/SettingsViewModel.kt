@@ -3,6 +3,7 @@ package com.tiritibambix.sharesonic.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tiritibambix.sharesonic.data.PairPoll
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.VelvetClient
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 sealed interface ConnectionState {
@@ -22,6 +25,21 @@ sealed interface ConnectionState {
     data object Testing : ConnectionState
     data object Success : ConnectionState
     data class Failure(val message: String) : ConnectionState
+}
+
+/**
+ * Cross-device sign-in: this device shows a short code, a device already signed
+ * in approves it, and the session lands here. Spares anyone typing a password
+ * with a TV remote.
+ */
+sealed interface PairingState {
+    data object Idle : PairingState
+    data object Starting : PairingState
+    /** Showing [code] and polling. */
+    data class Waiting(val code: String) : PairingState
+    /** Approved and saved; the caller navigates on. */
+    data object Approved : PairingState
+    data class Failure(val message: String) : PairingState
 }
 
 class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
@@ -127,6 +145,90 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
         }
     }
 
+    // ── Cross-device pairing ──────────────────────────────────────────────────
+
+    private val _pairingState = MutableStateFlow<PairingState>(PairingState.Idle)
+    val pairingState: StateFlow<PairingState> = _pairingState
+
+    /** The polling loop, so leaving the screen or cancelling stops it. */
+    private var pairingJob: Job? = null
+
+    /**
+     * Ask the server for a pairing code and poll until it is approved. The
+     * approved answer carries a full session, so it is saved exactly like a
+     * successful sign-in; [serverUrl] is persisted with it because the user never
+     * reaches the normal save button on this path.
+     */
+    fun startPairing(serverUrl: String) {
+        pairingJob?.cancel()
+        _pairingState.update { PairingState.Starting }
+        pairingJob = viewModelScope.launch {
+            val url = serverUrl.trim()
+            val api = try {
+                VelvetClient.build(url)
+            } catch (e: IllegalArgumentException) {
+                _pairingState.update { PairingState.Failure("Invalid URL — must start with http:// or https://") }
+                return@launch
+            }
+            val velvet = VelvetRepository(api)
+            val (pairId, code) = when (val r = velvet.pairStart()) {
+                is Result.Success -> r.data
+                is Result.Error -> {
+                    _pairingState.update { PairingState.Failure(r.message) }
+                    return@launch
+                }
+            }
+            _pairingState.update { PairingState.Waiting(code) }
+
+            // The server expires a code after five minutes; stop a little after
+            // that rather than polling a dead pairing forever.
+            val deadline = System.currentTimeMillis() + PAIRING_TIMEOUT_MS
+            while (System.currentTimeMillis() < deadline) {
+                delay(PAIRING_POLL_MS)
+                when (val r = velvet.pairStatus(pairId)) {
+                    is Result.Success -> when (val poll = r.data) {
+                        is PairPoll.Approved -> {
+                            repo.save(
+                                ServerSettings(
+                                    serverUrl = url,
+                                    username  = poll.username,
+                                    // Pairing never reveals a password; the stored
+                                    // token is the credential from here on.
+                                    password  = "",
+                                    jwtToken  = poll.token,
+                                )
+                            )
+                            if (poll.vpaths.isNotEmpty()) repo.saveVpaths(poll.vpaths)
+                            _pairingState.update { PairingState.Approved }
+                            return@launch
+                        }
+                        PairPoll.Expired -> {
+                            _pairingState.update { PairingState.Failure("The code expired — start again") }
+                            return@launch
+                        }
+                        PairPoll.Pending -> Unit
+                    }
+                    // A transient network blip must not kill a pairing the user is
+                    // half way through approving; keep polling until the deadline.
+                    is Result.Error -> Unit
+                }
+            }
+            _pairingState.update { PairingState.Failure("The code expired — start again") }
+        }
+    }
+
+    /** Stop polling and drop the code (user left the pairing box). */
+    fun cancelPairing() {
+        pairingJob?.cancel()
+        pairingJob = null
+        _pairingState.update { PairingState.Idle }
+    }
+
+    override fun onCleared() {
+        pairingJob?.cancel()
+        super.onCleared()
+    }
+
     /** POST /api/v1/login — stores the token and vpaths on success. */
     fun testConnection(serverUrl: String, username: String, password: String) {
         _connectionState.update { ConnectionState.Testing }
@@ -153,6 +255,9 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
         }
     }
 }
+
+private const val PAIRING_POLL_MS = 2_000L
+private const val PAIRING_TIMEOUT_MS = 5 * 60_000L + 15_000L
 
 class SettingsViewModelFactory(private val repo: SettingsRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {

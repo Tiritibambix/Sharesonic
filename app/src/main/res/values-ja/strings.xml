@@ -45,6 +45,12 @@
     <string name="server_testing">テスト中…</string>
     <string name="server_test_success">接続成功</string>
     <string name="server_test_failure">接続失敗: %1$s</string>
+    <string name="server_pair_start">別のデバイスからサインイン</string>
+    <string name="server_pair_starting">サーバーにコードを要求しています…</string>
+    <string name="server_pair_instructions">すでにサインインしているデバイスの Velvet でこのコードを入力してください。</string>
+    <string name="resume_offer_title">別のデバイスから再開しますか？</string>
+    <string name="resume_offer_message">%1$s で中断しました。このキューをここで読み込みますか？</string>
+    <string name="resume_offer_confirm">再開</string>
 
     <string name="theme_title">テーマ</string>
     <string name="theme_intro">Velvet がデフォルトです。5 種類のパレットは Velvet から。</string>

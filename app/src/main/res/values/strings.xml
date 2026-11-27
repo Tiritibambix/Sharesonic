@@ -48,6 +48,12 @@
     <string name="server_testing">Testing…</string>
     <string name="server_test_success">Connected successfully</string>
     <string name="server_test_failure">Connection failed: %1$s</string>
+    <string name="server_pair_start">Sign in from another device</string>
+    <string name="server_pair_starting">Asking the server for a code…</string>
+    <string name="server_pair_instructions">Enter this code in Velvet on a device that is already signed in.</string>
+    <string name="resume_offer_title">Resume from another device?</string>
+    <string name="resume_offer_message">You left off on %1$s. Load that queue here?</string>
+    <string name="resume_offer_confirm">Resume</string>
 
     <!-- ── Theme settings ──────────────────────────────────────────────── -->
     <string name="theme_title">Theme</string>

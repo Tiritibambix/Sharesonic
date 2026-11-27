@@ -45,6 +45,12 @@
     <string name="server_testing">Wird getestet…</string>
     <string name="server_test_success">Verbindung erfolgreich</string>
     <string name="server_test_failure">Verbindung fehlgeschlagen: %1$s</string>
+    <string name="server_pair_start">Mit einem anderen Gerät anmelden</string>
+    <string name="server_pair_starting">Code wird beim Server angefragt…</string>
+    <string name="server_pair_instructions">Gib diesen Code in Velvet auf einem bereits angemeldeten Gerät ein.</string>
+    <string name="resume_offer_title">Auf einem anderen Gerät fortsetzen?</string>
+    <string name="resume_offer_message">Du warst bei %1$s. Diese Warteschlange hier laden?</string>
+    <string name="resume_offer_confirm">Fortsetzen</string>
 
     <string name="theme_title">Design</string>
     <string name="theme_intro">Velvet ist das Standarddesign. Die 5 Paletten stammen aus Velvet.</string>

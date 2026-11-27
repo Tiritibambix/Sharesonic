@@ -45,6 +45,12 @@
     <string name="server_testing">测试中…</string>
     <string name="server_test_success">连接成功</string>
     <string name="server_test_failure">连接失败：%1$s</string>
+    <string name="server_pair_start">从其他设备登录</string>
+    <string name="server_pair_starting">正在向服务器请求代码…</string>
+    <string name="server_pair_instructions">在已登录的设备上于 Velvet 中输入此代码。</string>
+    <string name="resume_offer_title">从其他设备继续播放？</string>
+    <string name="resume_offer_message">您上次播放到 %1$s。要在此加载该播放队列吗？</string>
+    <string name="resume_offer_confirm">继续</string>
 
     <string name="theme_title">主题</string>
     <string name="theme_intro">Velvet 是默认主题。5 种配色源自 Velvet。</string>

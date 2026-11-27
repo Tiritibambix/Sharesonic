@@ -24,6 +24,8 @@ import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.SubsonicClient
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.api.models.VelvetInnerMetadata
+import com.tiritibambix.sharesonic.data.api.models.VelvetQueueEntry
+import com.tiritibambix.sharesonic.data.api.models.VelvetSavedQueue
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
 import com.tiritibambix.sharesonic.data.playback.PlaybackStateStore
 import com.tiritibambix.sharesonic.data.playback.SavedPlayback
@@ -48,6 +50,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/**
+ * A queue this user left on another device, newer than anything stored here.
+ * Offered rather than applied: silently replacing what is already queued would
+ * be a nasty surprise.
+ */
+data class ResumeOffer(
+    /** Display name of the track it stopped on. */
+    val title: String,
+    val filepaths: List<String>,
+    val index: Int,
+    val positionMs: Long,
+)
+
 data class PlayerState(
     val currentSong: EntryDto? = null,
     val queue: List<EntryDto> = emptyList(),
@@ -69,7 +84,9 @@ data class PlayerState(
     /** Live channel count of the current track (null if unknown). From the ExoPlayer Format. */
     val audioChannels: Int? = null,
     /** Milliseconds left on the sleep timer, or null when no timer is armed. */
-    val sleepRemainingMs: Long? = null
+    val sleepRemainingMs: Long? = null,
+    /** A newer queue this user left on another device, waiting to be accepted. */
+    val resumeOffer: ResumeOffer? = null
 ) {
     /**
      * True when the next button should act: a track is already queued, or Auto-DJ
@@ -146,6 +163,23 @@ class PlayerViewModel(
     private var restoreDone = false
     /** Wall clock of the last position write — throttles the periodic save. */
     private var lastPositionSaveMs = 0L
+
+    // ── Cross-device session ──────────────────────────────────────────────────
+    /** Unix ms this device last wrote its queue — compared against the server's
+     *  `savedAt` to tell a real handoff from our own write coming back. */
+    private var lastLocalSaveAt = 0L
+    /** Unix ms of the last publish, throttling the periodic one. */
+    private var lastServerSyncAt = 0L
+    /** Repository reused across the cross-device calls (keeps one connection
+     *  pool); rebuilt only when the server URL changes. */
+    private var remoteRepoUrl: String? = null
+    private var remoteRepo: VelvetRepository? = null
+
+    private fun repoFor(url: String): VelvetRepository {
+        val cached = remoteRepo
+        if (cached != null && remoteRepoUrl == url) return cached
+        return VelvetRepository(VelvetClient.build(url)).also { remoteRepo = it; remoteRepoUrl = url }
+    }
 
     /** Song id for which the primary (early) Auto-DJ prefetch has already fired. */
     private var prefetchedFor: String? = null
@@ -332,7 +366,12 @@ class PlayerViewModel(
         viewModelScope.launch {
             val saved = playbackStore.load()
             val ctrl = controllerDeferred.await()
-            if (saved == null || saved.queue.isEmpty()) { restoreDone = true; return@launch }
+            lastLocalSaveAt = saved?.savedAt ?: 0L
+            if (saved == null || saved.queue.isEmpty()) {
+                restoreDone = true
+                checkRemoteResume()
+                return@launch
+            }
             // A live session already running? Leave it alone.
             if (ctrl.mediaItemCount > 0) { restoreDone = true; return@launch }
 
@@ -352,6 +391,119 @@ class PlayerViewModel(
             ctrl.setMediaItems(items, index, saved.positionMs)
             ctrl.prepare()          // ready to play, but playWhenReady stays false
             restoreDone = true
+            checkRemoteResume()
+        }
+    }
+
+    // ── Cross-device session ──────────────────────────────────────────────────
+
+    /**
+     * Look for a newer queue left on another device. Only offered, never applied
+     * on its own, and never while something is already playing here. Runs after
+     * the local restore so [lastLocalSaveAt] is known.
+     */
+    private fun checkRemoteResume() {
+        viewModelScope.launch {
+            val settings = settings()
+            val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return@launch
+            val remote = repoFor(settings.serverUrl).getRemoteQueue(token) ?: return@launch
+            val savedAt = remote.savedAt ?: return@launch
+            // Older than what this device already has: nothing to pick up.
+            if (savedAt <= lastLocalSaveAt) return@launch
+            if (_state.value.isPlaying) return@launch
+
+            val filepaths = remote.queue.mapNotNull { it.filepath?.takeIf { fp -> fp.isNotBlank() } }
+            if (filepaths.isEmpty()) return@launch
+            val index = remote.idx.coerceIn(0, filepaths.lastIndex)
+            // Same track at the same spot as here? Then it is our own write coming
+            // back, not a handoff.
+            val here = _state.value
+            if (here.currentSong?.id == filepaths[index] && here.queue.size == filepaths.size) return@launch
+
+            val entry = remote.queue.getOrNull(index)
+            val title = entry?.title?.takeIf { it.isNotBlank() }
+                ?: filepaths[index].substringAfterLast('/')
+            _state.update {
+                it.copy(
+                    resumeOffer = ResumeOffer(
+                        title = title,
+                        filepaths = filepaths,
+                        index = index,
+                        positionMs = (remote.time * 1000).toLong().coerceAtLeast(0L),
+                    )
+                )
+            }
+        }
+    }
+
+    /** Load the offered queue and sit at its position, paused. */
+    fun acceptResumeOffer() {
+        val offer = _state.value.resumeOffer ?: return
+        _state.update { it.copy(resumeOffer = null) }
+        viewModelScope.launch {
+            val settings = settings()
+            val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return@launch
+            // One batched metadata call, so the handed-over queue carries artwork
+            // and tags instead of bare filepaths.
+            val entries = repoFor(settings.serverUrl).entriesForFilepaths(token, offer.filepaths)
+            if (entries.isEmpty()) return@launch
+            val index = offer.index.coerceIn(0, entries.lastIndex)
+            val song = entries[index]
+            val ctrl = controllerDeferred.await()
+            _state.update {
+                it.copy(
+                    queue = entries,
+                    queueIndex = index,
+                    currentSong = song,
+                    coverArtUrl = coverArtUrl(settings, song),
+                    currentPositionMs = offer.positionMs,
+                )
+            }
+            ctrl.setMediaItems(entries.map { mediaItem(settings, it) }, index, offer.positionMs)
+            ctrl.prepare()   // ready to play; the user presses play
+            savePlayback()
+        }
+    }
+
+    /** Dismiss the offer for this session. */
+    fun dismissResumeOffer() {
+        _state.update { it.copy(resumeOffer = null) }
+    }
+
+    /**
+     * Publish the queue so another device can pick it up. Throttled: the resume
+     * point is rewritten every 5 s while playing and that must not become a
+     * request each time. A pause or stop always publishes, since that is when
+     * the user is most likely to move to another device.
+     */
+    private fun syncQueueToServer(playing: Boolean, savedAt: Long) {
+        val s = _state.value
+        if (s.queue.isEmpty()) return
+        // Publish the same stamp the local save used: a server copy even a few
+        // milliseconds newer than ours would look like another device's queue on
+        // the next start and offer us our own session back.
+        if (playing && savedAt - lastServerSyncAt < SERVER_SYNC_INTERVAL_MS) return
+        lastServerSyncAt = savedAt
+        viewModelScope.launch {
+            val settings = settings()
+            val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return@launch
+            repoFor(settings.serverUrl).saveRemoteQueue(
+                token,
+                VelvetSavedQueue(
+                    queue = s.queue.map {
+                        VelvetQueueEntry(
+                            filepath = it.id,
+                            title = it.title,
+                            artist = it.artist,
+                            album = it.album,
+                        )
+                    },
+                    idx = s.queueIndex,
+                    time = s.currentPositionMs / 1000.0,
+                    playing = playing,
+                    savedAt = savedAt,
+                )
+            )
         }
     }
 
@@ -365,6 +517,10 @@ class PlayerViewModel(
          *  is an instant queue advance instead of a full fetch+score round-trip.
          *  Raise this if a slow server hiccups around the 2 s mark. */
         const val EARLY_PREFETCH_MS = 2_000L
+
+        /** Minimum gap between queue publishes while playing. A pause or stop
+         *  always publishes, so a handoff is never more than one pause stale. */
+        const val SERVER_SYNC_INTERVAL_MS = 30_000L
     }
 
     /** Persist queue + index + position. Called on meaningful changes. */
@@ -372,15 +528,19 @@ class PlayerViewModel(
         if (!restoreDone) return
         val s = _state.value
         if (s.queue.isEmpty()) return
+        lastLocalSaveAt = System.currentTimeMillis()
         viewModelScope.launch {
             playbackStore.save(
                 SavedPlayback(
                     queue = s.queue,
                     index = s.queueIndex,
                     positionMs = s.currentPositionMs,
+                    savedAt = lastLocalSaveAt,
                 )
             )
         }
+        // Publish for other devices (throttled while playing — see the method).
+        syncQueueToServer(s.isPlaying, lastLocalSaveAt)
     }
 
     // ── Position polling ──────────────────────────────────────────────────────

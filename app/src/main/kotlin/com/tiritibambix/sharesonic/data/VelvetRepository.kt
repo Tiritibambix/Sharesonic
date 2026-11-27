@@ -28,12 +28,24 @@ import com.tiritibambix.sharesonic.data.api.models.SimilarArtistsResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetRandomSongsRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetRateSongRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetShareListItem
+import com.tiritibambix.sharesonic.data.api.models.VelvetSavedQueue
 import com.tiritibambix.sharesonic.data.api.models.VelvetShareRequest
+import com.tiritibambix.sharesonic.data.api.models.VelvetUserSettingsRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchRequest
 import com.tiritibambix.sharesonic.data.api.models.RecursiveScanRequest
 import com.tiritibambix.sharesonic.data.api.models.ScrobbleFilepathRequest
 import com.tiritibambix.sharesonic.data.api.models.SearchResult3
 import com.tiritibambix.sharesonic.data.api.models.TopLevelDir
+
+/** Outcome of one cross-device pairing poll. */
+sealed interface PairPoll {
+    /** Nobody has approved the code yet — keep polling. */
+    data object Pending : PairPoll
+    /** The five-minute window closed; start a new pairing to get a fresh code. */
+    data object Expired : PairPoll
+    /** Approved. The server hands the session over once and forgets the pairing. */
+    data class Approved(val token: String, val vpaths: List<String>, val username: String) : PairPoll
+}
 
 class VelvetRepository(private val api: VelvetApiService) {
 
@@ -76,6 +88,99 @@ class VelvetRepository(private val api: VelvetApiService) {
             else Result.Error(resp.err ?: "Login failed")
         } catch (e: Exception) {
             Result.Error(friendlyNetworkErrorMessage(e))
+        }
+    }
+
+    /**
+     * Start a cross-device pairing. Returns the code to show and the id to poll
+     * with. Codes are single-use and expire after five minutes.
+     */
+    suspend fun pairStart(): Result<Pair<String, String>> {
+        return try {
+            val resp = api.pairStart()
+            val id = resp.pairId
+            val code = resp.code
+            if (!id.isNullOrEmpty() && !code.isNullOrEmpty()) Result.Success(Pair(id, code))
+            else Result.Error("Pairing is not available on this server")
+        } catch (e: Exception) {
+            Result.Error(friendlyNetworkErrorMessage(e))
+        }
+    }
+
+    /**
+     * Poll a pairing. [PairPoll.Approved] arrives exactly once — the server
+     * consumes the pairing when it answers, so the caller must persist the
+     * session it carries.
+     */
+    suspend fun pairStatus(pairId: String): Result<PairPoll> {
+        return try {
+            val resp = api.pairStatus(pairId)
+            when (resp.status) {
+                "approved" -> {
+                    val token = resp.token
+                    if (token.isNullOrEmpty()) Result.Error("Pairing returned no session")
+                    else Result.Success(PairPoll.Approved(token, resp.vpaths, resp.username.orEmpty()))
+                }
+                "expired" -> Result.Success(PairPoll.Expired)
+                else -> Result.Success(PairPoll.Pending)
+            }
+        } catch (e: Exception) {
+            Result.Error(friendlyNetworkErrorMessage(e))
+        }
+    }
+
+    // ── Cross-device session ──────────────────────────────────────────────────
+
+    /**
+     * The queue this user last saved from any device, or null when there is
+     * none. Failures are reported as null: a handoff is a convenience and must
+     * never block startup.
+     */
+    suspend fun getRemoteQueue(token: String): VelvetSavedQueue? =
+        try {
+            api.getUserSettings(token).queue?.takeIf { it.queue.isNotEmpty() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("VelvetRepository", "Could not read the remote queue", e)
+            null
+        }
+
+    /**
+     * Publish the current queue so another device can pick it up. Only `queue` is
+     * sent, so the web player's own preferences are left untouched.
+     */
+    suspend fun saveRemoteQueue(token: String, queue: VelvetSavedQueue) {
+        try {
+            api.saveUserSettings(token, VelvetUserSettingsRequest(queue)).close()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("VelvetRepository", "Could not publish the queue", e)
+        }
+    }
+
+    /**
+     * Turn filepaths into full entries (title, artist, album, art, BPM…) with one
+     * batched metadata call, so a queue picked up from another device shows the
+     * same detail as one built in the app. Unknown files stay playable.
+     */
+    suspend fun entriesForFilepaths(token: String, filepaths: List<String>): List<EntryDto> {
+        if (filepaths.isEmpty()) return emptyList()
+        val meta = HashMap<String, VelvetFileMetaWrapper>(filepaths.size)
+        for (chunk in filepaths.chunked(METADATA_CHUNK)) {
+            val part: Map<String, VelvetFileMetaWrapper> = try {
+                api.metadataBatch(token, chunk)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyMap()
+            }
+            meta.putAll(part)
+        }
+        return filepaths.map { fp ->
+            meta[fp]?.let { fileMetaWrapperToEntryDto(it) }
+                ?: EntryDto(id = fp, title = fp.substringAfterLast('/'), isDir = false, path = fp)
         }
     }
 
@@ -793,6 +898,9 @@ class VelvetRepository(private val api: VelvetApiService) {
             bpm = meta?.bpm,
             musicalKey = meta?.musicalKey,
             genres = meta?.genres,
+            // Only present when the server has approved genre-family rules; Auto-DJ
+            // falls back to deriving the family from the genre tag.
+            genreFamily = meta?.genreFamily,
             // year/duration power Auto-DJ year-continuity scoring and the track-info
             // dialog; the random-songs response carries both.
             year = meta?.year,

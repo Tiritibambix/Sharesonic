@@ -45,6 +45,12 @@
     <string name="server_testing">A testar…</string>
     <string name="server_test_success">Ligação com êxito</string>
     <string name="server_test_failure">Ligação falhou: %1$s</string>
+    <string name="server_pair_start">Iniciar sessão a partir de outro dispositivo</string>
+    <string name="server_pair_starting">A pedir um código ao servidor…</string>
+    <string name="server_pair_instructions">Introduza este código no Velvet num dispositivo com sessão iniciada.</string>
+    <string name="resume_offer_title">Retomar a partir de outro dispositivo?</string>
+    <string name="resume_offer_message">Parou em %1$s. Carregar essa fila aqui?</string>
+    <string name="resume_offer_confirm">Retomar</string>
 
     <string name="theme_title">Tema</string>
     <string name="theme_intro">Velvet é o tema padrão. As 5 paletas vêm do Velvet.</string>

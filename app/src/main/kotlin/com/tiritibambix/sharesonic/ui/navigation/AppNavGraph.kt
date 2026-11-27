@@ -14,6 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.tiritibambix.sharesonic.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -53,6 +55,7 @@ import com.tiritibambix.sharesonic.ui.publiclinks.PublicLinksViewModel
 import com.tiritibambix.sharesonic.ui.publiclinks.PublicLinksViewModelFactory
 import com.tiritibambix.sharesonic.ui.player.PlayerPanel
 import com.tiritibambix.sharesonic.ui.player.rememberPlayerPanelState
+import com.tiritibambix.sharesonic.ui.components.FrostedConfirmDialog
 import com.tiritibambix.sharesonic.ui.share.ShareConfirmScreen
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.TvSafeHorizontal
@@ -406,6 +409,19 @@ fun AppNavGraph() {
         },
         viewModel = playerVm,
     )
+
+    // ── Pick up where another device left off ─────────────────────────────────
+    // The server keeps this user's queue; when a newer one is waiting, offer it
+    // rather than replacing what is here.
+    playerState.resumeOffer?.let { offer ->
+        FrostedConfirmDialog(
+            title = stringResource(R.string.resume_offer_title),
+            message = stringResource(R.string.resume_offer_message, offer.title),
+            confirmLabel = stringResource(R.string.resume_offer_confirm),
+            onConfirm = playerVm::acceptResumeOffer,
+            onDismiss = playerVm::dismissResumeOffer,
+        )
+    }
     } // Box
 
     // No auto-navigate LaunchedEffect here: the conditional startDestination

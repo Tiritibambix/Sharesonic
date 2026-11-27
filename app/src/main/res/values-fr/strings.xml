@@ -48,6 +48,12 @@
     <string name="server_testing">Test en cours…</string>
     <string name="server_test_success">Connexion réussie</string>
     <string name="server_test_failure">Échec de la connexion : %1$s</string>
+    <string name="server_pair_start">Se connecter depuis un autre appareil</string>
+    <string name="server_pair_starting">Demande d'un code au serveur…</string>
+    <string name="server_pair_instructions">Saisissez ce code dans Velvet sur un appareil déjà connecté.</string>
+    <string name="resume_offer_title">Reprendre depuis un autre appareil ?</string>
+    <string name="resume_offer_message">Vous vous étiez arrêté sur %1$s. Charger cette file ici ?</string>
+    <string name="resume_offer_confirm">Reprendre</string>
 
     <!-- Theme -->
     <string name="theme_title">Thème</string>

@@ -45,6 +45,12 @@
     <string name="server_testing">Testowanie…</string>
     <string name="server_test_success">Połączenie udane</string>
     <string name="server_test_failure">Połączenie nieudane: %1$s</string>
+    <string name="server_pair_start">Zaloguj się z innego urządzenia</string>
+    <string name="server_pair_starting">Pobieranie kodu z serwera…</string>
+    <string name="server_pair_instructions">Wpisz ten kod w Velvet na urządzeniu, które jest już zalogowane.</string>
+    <string name="resume_offer_title">Wznowić z innego urządzenia?</string>
+    <string name="resume_offer_message">Skończyłeś na %1$s. Wczytać tę kolejkę tutaj?</string>
+    <string name="resume_offer_confirm">Wznów</string>
 
     <string name="theme_title">Motyw</string>
     <string name="theme_intro">Velvet to motyw domyślny. 5 palet pochodzi z Velvet.</string>

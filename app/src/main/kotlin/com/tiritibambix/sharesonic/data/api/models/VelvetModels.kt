@@ -15,6 +15,63 @@ data class VelvetLoginResponse(
     val err: String? = null
 )
 
+// ── Cross-device login pairing ─────────────────────────────────────────────────
+// This device shows a short code; a device already signed in approves it, and
+// this one gets a session without anyone typing a password on a remote.
+
+/** `POST /api/v1/auth/pair/start` — no auth. */
+data class VelvetPairStartResponse(
+    val pairId: String? = null,
+    /** Six characters from an unambiguous alphabet (no 0/O/1/I). */
+    val code: String? = null,
+    val expiresInSec: Int? = null,
+)
+
+/**
+ * `GET /api/v1/auth/pair/status?pairId=` — no auth. `status` is `pending`,
+ * `expired`, or `approved`; the approved answer carries the session and is
+ * served exactly once (the pairing is consumed by it).
+ */
+data class VelvetPairStatusResponse(
+    val status: String? = null,
+    val token: String? = null,
+    val vpaths: List<String> = emptyList(),
+    val username: String? = null,
+)
+
+// ── User settings / cross-device queue ─────────────────────────────────────────
+// `/api/v1/user/settings` keeps each user's preferences and playback queue on
+// the server so a session can be picked up on another device. Sharesonic only
+// reads and writes `queue`: `prefs` holds the web player's own settings (volume,
+// theme, the dj_* keys) and writing them from here would overwrite them.
+
+data class VelvetQueueEntry(
+    val filepath: String? = null,
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+)
+
+data class VelvetSavedQueue(
+    val queue: List<VelvetQueueEntry> = emptyList(),
+    val idx: Int = 0,
+    /** Position in the current track, in SECONDS (the web player stores audio time). */
+    val time: Double = 0.0,
+    val playing: Boolean = false,
+    /** Unix ms, set by whichever client last wrote. Decides which side is newer. */
+    val savedAt: Long? = null,
+)
+
+data class VelvetUserSettingsResponse(
+    val queue: VelvetSavedQueue? = null,
+)
+
+/** Body for `POST /api/v1/user/settings`. Merged server-side, so sending only
+ *  `queue` leaves `prefs` untouched. */
+data class VelvetUserSettingsRequest(
+    val queue: VelvetSavedQueue,
+)
+
 // ── File Explorer ──────────────────────────────────────────────────────────────
 
 data class FileExplorerRequest(
@@ -94,6 +151,11 @@ data class VelvetInnerMetadata(
     @SerializedName("musical-key") val musicalKey: String? = null,
     /** Genre tags. */
     val genres: List<String>? = null,
+    /** Genre family (electronic / disco / soft / ambient / hard / other) the
+     *  server attaches to Auto-DJ candidates once an admin has approved
+     *  genre-family rules. Absent otherwise — Auto-DJ then derives the family
+     *  from the genre tag itself, as it always did. */
+    @SerializedName("genre-family") val genreFamily: String? = null,
     /** Release year (present in the fresh /db/metadata response). */
     val year: Int? = null,
     /** Track length in seconds (present in the /db/random-songs response). */

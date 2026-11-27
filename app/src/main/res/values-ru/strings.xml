@@ -45,6 +45,12 @@
     <string name="server_testing">Проверка…</string>
     <string name="server_test_success">Подключение успешно</string>
     <string name="server_test_failure">Ошибка подключения: %1$s</string>
+    <string name="server_pair_start">Войти с другого устройства</string>
+    <string name="server_pair_starting">Запрос кода у сервера…</string>
+    <string name="server_pair_instructions">Введите этот код в Velvet на устройстве, где вы уже вошли.</string>
+    <string name="resume_offer_title">Продолжить с другого устройства?</string>
+    <string name="resume_offer_message">Вы остановились на %1$s. Загрузить эту очередь здесь?</string>
+    <string name="resume_offer_confirm">Продолжить</string>
 
     <string name="theme_title">Тема</string>
     <string name="theme_intro">Velvet — тема по умолчанию. 5 палитр взяты из Velvet.</string>

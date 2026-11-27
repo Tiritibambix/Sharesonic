@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -13,8 +14,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tiritibambix.sharesonic.R
+import com.tiritibambix.sharesonic.ui.theme.textSecondary
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.TvCircleShape
 import com.tiritibambix.sharesonic.utils.TvInitialFocus
@@ -62,6 +66,14 @@ private fun ServerSettingsContent(
 ) {
     val settings by viewModel.settings.collectAsState()
     val connectionState by viewModel.connectionState.collectAsState()
+    val pairingState by viewModel.pairingState.collectAsState()
+
+    // An approved pairing already wrote the session, so go straight to the library.
+    LaunchedEffect(pairingState) {
+        if (pairingState is PairingState.Approved) onNavigateToBrowser()
+    }
+    // Stop polling when the screen goes away.
+    DisposableEffect(Unit) { onDispose { viewModel.cancelPairing() } }
 
     var serverUrl by remember(settings.serverUrl) { mutableStateOf(settings.serverUrl) }
     var username  by remember(settings.username)  { mutableStateOf(settings.username) }
@@ -159,6 +171,56 @@ private fun ServerSettingsContent(
             ) {
                 Text(stringResource(R.string.server_save))
             }
+        }
+
+        // ── Sign in from another device ───────────────────────────────────────
+        // Typing a password with a remote is painful, so the server can hand a
+        // session over instead: this device shows a code, a phone or laptop that
+        // is already signed in approves it.
+        when (val p = pairingState) {
+            is PairingState.Idle, is PairingState.Failure -> {
+                TextButton(
+                    onClick = { viewModel.startPairing(serverUrl) },
+                    enabled = serverUrl.isNotBlank(),
+                    modifier = Modifier.tvFocusRing(isTV, TvPillShape)
+                ) { Text(stringResource(R.string.server_pair_start)) }
+                (p as? PairingState.Failure)?.let {
+                    Text(
+                        it.message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+            is PairingState.Starting -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.server_pair_starting))
+                }
+            }
+            is PairingState.Waiting -> {
+                Text(
+                    stringResource(R.string.server_pair_instructions),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.textSecondary
+                )
+                // Shown in two groups of three, the way the server presents it.
+                Text(
+                    text = p.code.let { if (it.length == 6) "${it.take(3)} ${it.drop(3)}" else it },
+                    style = MaterialTheme.typography.displaySmall,
+                    letterSpacing = 6.sp,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
+                )
+                TextButton(
+                    onClick = { viewModel.cancelPairing() },
+                    modifier = Modifier.tvFocusRing(isTV, TvPillShape)
+                ) { Text(stringResource(R.string.common_cancel)) }
+            }
+            is PairingState.Approved -> Unit // handled by the effect above
         }
 
         when (val state = connectionState) {

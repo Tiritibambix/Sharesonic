@@ -45,6 +45,12 @@
     <string name="server_testing">Bezig met testen…</string>
     <string name="server_test_success">Verbinding gelukt</string>
     <string name="server_test_failure">Verbinding mislukt: %1$s</string>
+    <string name="server_pair_start">Aanmelden vanaf een ander apparaat</string>
+    <string name="server_pair_starting">Code opvragen bij de server…</string>
+    <string name="server_pair_instructions">Voer deze code in Velvet in op een apparaat dat al is aangemeld.</string>
+    <string name="resume_offer_title">Hervatten vanaf een ander apparaat?</string>
+    <string name="resume_offer_message">Je was gebleven bij %1$s. Die wachtrij hier laden?</string>
+    <string name="resume_offer_confirm">Hervatten</string>
 
     <string name="theme_title">Thema</string>
     <string name="theme_intro">Velvet is het standaardthema. De 5 paletten komen van Velvet.</string>

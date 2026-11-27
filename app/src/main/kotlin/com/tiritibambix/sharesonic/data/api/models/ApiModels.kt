@@ -51,6 +51,10 @@ data class EntryDto(
     val musicalKey: String? = null,
     /** Genre tags. Used by Auto-DJ genre filtering. */
     val genres: List<String>? = null,
+    /** Genre family the server attached to this Auto-DJ candidate, when an admin
+     *  has approved genre-family rules. Auto-DJ prefers it over deriving the
+     *  family from the genre tag. */
+    val genreFamily: String? = null,
     /** User rating, 0–10 on Velvet's native scale (half-star precision). UI shows 0–5 stars = rating / 2. */
     val rating: Int? = null
 ) {

@@ -136,6 +136,48 @@ interceptor) for reverse-proxy compatibility. The server accepts either header.
 
 The token can also be passed as a query parameter: `?token=<jwt>`
 
+### Cross-device sign-in (pairing)
+
+Typing a password with a TV remote is miserable, so the server can hand a session
+over instead. None of these need auth:
+
+```
+POST /api/v1/auth/pair/start              → { pairId, code, expiresInSec }
+GET  /api/v1/auth/pair/status?pairId=     → { status: "pending" | "expired" }
+                                          | { status: "approved", token, vpaths, username }
+```
+
+The six-character code (unambiguous alphabet, no `0/O/1/I`) is shown on this device
+and approved from a device already signed in; it is single-use and expires after
+5 minutes. The approved answer is served **once** — the server consumes the pairing
+with it — so `SettingsViewModel.startPairing` persists the session as soon as it
+arrives. The Server screen shows the code and polls every 2 s
+(`PairingState`); it stops polling when the screen goes away.
+
+### Cross-device session handoff
+
+```
+GET  /api/v1/user/settings → { prefs: {...}, queue: { queue[], idx, time, playing, savedAt } | null }
+POST /api/v1/user/settings   { queue: {...} }        // merged server-side
+```
+
+Velvet stores each user's preferences **and** playback queue so a session can be
+picked up on another device. Sharesonic reads and writes **only `queue`**: `prefs`
+holds the web player's own settings (volume, theme, the `dj_*` keys) and writing
+them from the app would overwrite them.
+
+* `time` is in **seconds** (the web player stores audio time), the app's state is ms.
+* `PlayerViewModel.syncQueueToServer` publishes on the same events as the local
+  save, throttled to one request per `SERVER_SYNC_INTERVAL_MS` (30 s) while playing
+  and always on pause/stop. It sends the **same `savedAt`** the local save used —
+  a server copy even a few ms newer would look like another device's queue and
+  offer the user their own session back on the next start.
+* On startup `checkRemoteResume` offers the remote queue only when its `savedAt`
+  beats the local one, nothing is playing, and it is not obviously our own write.
+  It is an offer (`PlayerState.resumeOffer` → a `FrostedConfirmDialog`), never
+  applied on its own. Accepting enriches the filepaths through one
+  `/db/metadata/batch` call so the handed-over queue carries artwork and tags.
+
 ### Token refresh
 
 ```
@@ -309,6 +351,20 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
   "Mel & Kim". `CamelotWheel.toCamelot()`
   converts the server's long-form `musical_key` ("A minor") to a Camelot code for
   harmonic scoring — the field is NOT already Camelot.
+* **Session anchors** (aligned with upstream v0.10.5). BPM and year blend 60 % the
+  current track with 40 % a rolling average of the last 8 picks; the **genre anchor**
+  is the dominant genre family of the manually started song (counted twice) plus the
+  last 8 picks, and genre continuity scores 60 % against the current track and 40 %
+  against that anchor (the anchor alone when the current track has no genre). All
+  three anchors re-seed when the user starts a song by hand (`onTrackChanged` treats
+  anything the orchestrator did not queue as a manual start). A family is the
+  server's `genre-family` when an admin has approved genre-family rules, else a
+  keyword match on the genre tag.
+* **Similar-artist stickiness.** When the source returns nothing for the current
+  artist *mid-session*, the last list that worked is kept instead of dropping the
+  similar-artist scope (upstream's `_djNoSimilarFor`). Without it one obscure artist
+  widened the pool to the whole library and Auto-DJ rarely found its way back. A
+  song the user starts by hand always starts fresh.
 * `minRating` is the native **0–10** scale, so the 0–5 star setting is sent as
   `stars * 2`.
 * `minDuration` / `maxDuration` (seconds) + `allowUnknownDuration` — the v0.4.24

@@ -23,6 +23,9 @@ data class SavedPlayback(
     val queue: List<EntryDto> = emptyList(),
     val index: Int = 0,
     val positionMs: Long = 0L,
+    /** Unix ms of this write. Compared against the server's own `savedAt` to tell
+     *  a queue handed over by another device from our own write coming back. */
+    val savedAt: Long = 0L,
 )
 
 class PlaybackStateStore(private val context: Context) {
