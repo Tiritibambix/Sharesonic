@@ -163,6 +163,9 @@
 
     <string name="queue_empty">Очередь пуста</string>
     <string name="queue_remove">Убрать из очереди</string>
+    <string name="queue_clear">Очистить очередь</string>
+    <string name="queue_clear_message">Очередь будет очищена, воспроизведение остановлено.</string>
+    <string name="queue_clear_action">Очистить</string>
 
     <string name="more_sleep_timer">Таймер сна</string>
     <string name="more_sleep_off">Выкл.</string>

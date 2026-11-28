@@ -55,6 +55,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
+import com.tiritibambix.sharesonic.ui.components.FrostedConfirmDialog
 import com.tiritibambix.sharesonic.ui.components.FrostedPlaylistPicker
 import com.tiritibambix.sharesonic.ui.components.FrostedShareExpiryDialog
 import com.tiritibambix.sharesonic.ui.components.FrostedTextPromptDialog
@@ -155,6 +156,7 @@ fun NowPlayingScreen(
     // (current song) OR by a queue row's swipe-right (that queued song). Null = closed.
     var playlistTargetSong by remember { mutableStateOf<EntryDto?>(null) }
     var showSaveQueueDialog by remember { mutableStateOf(false) }
+    var showClearQueueDialog by remember { mutableStateOf(false) }
     val playlists by viewModel.playlists.collectAsState()
     // Full-screen zoomable cover viewer, opened by tapping the artwork on the
     // Now Playing page. Shares the same frosted-glass backdrop as the track-info
@@ -176,7 +178,8 @@ fun NowPlayingScreen(
     val contentBlur by androidx.compose.animation.core.animateDpAsState(
         targetValue = if (
             showFileInfoDialog || showCoverZoom || showShareExpiryDialog ||
-            playlistTargetSong != null || showShareQueueExpiryDialog || showSaveQueueDialog
+            playlistTargetSong != null || showShareQueueExpiryDialog || showSaveQueueDialog ||
+            showClearQueueDialog
         ) 18.dp else 0.dp,
         animationSpec = androidx.compose.animation.core.tween(200),
         label = "info-blur",
@@ -219,7 +222,7 @@ fun NowPlayingScreen(
     TvRefocusAfter(
         isTV,
         showFileInfoDialog || showShareExpiryDialog || playlistTargetSong != null ||
-            showShareQueueExpiryDialog || showSaveQueueDialog
+            showShareQueueExpiryDialog || showSaveQueueDialog || showClearQueueDialog
     ) {
         val target = tvFocus.returnTo ?: tvFocus.play
         tvFocus.returnTo = null
@@ -228,6 +231,7 @@ fun NowPlayingScreen(
     // Top-bar queue actions, so they get the focus back too.
     val tvSaveQueueFocus = remember { FocusRequester() }
     val tvShareQueueFocus = remember { FocusRequester() }
+    val tvClearQueueFocus = remember { FocusRequester() }
 
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
@@ -343,6 +347,24 @@ fun NowPlayingScreen(
                     }
                     when {
                         pages.current == PAGE_QUEUE && state.queue.isNotEmpty() -> {
+                            // Empty the queue and stop playback (confirmed first:
+                            // it's one tap away from the share and save buttons).
+                            IconButton(
+                                onClick = {
+                                    tvFocus.returnTo = tvClearQueueFocus
+                                    showClearQueueDialog = true
+                                },
+                                modifier = Modifier
+                                    .then(if (isTV) Modifier.focusRequester(tvClearQueueFocus) else Modifier)
+                                    .tvFocusRing(isTV, TvCircleShape)
+                                    .size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlaylistRemove,
+                                    contentDescription = stringResource(R.string.queue_clear),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                             // Save the whole queue as a new playlist (frosted name prompt)
                             IconButton(
                                 onClick = {
@@ -601,6 +623,25 @@ fun NowPlayingScreen(
                 viewModel.saveQueueAsPlaylist(name)
             },
             onDismiss = { showSaveQueueDialog = false }
+        )
+    }
+
+    // ── Clear queue — frosted-glass confirmation ──
+    if (showClearQueueDialog) {
+        FrostedConfirmDialog(
+            title = stringResource(R.string.queue_clear),
+            message = stringResource(R.string.queue_clear_message),
+            confirmLabel = stringResource(R.string.queue_clear_action),
+            destructive = true,
+            onConfirm = {
+                showClearQueueDialog = false
+                viewModel.clearQueue()
+                // Nothing is playing any more, so the panel is about to be
+                // removed: collapse it first, or its progress would stay at 1
+                // and the next song would open straight into the full player.
+                onBack()
+            },
+            onDismiss = { showClearQueueDialog = false }
         )
     }
     } // outer Box wrapping the Scaffold + blur + overlay
@@ -1497,14 +1538,38 @@ private fun QueuePage(
         dragOrder = null
     }
 
+    // ── Row identity (phone) ───────────────────────────────────────────────
+    // A row's key has to follow its song, not its position. With a positional
+    // key the slot a removed row leaves behind is reused by the track that
+    // slides up into it — and a reused SwipeToDismissBox slot keeps its
+    // remembered state, so that track rendered permanently swiped open with the
+    // bin showing. Worse: once such a row became the playing track,
+    // enableDismissFromEndToStart flipped to false, the EndToStart anchor its
+    // state was resting on was removed, its offset went NaN, and the next
+    // measure threw "The offset was read before being initialized".
+    //
+    // The song id alone isn't enough — the same track can sit in the queue twice
+    // — so the key is the id plus which occurrence of it this row is. TV keeps
+    // positional keys deliberately: its focus bookkeeping registers controls by
+    // position (see tvRows above), and it carries no swipe state.
+    val rowKeys = remember(state.queue) {
+        val seen = HashMap<String, Int>()
+        state.queue.map { song ->
+            val n = seen.getOrElse(song.id) { 0 }
+            seen[song.id] = n + 1
+            "${song.id}#$n"
+        }
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = topPadding),
     ) {
-        // Key = the row's original queue index: unique even when a track appears
-        // twice (Auto-DJ re-pick, double add), and stable during a drag.
-        itemsIndexed(order, key = { _, orig -> orig }) { index, orig ->
+        itemsIndexed(
+            order,
+            key = { _, orig -> if (isTV) orig else (rowKeys.getOrNull(orig) ?: "idx#$orig") },
+        ) { index, orig ->
             val song = state.queue.getOrNull(orig) ?: return@itemsIndexed
             val isCurrent = orig == state.queueIndex
             val isDragged = draggedKey == orig
@@ -1547,16 +1612,27 @@ private fun QueuePage(
                 )
             } else {
                 val index = orig
+                val rowKey = rowKeys.getOrNull(orig) ?: "idx#$orig"
                 // Phone: swipe right (StartToEnd) → add to playlist (every row,
                 // including the current track); swipe left (EndToStart) → remove
                 // from queue (disabled on the current track). StartToEnd bounces
                 // back (returns false) — it's only a trigger, like the browser.
+                //
+                // rememberSwipeToDismissBoxState keeps its confirmValueChange for
+                // the life of the slot (rememberSaveable, no keys), so a lambda
+                // closing directly over `song`, `index` or `isCurrent` would go on
+                // acting on whatever the row held when the slot was first
+                // composed — removing the wrong track once the queue had shifted.
+                // rememberUpdatedState keeps the captured values current.
+                val rowSong by rememberUpdatedState(song)
+                val rowIndex by rememberUpdatedState(index)
+                val rowIsCurrent by rememberUpdatedState(isCurrent)
                 val dismissState = rememberSwipeToDismissBoxState(
                     confirmValueChange = { value ->
                         when (value) {
-                            SwipeToDismissBoxValue.StartToEnd -> { onAddToPlaylist(song); false }
+                            SwipeToDismissBoxValue.StartToEnd -> { onAddToPlaylist(rowSong); false }
                             SwipeToDismissBoxValue.EndToStart ->
-                                if (!isCurrent) { viewModel.removeFromQueue(index); true } else false
+                                if (!rowIsCurrent) { viewModel.removeFromQueue(rowIndex); true } else false
                             else -> false
                         }
                     }
@@ -1632,10 +1708,12 @@ private fun QueuePage(
                                         change.consume()
                                         dragOffsetY += dragAmount.y
                                         val info = listState.layoutInfo.visibleItemsInfo
-                                        val current = info.find { it.key == orig } ?: return@detectDragGesturesAfterLongPress
+                                        // Matched on the row key, which is the song's
+                                        // identity on phone — not its queue position.
+                                        val current = info.find { it.key == rowKey } ?: return@detectDragGesturesAfterLongPress
                                         val center = current.offset + current.size / 2f + dragOffsetY
                                         val target = info.find {
-                                            it.key != orig && center.toInt() in it.offset..(it.offset + it.size)
+                                            it.key != rowKey && center.toInt() in it.offset..(it.offset + it.size)
                                         }
                                         val o = dragOrder
                                         if (target != null && o != null) {

@@ -163,6 +163,9 @@
 
     <string name="queue_empty">대기열이 비었습니다</string>
     <string name="queue_remove">대기열에서 제거</string>
+    <string name="queue_clear">대기열 비우기</string>
+    <string name="queue_clear_message">대기열을 비우고 재생을 중지합니다.</string>
+    <string name="queue_clear_action">비우기</string>
 
     <string name="more_sleep_timer">수면 타이머</string>
     <string name="more_sleep_off">꺼짐</string>

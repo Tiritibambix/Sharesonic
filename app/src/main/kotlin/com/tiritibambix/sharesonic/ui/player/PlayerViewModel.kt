@@ -670,6 +670,49 @@ class PlayerViewModel(
     }
 
     /**
+     * Empty the queue and stop playback.
+     *
+     * The resume point goes with it, locally **and** on the server: an empty
+     * queue is published carrying a fresh `savedAt` so the next start doesn't
+     * offer back the session the user just threw away. [checkRemoteResume]
+     * ignores an empty remote queue, so the write only has to be the newest one.
+     */
+    fun clearQueue() {
+        val stamp = System.currentTimeMillis()
+        lastLocalSaveAt = stamp
+        lastServerSyncAt = stamp
+        _state.update {
+            it.copy(
+                queue = emptyList(),
+                queueIndex = 0,
+                currentSong = null,
+                coverArtUrl = null,
+                isPlaying = false,
+                currentPositionMs = 0L,
+                durationMs = 0L,
+                audioBitrateKbps = null,
+                audioSampleRateHz = null,
+                audioChannels = null,
+                playbackError = null,
+            )
+        }
+        viewModelScope.launch {
+            val ctrl = controllerDeferred.await()
+            ctrl.stop()
+            ctrl.clearMediaItems()
+        }
+        viewModelScope.launch {
+            playbackStore.clear()
+            val settings = settings()
+            val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return@launch
+            repoFor(settings.serverUrl).saveRemoteQueue(
+                token,
+                VelvetSavedQueue(queue = emptyList(), idx = 0, time = 0.0, playing = false, savedAt = stamp)
+            )
+        }
+    }
+
+    /**
      * Move the queued track at [from] to [to] — in our state and in the player
      * (`moveMediaItem` doesn't interrupt playback). The playing index follows the
      * current track if it moved, or shifts by one when another track crosses it.

@@ -163,6 +163,9 @@
 
     <string name="queue_empty">Warteschlange leer</string>
     <string name="queue_remove">Aus Warteschlange entfernen</string>
+    <string name="queue_clear">Warteschlange leeren</string>
+    <string name="queue_clear_message">Das leert die Warteschlange und stoppt die Wiedergabe.</string>
+    <string name="queue_clear_action">Leeren</string>
 
     <string name="more_sleep_timer">Sleep-Timer</string>
     <string name="more_sleep_off">Aus</string>

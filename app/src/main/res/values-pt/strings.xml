@@ -163,6 +163,9 @@
 
     <string name="queue_empty">Fila vazia</string>
     <string name="queue_remove">Remover da fila</string>
+    <string name="queue_clear">Esvaziar a fila</string>
+    <string name="queue_clear_message">Isto esvazia a fila e para a reprodução.</string>
+    <string name="queue_clear_action">Esvaziar</string>
 
     <string name="more_sleep_timer">Temporizador</string>
     <string name="more_sleep_off">Desligado</string>

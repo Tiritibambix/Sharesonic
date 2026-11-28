@@ -173,6 +173,9 @@
     <!-- Queue -->
     <string name="queue_empty">File d\'attente vide</string>
     <string name="queue_remove">Retirer de la file</string>
+    <string name="queue_clear">Vider la file</string>
+    <string name="queue_clear_message">La file sera vidée et la lecture arrêtée.</string>
+    <string name="queue_clear_action">Vider</string>
 
     <!-- More / sheets -->
     <string name="more_sleep_timer">Minuteur de sommeil</string>

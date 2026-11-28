@@ -173,6 +173,9 @@
     <!-- ── Queue rows ─────────────────────────────────────────────────── -->
     <string name="queue_empty">Queue is empty</string>
     <string name="queue_remove">Remove from queue</string>
+    <string name="queue_clear">Clear queue</string>
+    <string name="queue_clear_message">This empties the queue and stops playback.</string>
+    <string name="queue_clear_action">Clear</string>
 
     <!-- ── More actions / sheets ──────────────────────────────────────── -->
     <string name="more_sleep_timer">Sleep timer</string>

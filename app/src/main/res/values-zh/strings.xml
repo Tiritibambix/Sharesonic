@@ -163,6 +163,9 @@
 
     <string name="queue_empty">队列为空</string>
     <string name="queue_remove">从队列移除</string>
+    <string name="queue_clear">清空队列</string>
+    <string name="queue_clear_message">这将清空播放队列并停止播放。</string>
+    <string name="queue_clear_action">清空</string>
 
     <string name="more_sleep_timer">睡眠定时器</string>
     <string name="more_sleep_off">关</string>

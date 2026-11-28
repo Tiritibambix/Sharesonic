@@ -163,6 +163,9 @@
 
     <string name="queue_empty">Kolejka jest pusta</string>
     <string name="queue_remove">Usuń z kolejki</string>
+    <string name="queue_clear">Wyczyść kolejkę</string>
+    <string name="queue_clear_message">Spowoduje to wyczyszczenie kolejki i zatrzymanie odtwarzania.</string>
+    <string name="queue_clear_action">Wyczyść</string>
 
     <string name="more_sleep_timer">Wyłącznik czasowy</string>
     <string name="more_sleep_off">Wył.</string>

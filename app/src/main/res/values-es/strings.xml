@@ -163,6 +163,9 @@
 
     <string name="queue_empty">Cola vacía</string>
     <string name="queue_remove">Quitar de la cola</string>
+    <string name="queue_clear">Vaciar la cola</string>
+    <string name="queue_clear_message">Esto vacía la cola y detiene la reproducción.</string>
+    <string name="queue_clear_action">Vaciar</string>
 
     <string name="more_sleep_timer">Temporizador</string>
     <string name="more_sleep_off">Desactivado</string>
