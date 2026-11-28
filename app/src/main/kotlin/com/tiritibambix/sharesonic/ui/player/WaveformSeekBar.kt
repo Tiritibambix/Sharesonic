@@ -58,7 +58,11 @@ fun WaveformSeekBar(
         FloatArray(barCount) { 0.18f + rng.nextFloat() * 0.82f }
     }
 
-    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    // Keyed on the track, like the gesture detectors below: when the key changes
+    // mid-drag the pointerInput is cancelled outright, without onDragEnd or
+    // onDragCancel running, so a drag interrupted by a track change would
+    // otherwise leave the played portion stuck at the dropped position.
+    var dragFraction by remember(seedKey) { mutableStateOf<Float?>(null) }
     val shown = (dragFraction ?: fraction).coerceIn(0f, 1f)
     val isTV = LocalIsTV.current
 

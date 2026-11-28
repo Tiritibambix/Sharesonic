@@ -870,6 +870,11 @@ class VelvetRepository(private val api: VelvetApiService) {
             // File format (mp3, flac, ogg…) — derived from the filename extension and
             // shown on the Now Playing screen alongside the live audio bitrate.
             suffix = filepath.substringAfterLast('.', "").takeIf { it.isNotBlank() }?.uppercase(),
+            // Track length, when the server's pullMetadata response carries it: it
+            // lets the seek bar show the real total from the first frame instead of
+            // a placeholder while ExoPlayer still reports TIME_UNSET. Null-safe —
+            // the field is simply absent on servers that don't send it.
+            duration = meta?.duration?.toInt(),
             bpm = meta?.bpm,
             musicalKey = meta?.musicalKey,
             genres = meta?.genres,

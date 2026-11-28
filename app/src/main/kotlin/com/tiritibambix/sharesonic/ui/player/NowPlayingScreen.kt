@@ -45,12 +45,14 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.ui.components.FrostedPlaylistPicker
@@ -784,6 +786,25 @@ private fun NowPlayingPage(
     }      // Box (ambient wrapper)
 }
 
+/**
+ * Coil request for a cover URL: the same artwork fades in rather than popping.
+ *
+ * Coil skips the transition on a memory-cache hit, so going back to a track
+ * whose art is already loaded is still instant — the fade only covers the
+ * window where the bitmap is actually being fetched. Callers paint a tile
+ * behind it so that window is never a hole in the layout.
+ */
+@Composable
+private fun rememberCoverRequest(url: String): ImageRequest {
+    val context = LocalContext.current
+    return remember(url, context) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .crossfade(220)
+            .build()
+    }
+}
+
 /** Cover art: a centred square sized to fit [modifier]'s area. */
 @Composable
 private fun NowPlayingCover(state: PlayerState, onCoverTap: () -> Unit, modifier: Modifier) {
@@ -803,6 +824,11 @@ private fun NowPlayingCover(state: PlayerState, onCoverTap: () -> Unit, modifier
                     modifier = Modifier
                         .size(side)
                         .clip(RoundedCornerShape(12.dp))
+                        // Tile painted behind the artwork, matching NoArtworkThumb's
+                        // backdrop: while the next track's bitmap is being fetched
+                        // the square keeps its shape and tone instead of becoming a
+                        // transparent hole that the halo shows through.
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                         // Tap → full-screen zoomable viewer (only meaningful when
                         // artwork exists). indication = null keeps it silent over
                         // the album art. clickable doesn't consume drag events, so
@@ -818,7 +844,7 @@ private fun NowPlayingCover(state: PlayerState, onCoverTap: () -> Unit, modifier
                 ) {
                     if (state.coverArtUrl != null) {
                         AsyncImage(
-                            model = state.coverArtUrl,
+                            model = rememberCoverRequest(state.coverArtUrl),
                             contentDescription = stringResource(R.string.player_album_art),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
@@ -859,15 +885,17 @@ private fun NowPlayingTitle(state: PlayerState) {
                 ) append("  ·  ")
                 state.currentSong!!.album?.let { append(it) }
             }
-            if (subtitle.isNotBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            // Always rendered, blank when the track has neither artist nor album:
+            // dropping the line changed this block's height, and the cover above
+            // (weight(1f)) immediately took up the slack, so a track with no tags
+            // resized the artwork and moved everything below it.
+            Text(
+                text = subtitle.ifBlank { " " },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
 }
 
@@ -888,32 +916,35 @@ private fun NowPlayingInfo(state: PlayerState, viewModel: PlayerViewModel) {
         // Subsonic search-result songs carry a numeric ID with no native filepath,
         // so they can't be rated through the native rate-song endpoint.
         val ratableSong = !state.currentSong!!.id.all { it.isDigit() }
-        if (formatLabel.isNotBlank() || ratableSong) {
-            Spacer(Modifier.height(10.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (formatLabel.isNotBlank()) {
-                    Text(
-                        text = formatLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.65f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                if (ratableSong) {
-                    RatingStars(
-                        rating = (state.currentSong!!.rating ?: 0) / 2,
-                        onRate = viewModel::rateCurrentSong
-                    )
-                }
+        Spacer(Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // The line is always there, blank when there's nothing to say yet.
+            // The live bitrate only arrives once ExoPlayer has read the stream's
+            // tracks, a moment after the track changes; letting the label come and
+            // go with it took its line out of the layout and resized the cover.
+            // The text itself still grows from "FLAC" to "FLAC · 1012 kbps" when
+            // the bitrate lands — one re-centring of a single short label, with
+            // nothing else moving.
+            Text(
+                text = formatLabel.ifBlank { " " },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.65f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (ratableSong) {
+                RatingStars(
+                    rating = (state.currentSong!!.rating ?: 0) / 2,
+                    onRate = viewModel::rateCurrentSong
+                )
             }
         }
 }
@@ -1000,86 +1031,100 @@ private fun NowPlayingControls(state: PlayerState, viewModel: PlayerViewModel, t
 /** Seek bar — waveform, tap or drag to seek. */
 @Composable
 private fun NowPlayingSeekBar(state: PlayerState, viewModel: PlayerViewModel) {
-    val isTV = LocalIsTV.current
-        // TV: stays composed while the duration is still unknown (between
-        // tracks) — removing it would drop the focus if it had it.
-        if (state.durationMs > 0L || isTV) {
-            var scrubFraction by remember { mutableStateOf<Float?>(null) }
-            val fraction = if (state.durationMs > 0L)
-                (state.currentPositionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
-            else 0f
-            val shownMs = ((scrubFraction ?: fraction) * state.durationMs).toLong()
+    // NOT gated on the duration being known. ExoPlayer reports TIME_UNSET for the
+    // first few hundred ms of every track, so a bar that unmounted in that window
+    // took ~64 dp out of the page at every track change — and the cover area
+    // above, which soaks up the slack with weight(1f), grew and then shrank back,
+    // dragging the title, the controls and the action row with it. The bar now
+    // always holds its space; only seeking waits for a real duration. (Keeping it
+    // composed is also what the TV branch already needed, so the focus it may
+    // hold isn't dropped between tracks.)
+    //
+    // While the stream's own duration is unknown the tag duration stands in, so
+    // the total on the right is correct from the first frame whenever the server
+    // sent one. Otherwise it shows a placeholder of roughly the same width rather
+    // than a wrong "0:00" that would then jump.
+    val tagDurationMs = (state.currentSong!!.duration ?: 0).toLong() * 1000L
+    val totalMs = if (state.durationMs > 0L) state.durationMs else tagDurationMs
+    // Keyed on the track: the bar no longer unmounts between tracks, so nothing
+    // else would clear a scrub that the track change interrupted (a pointerInput
+    // whose key changes mid-drag is cancelled without onDragCancel firing), and
+    // the elapsed label would stay frozen at the dropped scrub position.
+    var scrubFraction by remember(state.currentSong!!.id) { mutableStateOf<Float?>(null) }
+    val fraction = if (totalMs > 0L)
+        (state.currentPositionMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f)
+    else 0f
+    val shownMs = ((scrubFraction ?: fraction) * totalMs).toLong()
 
-            Column(
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 28.dp)
+    ) {
+        val waveGlow = MaterialTheme.colorScheme.primary
+        val glowBarCount = 112
+        val glowHeights = remember(state.currentSong!!.id, glowBarCount) {
+            val rng = Random(state.currentSong!!.id.hashCode())
+            FloatArray(glowBarCount) { 0.18f + rng.nextFloat() * 0.82f }
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(46.dp)) {
+            Canvas(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp)
+                    .fillMaxSize()
+                    .blur(8.dp)
             ) {
-                val waveGlow = MaterialTheme.colorScheme.primary
-                val glowBarCount = 112
-                val glowHeights = remember(state.currentSong!!.id, glowBarCount) {
-                    val rng = Random(state.currentSong!!.id.hashCode())
-                    FloatArray(glowBarCount) { 0.18f + rng.nextFloat() * 0.82f }
-                }
-                Box(modifier = Modifier.fillMaxWidth().height(46.dp)) {
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(8.dp)
-                    ) {
-                        val head = (scrubFraction ?: fraction).coerceIn(0f, 1f)
-                        if (head <= 0f) return@Canvas
-                        val n = glowHeights.size
-                        val gap = 3f
-                        val barWidth = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
-                        val waveH = 38.dp.toPx()
-                        val centerY = size.height / 2f
-                        val playedBars = (head * n).toInt()
-                        val cr = CornerRadius(barWidth / 2f)
-                        for (i in 0 until playedBars.coerceAtMost(n)) {
-                            val h = (glowHeights[i] * waveH).coerceAtLeast(barWidth)
-                            val x = i * (barWidth + gap)
-                            drawRoundRect(
-                                color = waveGlow.copy(alpha = 0.85f),
-                                topLeft = Offset(x, centerY - h / 2),
-                                size = Size(barWidth, h),
-                                cornerRadius = cr,
-                            )
-                        }
-                    }
-                    WaveformSeekBar(
-                        fraction = fraction,
-                        seedKey = state.currentSong!!.id,
-                        onSeek = { f ->
-                            if (state.durationMs > 0L) viewModel.seekTo((f * state.durationMs).toLong())
-                        },
-                        onScrub = { f -> scrubFraction = f },
-                        playedColor = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.25f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(38.dp)
-                            .align(Alignment.Center)
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        formatMs(shownMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.textSecondary
-                    )
-                    Text(
-                        formatMs(state.durationMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.textSecondary
+                val head = (scrubFraction ?: fraction).coerceIn(0f, 1f)
+                if (head <= 0f) return@Canvas
+                val n = glowHeights.size
+                val gap = 3f
+                val barWidth = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
+                val waveH = 38.dp.toPx()
+                val centerY = size.height / 2f
+                val playedBars = (head * n).toInt()
+                val cr = CornerRadius(barWidth / 2f)
+                for (i in 0 until playedBars.coerceAtMost(n)) {
+                    val h = (glowHeights[i] * waveH).coerceAtLeast(barWidth)
+                    val x = i * (barWidth + gap)
+                    drawRoundRect(
+                        color = waveGlow.copy(alpha = 0.85f),
+                        topLeft = Offset(x, centerY - h / 2),
+                        size = Size(barWidth, h),
+                        cornerRadius = cr,
                     )
                 }
             }
+            WaveformSeekBar(
+                fraction = fraction,
+                seedKey = state.currentSong!!.id,
+                onSeek = { f ->
+                    if (state.durationMs > 0L) viewModel.seekTo((f * state.durationMs).toLong())
+                },
+                onScrub = { f -> scrubFraction = f },
+                playedColor = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.25f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .align(Alignment.Center)
+            )
         }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                formatMs(shownMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.textSecondary
+            )
+            Text(
+                if (totalMs > 0L) formatMs(totalMs) else UNKNOWN_DURATION,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.textSecondary
+            )
+        }
+    }
 }
 
 /**
@@ -1232,10 +1277,14 @@ private fun NowPlayingActions(
                 }
             }
 
-            // Hint: swipe for queue (phone only — TV has no swipe, it uses the tabs)
-            if (state.queue.size > 1 && !isTV) {
+            // Hint: swipe for queue (phone only — TV has no swipe, it uses the tabs).
+            // The line is reserved whatever the queue holds, and only its text
+            // comes and goes: with Auto-DJ on, a single-track queue grows to two
+            // the moment the next pick is appended, and letting the hint appear
+            // then stole ~14 dp from the cover mid-track.
+            if (!isTV) {
                 Text(
-                    stringResource(R.string.player_swipe_hint),
+                    if (state.queue.size > 1) stringResource(R.string.player_swipe_hint) else " ",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.5f),
                     modifier = Modifier.fillMaxWidth(),
@@ -1795,6 +1844,13 @@ private fun formatDuration(seconds: Int): String {
     return "%d:%02d".format(m, s)
 }
 
+/**
+ * Stand-in for a track total that neither the stream nor the tags have given us
+ * yet. Roughly the width of a real "3:42", so the label doesn't jump sideways
+ * when the real value lands — and, unlike "0:00", it isn't a wrong answer.
+ */
+private const val UNKNOWN_DURATION = "--:--"
+
 private fun formatMs(ms: Long): String {
     val totalSeconds = ms / 1000
     val m = totalSeconds / 60
@@ -1825,20 +1881,23 @@ fun MiniPlayerBar(
         tonalElevation = 4.dp
     ) {
         Column {
-            // Thin progress strip along the top edge
-            if (state.durationMs > 0L) {
-                LinearProgressIndicator(
-                    progress = {
+            // Thin progress strip along the top edge. Always present, even while
+            // the duration is still unknown: gating it on durationMs made the bar
+            // 2 dp shorter between tracks, which nudged the whole mini player (and
+            // the bottom padding every screen reserves for it) up and back down.
+            LinearProgressIndicator(
+                progress = {
+                    if (state.durationMs > 0L)
                         (state.currentPositionMs.toFloat() / state.durationMs.toFloat())
                             .coerceIn(0f, 1f)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                )
-            }
+                    else 0f
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+            )
 
             // TV: the bar itself isn't clickable — D-pad focus never enters a
             // focused node's children, so its buttons would be unreachable. The
@@ -1940,12 +1999,15 @@ private fun RowScope.MiniBarTrack(state: PlayerState, song: EntryDto) {
                 // Album art thumbnail
                 if (state.coverArtUrl != null) {
                     AsyncImage(
-                        model = state.coverArtUrl,
+                        model = rememberCoverRequest(state.coverArtUrl),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(46.dp)
                             .clip(RoundedCornerShape(4.dp))
+                            // Same tile as the full-screen cover: the thumbnail
+                            // holds its tone while the next bitmap is fetched.
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                     )
                 } else {
                     NoArtworkThumb(
@@ -1968,14 +2030,16 @@ private fun RowScope.MiniBarTrack(state: PlayerState, song: EntryDto) {
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (!song.artist.isNullOrBlank()) {
-                        Text(
-                            text = song.artist!!,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.textSecondary
-                        )
-                    }
+                    // Always rendered, blank when the track has no artist tag: a
+                    // row that loses its second line re-centres the title inside
+                    // the bar's fixed 64 dp, so the title visibly hopped whenever
+                    // playback moved between a tagged and an untagged track.
+                    Text(
+                        text = song.artist?.takeIf { it.isNotBlank() } ?: " ",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.textSecondary
+                    )
                 }
 }
