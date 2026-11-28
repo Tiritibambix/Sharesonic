@@ -91,7 +91,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 
 ## Server compatibility
 
-Sharesonic is built for **[Velvet](https://github.com/aroundmyroom/Velvet)** (v0.4+; Auto-DJ tracks Velvet's soft-scoring redesign and its track-length filter). It uses Velvet's native API for everything: browsing, streaming, sharing, shuffle, Auto-DJ, playlist management, and search. The Subsonic compatibility layer is now only a dormant legacy fallback.
+Sharesonic is built for **[Velvet](https://github.com/aroundmyroom/Velvet)** (v0.10.5+; Auto-DJ tracks Velvet's soft-scoring redesign and its track-length filter). It uses Velvet's native API for everything: browsing, streaming, sharing, shuffle, Auto-DJ, playlist management, and search. The Subsonic compatibility layer is now only a dormant legacy fallback.
 
 Generic Subsonic servers (Navidrome, Airsonic, etc.) are not supported yet, planned for a future release.
 
