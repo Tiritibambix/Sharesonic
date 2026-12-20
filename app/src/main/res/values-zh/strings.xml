@@ -251,8 +251,9 @@
     <string name="autodj_require_key">要求调标签</string>
     <string name="autodj_require_key_desc">排除无调的曲目</string>
     <string name="autodj_section_artists">相似艺术家</string>
-    <string name="autodj_use_similar">相似艺术家 (Last.fm)</string>
+    <string name="autodj_use_similar">相似艺术家</string>
     <string name="autodj_use_similar_desc">优先选择相似艺术家的曲目</string>
+    <string name="autodj_similar_unavailable">不可用：服务器未设置相似艺术家来源</string>
     <string name="autodj_artist_cooldown">艺术家冷却</string>
     <string name="autodj_artist_cooldown_desc">要排除的近期艺术家数量</string>
     <string name="autodj_section_genre">流派筛选</string>

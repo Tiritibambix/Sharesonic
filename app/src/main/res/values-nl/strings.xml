@@ -251,8 +251,9 @@
     <string name="autodj_require_key">Toonsoort-tag verplicht</string>
     <string name="autodj_require_key_desc">Nummers zonder toonsoort uitsluiten</string>
     <string name="autodj_section_artists">Vergelijkbare artiesten</string>
-    <string name="autodj_use_similar">Vergelijkbare artiesten (Last.fm)</string>
+    <string name="autodj_use_similar">Vergelijkbare artiesten</string>
     <string name="autodj_use_similar_desc">Voorkeur voor nummers van vergelijkbare artiesten</string>
+    <string name="autodj_similar_unavailable">Niet beschikbaar: de server heeft geen bron voor vergelijkbare artiesten ingesteld</string>
     <string name="autodj_artist_cooldown">Artiest-cooldown</string>
     <string name="autodj_artist_cooldown_desc">Aantal recent gespeelde artiesten uit te sluiten</string>
     <string name="autodj_section_genre">Genrefilter</string>

@@ -251,8 +251,9 @@
     <string name="autodj_require_key">Tonart-Tag erforderlich</string>
     <string name="autodj_require_key_desc">Titel ohne Tonart ausschließen</string>
     <string name="autodj_section_artists">Ähnliche Künstler</string>
-    <string name="autodj_use_similar">Ähnliche Künstler (Last.fm)</string>
+    <string name="autodj_use_similar">Ähnliche Künstler</string>
     <string name="autodj_use_similar_desc">Titel ähnlicher Künstler bevorzugen</string>
+    <string name="autodj_similar_unavailable">Nicht verfügbar: Auf dem Server ist keine Quelle für ähnliche Künstler eingerichtet</string>
     <string name="autodj_artist_cooldown">Künstler-Cooldown</string>
     <string name="autodj_artist_cooldown_desc">Anzahl kürzlich gespielter Künstler zum Ausschließen</string>
     <string name="autodj_section_genre">Genrefilter</string>

@@ -30,7 +30,23 @@ class AutoDjSettingsViewModel(
     private val _availableVpaths = MutableStateFlow<List<String>>(emptyList())
     val availableVpaths: StateFlow<List<String>> = _availableVpaths
 
+    /**
+     * False only when the server says its similar-artists source (ListenBrainz /
+     * TIDAL / Last.fm, chosen by the admin) is Off or unconfigured. Unknown (offline,
+     * older server) counts as available so the switch is never disabled by a guess.
+     */
+    private val _similarAvailable = MutableStateFlow(true)
+    val similarAvailable: StateFlow<Boolean> = _similarAvailable
+
     init {
+        viewModelScope.launch {
+            val s = settingsRepo.settings.first()
+            if (s.isConfigured && s.jwtToken.isNotEmpty()) {
+                val available = VelvetRepository(VelvetClient.build(s.serverUrl))
+                    .isSimilarArtistsAvailable(s.jwtToken)
+                _similarAvailable.update { available != false }
+            }
+        }
         viewModelScope.launch {
             settingsRepo.autoDjSettings.collect { s -> _settings.update { s } }
         }

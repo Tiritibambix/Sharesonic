@@ -156,6 +156,10 @@ data class VelvetInnerMetadata(
      *  genre-family rules. Absent otherwise — Auto-DJ then derives the family
      *  from the genre tag itself, as it always did. */
     @SerializedName("genre-family") val genreFamily: String? = null,
+    /** How much the server has learned to avoid this song from the user's quick skips
+     *  of Auto-DJ picks (0..1). Attached to `returnAll` candidates since Velvet 0.10.13;
+     *  absent when nothing was learned or when learning is off. */
+    @SerializedName("skip-penalty") val skipPenalty: Double? = null,
     /** Release year (present in the fresh /db/metadata response). */
     val year: Int? = null,
     /** Track length in seconds (present in the /db/random-songs response). */
@@ -231,7 +235,7 @@ data class VelvetRandomSongsRequest(
     val musicalKeys: List<String>? = null,
     /** Legacy — unused by the soft-scoring Auto-DJ. */
     val requireMusicalKey: Boolean? = null,
-    /** Prefer tracks from these artists (similar-artist list from Last.fm). */
+    /** Prefer tracks from these artists (similar-artist list from the server's configured source). */
     val artists: List<String>? = null,
     /** Exclude tracks from these artists (artist cooldown). */
     val ignoreArtists: List<String>? = null,
@@ -449,17 +453,24 @@ data class NativePlaylistSaveRequest(
 /** Body for Last.fm and ListenBrainz scrobble / playing-now endpoints. */
 data class ScrobbleFilepathRequest(val filePath: String)
 
-// ── Last.fm similar artists ────────────────────────────────────────────────────
+// ── Similar artists ────────────────────────────────────────────────────────────
 
 /**
  * Response from GET /api/v1/lastfm/similar-artists?artist=<name>.
  *
+ * The path keeps "lastfm" for compatibility, but since Velvet 0.10.7 the data no
+ * longer necessarily comes from Last.fm: the server admin picks ONE similar-artists
+ * source (ListenBrainz by default, TIDAL, Last.fm, or Off) and this endpoint answers
+ * from it. A Last.fm key without Last.fm Pro silently falls back to ListenBrainz
+ * server-side. The app therefore never assumes a provider.
+ *
  * Server shape (src/api/scrobbler.js):
  *   { artists: [...db variants...], displayArtists: [...], displayVariantMap: {},
  *     variantRankMap: { "<db artist variant>": <1-indexed rank> } }
+ * An unconfigured / Off source answers `{ "artists": [] }`.
  *
- * - [artists] — every DB artist-name variant that resolves from the Last.fm
- *   similar list; passed back as the `artists` filter to /db/random-songs.
+ * - [artists] — every DB artist-name variant that resolves from the similar-artists
+ *   list; passed back as the `artists` filter to /db/random-songs.
  * - [variantRankMap] — DB variant → 1-indexed similarity rank (lower = more
  *   similar). The Auto-DJ soft-scoring engine turns this into the similar-artist
  *   score (rank 1 → 1.0, decaying with rank).
@@ -468,4 +479,14 @@ data class SimilarArtistsResponse(
     val artists: List<String> = emptyList(),
     val displayArtists: List<String> = emptyList(),
     val variantRankMap: Map<String, Int> = emptyMap()
+)
+
+/**
+ * Response from GET /api/v1/lastfm/status (only the field Auto-DJ needs).
+ * [similarArtists] is true when the server's chosen similar-artists source can
+ * answer right now; false when it is Off or not configured. Null = an older
+ * server that predates the field (treated as available).
+ */
+data class SimilarStatusResponse(
+    val similarArtists: Boolean? = null
 )

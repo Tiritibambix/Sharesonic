@@ -8,7 +8,7 @@ The goal is an app that does a handful of things well:
 
 * Browse music by real filesystem folder structure via Velvet's native API
 * Shuffle play on a folder or the entire library
-* Auto-DJ: continuous smart queue with client-side soft-scoring — similar artists (Last.fm), BPM continuity, harmonic mixing (Camelot wheel), genre, year/era, artist cooldown, plus track-length window, keyword filter and crossfade
+* Auto-DJ: continuous smart queue with client-side soft-scoring — similar artists (ListenBrainz / TIDAL / Last.fm, chosen server-side), BPM continuity, harmonic mixing (Camelot wheel), genre, year/era, artist cooldown, plus track-length window, keyword filter and crossfade
 * Generate a public share link for any track — or for the entire current queue in one tap
 * Rate tracks 0–5 stars from Now Playing, with an explicit way to clear back to "unrated"
 * Manage playlists (create, rename, delete; add/remove tracks; play all / shuffle)
@@ -25,7 +25,7 @@ The goal is an app that does a handful of things well:
 
 * Folder-based browsing as the primary navigation mode using Velvet's native `/api/v1/file-explorer` endpoint (not the Subsonic API — Subsonic on Velvet returns tag-based artist/album views, not real folders)
 * Shuffle play on any folder or on the full library
-* Auto-DJ: when enabled, the queue never stops — the app fetches a broad candidate batch and scores every one client-side (similar artists via Last.fm, BPM continuity, harmonic key, genre, year/era, artist diversity), with a track-length window, keyword filter and optional crossfade as extra filters
+* Auto-DJ: when enabled, the queue never stops — the app fetches a broad candidate batch and scores every one client-side (similar artists via the server-chosen source (ListenBrainz / TIDAL / Last.fm), BPM continuity, harmonic key, genre, year/era, artist diversity), with a track-length window, keyword filter and optional crossfade as extra filters
 * Share link generation: tap a track → generate a `server/shared/XXXXXXXXXX` public URL via the Velvet native share API → Android share sheet opens with that URL ready to send
 * Share queue: from the queue view, generate a single public link covering every track currently queued (same native share endpoint, fed the queue's filepaths); Subsonic-search-origin tracks are skipped since they aren't shareable through it
 * Star ratings: rate the current track 0–5 stars from Now Playing (synced to Velvet's native 0–10 half-star scale); tapping the active star — or an explicit always-visible clear button — resets it back to "unrated", mirroring the Auto-DJ "minimum rating" picker's affordance
@@ -340,7 +340,7 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
 }
 ```
 
-* Client scoring weights (when Last.fm data exists): similar-artist 35% · BPM 25% ·
+* Client scoring weights (when the similar-artists source has data): similar-artist 35% · BPM 25% ·
   genre 13% · harmonic (Camelot) 7% · year 10% · diversity 10%; the 35% is
   redistributed into BPM/genre/harmonic when there's no similar-artist data. A hard
   artist-repeat floor excludes the last 3 played artists. That floor, the 15-song
@@ -351,7 +351,7 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
   "Mel & Kim". `CamelotWheel.toCamelot()`
   converts the server's long-form `musical_key` ("A minor") to a Camelot code for
   harmonic scoring — the field is NOT already Camelot.
-* **Session anchors** (aligned with upstream v0.10.5). BPM and year blend 60 % the
+* **Session anchors** (aligned with upstream v0.10.13). BPM and year blend 60 % the
   current track with 40 % a rolling average of the last 8 picks; the **genre anchor**
   is the dominant genre family of the manually started song (counted twice) plus the
   last 8 picks, and genre continuity scores 60 % against the current track and 40 %
@@ -365,6 +365,23 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
   similar-artist scope (upstream's `_djNoSimilarFor`). Without it one obscure artist
   widened the pool to the whole library and Auto-DJ rarely found its way back. A
   song the user starts by hand always starts fresh.
+* **Learned from skips (Velvet 0.10.13).** With `returnAll`, the server builds a per-user
+  profile from the user's quick skips of Auto-DJ picks, drops a song skipped twice within
+  30 days and attaches `metadata["skip-penalty"]` (0..1) to the other candidates
+  (`VelvetInnerMetadata.skipPenalty` -> `EntryDto.skipPenalty`). `scoreSong` subtracts
+  `0.15 x skipPenalty`. Nothing is sent: it is on by default server-side. Sharesonic does
+  not report its own plays (`/wrapped/play-start|play-skip`), so only skips made in the web
+  player teach it; reporting them would also feed Velvet's "Wrapped" stats (undecided).
+* **Genre-drift escape** (webapp `_djNextPick`). `genreHistory` keeps the genre tag of the
+  last 25 picks. When the pick repeats a genre that already ran 3 times in a row, or one
+  that fills 40 % of the window (10+ picks), `pickNext` fetches another batch preferring
+  songs outside it; after 5 in a row it also drops the similar-artist scope. Skipped under
+  a genre whitelist. Likewise, when the 3-artist hard floor would empty a similar-artist
+  pool, the pick is retried without that scope before an artist may repeat.
+* **Artist identity** (`artistKeys`) follows upstream `artist-credit.js`: separators `;`,
+  `feat/ft/fe./featuring/vs/pres/presents/x`, then `,` `&` `and`; a leaked leading track or
+  vinyl-side number (`04. `, `A1. `) is stripped. Unlike upstream a credit made only of short
+  or stop-word parts ("U2") still falls back to its whole name.
 * `minRating` is the native **0–10** scale, so the 0–5 star setting is sent as
   `stars * 2`.
 * `minDuration` / `maxDuration` (seconds) + `allowUnknownDuration` — the v0.4.24
@@ -385,11 +402,26 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
 ```
 GET /api/v1/lastfm/similar-artists?artist=<name>
 x-access-token: <token>
-→ { "artists": ["Artist A", "Artist B", ...] }
+→ { "artists": [...db variants...], "displayArtists": [...], "variantRankMap": { "<variant>": <rank> } }
+
+GET /api/v1/lastfm/status
+→ { "serverEnabled": true, "hasApiKey": true, "similarArtists": true, "linkedUser": null }
 ```
 
-Returns a list of similar artist names via Last.fm, proxied through Velvet.
-Results are cached in memory per session. Used by `PlayerViewModel.fetchAndEnqueueAutoDjSong()`.
+The path keeps `lastfm` for compatibility, but since Velvet 0.10.7 the data comes from ONE
+source the server admin picks: **ListenBrainz** (default, no account needed), TIDAL, Last.fm or
+Off. Last.fm data requests need Last.fm Pro since 1 Dec 2026 (error 33); without it Velvet
+transparently answers from ListenBrainz. The app therefore never assumes a provider: wording
+says "similar artists", and an Off / unconfigured source just returns `{ "artists": [] }`.
+
+* `similarArtists` in `/lastfm/status` is false when the source is Off or unconfigured;
+  `AutoDjSettingsViewModel.similarAvailable` reads it so the Auto-DJ screen disables the
+  switch and says why. Unknown (offline, older server without the field) counts as available.
+* ListenBrainz resolves artists through MusicBrainz (about 1 request/s, 8 s server timeout),
+  so the first lookup of an unknown artist can fail. `AutoDjOrchestrator.resolveSimilarArtists`
+  therefore caches only **successful** answers (empty ones included) per artist; a failed
+  lookup is retried on the next pick and, mid-session, keeps the last working list
+  (`_djNoSimilarFor`'s `lookupFailed` case).
 
 ### On-demand art
 

@@ -55,6 +55,10 @@ data class EntryDto(
      *  has approved genre-family rules. Auto-DJ prefers it over deriving the
      *  family from the genre tag. */
     val genreFamily: String? = null,
+    /** Learned-from-skips penalty (0..1) the server attaches to Auto-DJ candidates
+     *  (`metadata["skip-penalty"]`, Velvet 0.10.13). Auto-DJ subtracts 0.15 × this from
+     *  the score. Null/absent = nothing learned about this song. */
+    val skipPenalty: Double? = null,
     /** User rating, 0–10 on Velvet's native scale (half-star precision). UI shows 0–5 stars = rating / 2. */
     val rating: Int? = null
 ) {

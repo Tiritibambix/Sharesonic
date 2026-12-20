@@ -33,6 +33,7 @@ import com.tiritibambix.sharesonic.data.api.models.VelvetShareListItem
 import com.tiritibambix.sharesonic.data.api.models.VelvetShareRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetShareResponse
 import com.tiritibambix.sharesonic.data.api.models.SimilarArtistsResponse
+import com.tiritibambix.sharesonic.data.api.models.SimilarStatusResponse
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.http.Body
@@ -273,18 +274,24 @@ interface VelvetApiService {
         @Body request: NativePlaylistSaveRequest
     ): ResponseBody
 
-    // ── Last.fm similar artists ───────────────────────────────────────────────
+    // ── Similar artists ───────────────────────────────────────────────────────
 
     /**
-     * Fetch similar artists from Last.fm via the Velvet server.
+     * Fetch similar artists from the source the Velvet admin selected (ListenBrainz,
+     * TIDAL, Last.fm or Off — the path keeps "lastfm" for compatibility).
      * Used by Auto-DJ to prefer tracks from artists similar to the currently playing one.
-     * NOTE: The exact endpoint path should be verified against Velvet's route list.
      */
     @GET("api/v1/lastfm/similar-artists")
     suspend fun getSimilarArtists(
         @Header("x-access-token") token: String,
         @Query("artist") artist: String
     ): SimilarArtistsResponse
+
+    /** Whether the server's similar-artists source can answer (`similarArtists` flag). */
+    @GET("api/v1/lastfm/status")
+    suspend fun getSimilarStatus(
+        @Header("x-access-token") token: String
+    ): SimilarStatusResponse
 
     // ── Scrobble ──────────────────────────────────────────────────────────────
 

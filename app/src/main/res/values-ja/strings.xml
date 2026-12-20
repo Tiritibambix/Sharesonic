@@ -251,8 +251,9 @@
     <string name="autodj_require_key">キータグを必須にする</string>
     <string name="autodj_require_key_desc">キーのない曲を除外</string>
     <string name="autodj_section_artists">類似アーティスト</string>
-    <string name="autodj_use_similar">類似アーティスト (Last.fm)</string>
+    <string name="autodj_use_similar">類似アーティスト</string>
     <string name="autodj_use_similar_desc">類似アーティストの曲を優先</string>
+    <string name="autodj_similar_unavailable">利用できません：サーバーに類似アーティストのソースが設定されていません</string>
     <string name="autodj_artist_cooldown">アーティストのクールダウン</string>
     <string name="autodj_artist_cooldown_desc">除外する最近のアーティスト数</string>
     <string name="autodj_section_genre">ジャンルフィルター</string>

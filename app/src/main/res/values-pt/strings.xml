@@ -251,8 +251,9 @@
     <string name="autodj_require_key">Exigir tag de tom</string>
     <string name="autodj_require_key_desc">Excluir faixas sem tom</string>
     <string name="autodj_section_artists">Artistas semelhantes</string>
-    <string name="autodj_use_similar">Artistas semelhantes (Last.fm)</string>
+    <string name="autodj_use_similar">Artistas semelhantes</string>
     <string name="autodj_use_similar_desc">Preferir faixas de artistas semelhantes</string>
+    <string name="autodj_similar_unavailable">Indisponível: o servidor não tem uma fonte de artistas semelhantes configurada</string>
     <string name="autodj_artist_cooldown">Cooldown de artista</string>
     <string name="autodj_artist_cooldown_desc">Número de artistas recentes a excluir</string>
     <string name="autodj_section_genre">Filtro de género</string>

@@ -251,8 +251,9 @@
     <string name="autodj_require_key">Richiedi tag tonalità</string>
     <string name="autodj_require_key_desc">Escludi brani senza tonalità</string>
     <string name="autodj_section_artists">Artisti simili</string>
-    <string name="autodj_use_similar">Artisti simili (Last.fm)</string>
+    <string name="autodj_use_similar">Artisti simili</string>
     <string name="autodj_use_similar_desc">Preferisci brani di artisti simili</string>
+    <string name="autodj_similar_unavailable">Non disponibile: il server non ha una fonte di artisti simili configurata</string>
     <string name="autodj_artist_cooldown">Cooldown artista</string>
     <string name="autodj_artist_cooldown_desc">Numero di artisti recenti da escludere</string>
     <string name="autodj_section_genre">Filtro di genere</string>

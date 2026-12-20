@@ -251,8 +251,9 @@
     <string name="autodj_require_key">Wymagaj tagu tonacji</string>
     <string name="autodj_require_key_desc">Wyklucz utwory bez tonacji</string>
     <string name="autodj_section_artists">Podobni wykonawcy</string>
-    <string name="autodj_use_similar">Podobni wykonawcy (Last.fm)</string>
+    <string name="autodj_use_similar">Podobni wykonawcy</string>
     <string name="autodj_use_similar_desc">Preferuj utwory podobnych wykonawców</string>
+    <string name="autodj_similar_unavailable">Niedostępne: serwer nie ma skonfigurowanego źródła podobnych wykonawców</string>
     <string name="autodj_artist_cooldown">Cooldown wykonawcy</string>
     <string name="autodj_artist_cooldown_desc">Liczba niedawnych wykonawców do wykluczenia</string>
     <string name="autodj_section_genre">Filtr gatunku</string>

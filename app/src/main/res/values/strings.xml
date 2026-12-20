@@ -268,8 +268,9 @@
     <string name="autodj_require_key">Require musical key tag</string>
     <string name="autodj_require_key_desc">Exclude tracks without a key</string>
     <string name="autodj_section_artists">Similar Artists</string>
-    <string name="autodj_use_similar">Similar artists (Last.fm)</string>
+    <string name="autodj_use_similar">Similar artists</string>
     <string name="autodj_use_similar_desc">Prefer tracks by similar artists</string>
+    <string name="autodj_similar_unavailable">Unavailable: the server has no similar-artists source set up</string>
     <string name="autodj_artist_cooldown">Artist cooldown</string>
     <string name="autodj_artist_cooldown_desc">Number of recently played artists to exclude</string>
     <string name="autodj_section_genre">Genre Filter</string>

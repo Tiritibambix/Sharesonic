@@ -251,8 +251,9 @@
     <string name="autodj_require_key">Требовать тег тональности</string>
     <string name="autodj_require_key_desc">Исключить треки без тональности</string>
     <string name="autodj_section_artists">Похожие исполнители</string>
-    <string name="autodj_use_similar">Похожие исполнители (Last.fm)</string>
+    <string name="autodj_use_similar">Похожие исполнители</string>
     <string name="autodj_use_similar_desc">Предпочитать треки похожих исполнителей</string>
+    <string name="autodj_similar_unavailable">Недоступно: на сервере не настроен источник похожих исполнителей</string>
     <string name="autodj_artist_cooldown">Кулдаун исполнителя</string>
     <string name="autodj_artist_cooldown_desc">Сколько недавних исполнителей исключить</string>
     <string name="autodj_section_genre">Фильтр жанров</string>

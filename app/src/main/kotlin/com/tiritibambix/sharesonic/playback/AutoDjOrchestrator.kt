@@ -1,6 +1,7 @@
 package com.tiritibambix.sharesonic.playback
 
 import android.content.Context
+import android.util.Log
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.api.VelvetClient
@@ -29,7 +30,7 @@ import kotlin.random.Random
  * Both read the same persistent flag ([SettingsRepository.autoDjEnabled]) and
  * tunables ([SettingsRepository.autoDjSettings]).
  *
- * ## Soft-scoring architecture (ported from Velvet, aligned with v0.10.5)
+ * ## Soft-scoring architecture (ported from Velvet, aligned with v0.10.13)
  *
  * The old design sent hard filters (BPM window, Camelot keys, genre) to the
  * server and escalated through fallback tiers. This mirrors Velvet's redesign:
@@ -96,7 +97,11 @@ class AutoDjOrchestrator(
     /** Genre family of the last [FAMILY_WINDOW] DJ picks — the rest of the anchor. */
     private val familyHistory = ArrayDeque<String>()
 
-    /** Per-artist Last.fm similar-artist cache (artist → response) so alternating
+    /** Lower-cased genre tag of the last [GENRE_WINDOW] DJ picks — drives the genre-drift
+     *  escape (a run of the same genre, or one genre filling the window). */
+    private val genreHistory = ArrayDeque<String>()
+
+    /** Per-artist similar-artist cache (artist → response) so alternating
      *  artists don't re-hit the server on every fetch. Cleared by [reset]. */
     private val similarCache = mutableMapOf<String, SimilarArtistsResponse>()
     /** Similar-artist data in effect for the current fetch. */
@@ -149,6 +154,7 @@ class AutoDjOrchestrator(
         similarSource = ""
         seedFamily = null
         familyHistory.clear()
+        genreHistory.clear()
     }
 
     private fun repoFor(url: String): VelvetRepository {
@@ -190,86 +196,78 @@ class AutoDjOrchestrator(
             val velvet = repoFor(serverSettings.serverUrl)
 
             // ── Similar artists (cached per artist) ───────────────────────────────
-            if (autoDj.useSimilarArtists && !current?.artist.isNullOrBlank()) {
-                val artist = current!!.artist!!
-                val data = similarCache[artist] ?: run {
-                    val fetched = when (val r = velvet.getSimilarArtistsRanked(token, artist)) {
-                        is Result.Success -> r.data
-                        is Result.Error -> SimilarArtistsResponse()
-                    }
-                    similarCache[artist] = fetched
-                    fetched
-                }
-                if (data.artists.isNotEmpty()) {
-                    similarArtists = data.artists
-                    variantRankMap = data.variantRankMap
-                    similarSource = artist
-                } else {
-                    // The source knows nothing about this artist. Mid-session, keep
-                    // steering by the last artist that DID have a list (Velvet's
-                    // `_djNoSimilarFor`): without this one obscure pick drops the
-                    // similar-artist scope, the next pick comes from anywhere in the
-                    // library and Auto-DJ rarely finds its way back. Only a song the
-                    // user started by hand starts fresh.
-                    val currentIsDjPick = current.id.isNotBlank() && current.id in recentPaths
-                    if (!(currentIsDjPick && similarArtists.isNotEmpty())) {
-                        similarArtists = emptyList()
-                        variantRankMap = emptyMap()
-                        similarSource = ""
-                    }
-                }
-            } else {
-                similarArtists = emptyList()
-                variantRankMap = emptyMap()
-                similarSource = ""
-            }
+            resolveSimilarArtists(velvet, token, autoDj, current)
 
-            // ── Hard scope only — NO bpm/key/genre (those are scored client-side) ─
-            val cachedVpaths = getCachedVpaths()
-            val ignoreVPaths: List<String>? = if (autoDj.sourceFolders.isNotEmpty() && cachedVpaths.isNotEmpty()) {
-                cachedVpaths.filter { it !in autoDj.sourceFolders }.takeIf { it.isNotEmpty() }
-            } else null
-            val cooldown = artistHistory.toList().takeLast(autoDj.artistCooldown).takeIf { it.isNotEmpty() }
-
-            // Track-length window (hard scope). Guard min > max — the server 400s
-            // on a backwards window, which would stall Auto-DJ; drop the max then.
-            val durOn = autoDj.durationFilterEnabled
-            val minDur = if (durOn) autoDj.minDurationSec.takeIf { it > 0 } else null
-            val maxDur = (if (durOn) autoDj.maxDurationSec.takeIf { it > 0 } else null)
-                ?.takeUnless { minDur != null && it < minDur }
-            val allowUnknown = if (durOn && (minDur != null || maxDur != null)) autoDj.allowUnknownDuration else null
-
-            val request = VelvetRandomSongsRequest(
-                ignoreList    = ignoreList,
-                ignoreVPaths  = ignoreVPaths,
-                artists       = similarArtists.takeIf { it.isNotEmpty() },
-                ignoreArtists = cooldown,
-                // UI stars are 0..5; the server's minRating is the native 0..10
-                // half-star scale (like rate-song), so send stars * 2.
-                minRating     = autoDj.minRating.takeIf { it > 0 }?.let { it * 2 },
-                minDuration   = minDur,
-                maxDuration   = maxDur,
-                allowUnknownDuration = allowUnknown,
-            )
-
-            val batch = when (val r = velvet.fetchAutoDjBatch(token, request)) {
-                is Result.Success -> { ignoreList = r.data.second; r.data.first }
-                is Result.Error   -> { notifyUnavailable(onUnavailable); return@launch }
-            }
-
-            val pick = pickBest(batch, current, autoDj) ?: run { notifyUnavailable(onUnavailable); return@launch }
+            val pick = pickNext(velvet, token, autoDj, current)
+                ?: run { notifyUnavailable(onUnavailable); return@launch }
 
             // Update anchors + histories from the actual pick before enqueueing.
             lastPickFree = pick.bpm == null
             pick.bpm?.let { pushBpmHistory(it.roundToInt()) }
             pick.year?.let { pushYearHistory(it) }
             genreFamilyOf(pick)?.let { pushFamilyHistory(it) }
+            genreKey(pick)?.let { pushGenreHistory(it) }
             pick.id.takeIf { it.isNotBlank() }?.let { rememberPath(it) }
             pick.artist?.takeIf { it.isNotBlank() }?.let { pushArtistHistory(it) }
 
             addTrackToQueue(pick)
             } finally {
                 fetching = false
+            }
+        }
+    }
+
+
+    /**
+     * Resolve the similar-artist scope for the current track into [similarArtists] /
+     * [variantRankMap]. The list comes from whichever source the Velvet admin chose
+     * (ListenBrainz by default, TIDAL, Last.fm or Off) — the app neither knows nor
+     * cares which; an Off/unconfigured source simply answers an empty list.
+     *
+     * Successful answers (empty ones included) are cached per artist. A **failed**
+     * lookup is NOT cached: ListenBrainz resolves unknown artists through MusicBrainz
+     * (about one request a second, 8 s server-side timeout), so a first lookup can
+     * time out, and remembering that as "no similar artists" would switch the signal
+     * off for the artist for the rest of the session. Web player's `lookupFailed`.
+     */
+    private suspend fun resolveSimilarArtists(
+        velvet: VelvetRepository,
+        token: String,
+        autoDj: AutoDjSettings,
+        current: EntryDto?,
+    ) {
+        val artist = current?.artist?.takeIf { it.isNotBlank() }
+        if (!autoDj.useSimilarArtists || artist == null) {
+            similarArtists = emptyList()
+            variantRankMap = emptyMap()
+            similarSource = ""
+            return
+        }
+
+        var data = similarCache[artist]
+        if (data == null) {
+            when (val r = velvet.getSimilarArtistsRanked(token, artist)) {
+                is Result.Success -> { data = r.data; similarCache[artist] = r.data }
+                is Result.Error -> Log.w(TAG, "similar-artists lookup failed for \"$artist\": ${r.message}")
+            }
+        }
+
+        if (data != null && data.artists.isNotEmpty()) {
+            similarArtists = data.artists
+            variantRankMap = data.variantRankMap
+            similarSource = artist
+        } else {
+            // The source knows nothing about this artist (or the lookup failed).
+            // Mid-session, keep steering by the last artist that DID have a list
+            // (Velvet's `_djNoSimilarFor`): without this one obscure pick drops the
+            // similar-artist scope, the next pick comes from anywhere in the library
+            // and Auto-DJ rarely finds its way back. Only a song the user started by
+            // hand starts fresh.
+            val currentIsDjPick = current != null && current.id.isNotBlank() && current.id in recentPaths
+            if (!(currentIsDjPick && similarArtists.isNotEmpty())) {
+                similarArtists = emptyList()
+                variantRankMap = emptyMap()
+                similarSource = ""
             }
         }
     }
@@ -281,28 +279,146 @@ class AutoDjOrchestrator(
 
     // ── Candidate selection ─────────────────────────────────────────────────────
 
-    private fun pickBest(batch: List<EntryDto>, current: EntryDto?, autoDj: AutoDjSettings): EntryDto? {
+    /** Result of ranking one candidate batch. */
+    private sealed interface Outcome {
+        class Picked(val song: EntryDto) : Outcome
+        /** Every candidate is a just-played artist: retry without the similar-artist scope. */
+        object NeedsWiderScope : Outcome
+        object Empty : Outcome
+    }
+
+    /**
+     * Fetch one candidate batch and rank it. [dropSimilar] sends no similar-artist
+     * scope (the hard escape); [escapeGenre] prefers candidates outside that genre.
+     * Mirrors the web player's `_djPickSong`. Null when nothing could be picked
+     * (request failure or empty pool).
+     */
+    private suspend fun fetchAndPick(
+        velvet: VelvetRepository,
+        token: String,
+        autoDj: AutoDjSettings,
+        current: EntryDto?,
+        dropSimilar: Boolean,
+        escapeGenre: String?,
+    ): EntryDto? {
+        // ── Hard scope only — NO bpm/key/genre (those are scored client-side) ─
+        val cachedVpaths = getCachedVpaths()
+        val ignoreVPaths: List<String>? = if (autoDj.sourceFolders.isNotEmpty() && cachedVpaths.isNotEmpty()) {
+            cachedVpaths.filter { it !in autoDj.sourceFolders }.takeIf { it.isNotEmpty() }
+        } else null
+        val cooldown = artistHistory.toList().takeLast(autoDj.artistCooldown).takeIf { it.isNotEmpty() }
+
+        // Track-length window (hard scope). Guard min > max — the server 400s
+        // on a backwards window, which would stall Auto-DJ; drop the max then.
+        val durOn = autoDj.durationFilterEnabled
+        val minDur = if (durOn) autoDj.minDurationSec.takeIf { it > 0 } else null
+        val maxDur = (if (durOn) autoDj.maxDurationSec.takeIf { it > 0 } else null)
+            ?.takeUnless { minDur != null && it < minDur }
+        val allowUnknown = if (durOn && (minDur != null || maxDur != null)) autoDj.allowUnknownDuration else null
+
+        val scope = if (dropSimilar) emptyList() else similarArtists
+        val request = VelvetRandomSongsRequest(
+            ignoreList    = ignoreList,
+            ignoreVPaths  = ignoreVPaths,
+            artists       = scope.takeIf { it.isNotEmpty() },
+            ignoreArtists = cooldown,
+            // UI stars are 0..5; the server's minRating is the native 0..10
+            // half-star scale (like rate-song), so send stars * 2.
+            minRating     = autoDj.minRating.takeIf { it > 0 }?.let { it * 2 },
+            minDuration   = minDur,
+            maxDuration   = maxDur,
+            allowUnknownDuration = allowUnknown,
+        )
+
+        // The server also drops songs the user keeps skipping and attaches a
+        // `skip-penalty` to the rest (Velvet 0.10.13) — automatic on `returnAll`,
+        // nothing to send.
+        val batch = when (val r = velvet.fetchAutoDjBatch(token, request)) {
+            is Result.Success -> { ignoreList = r.data.second; r.data.first }
+            is Result.Error   -> return null
+        }
+
+        return when (val o = pickBest(batch, current, autoDj, escapeGenre, canWiden = scope.isNotEmpty())) {
+            is Outcome.Picked -> o.song
+            // A narrow similar-artist pool made of just-played artists: widen to the
+            // whole scope before allowing a repeat (`dropArtistFilter` upstream).
+            Outcome.NeedsWiderScope ->
+                fetchAndPick(velvet, token, autoDj, current, dropSimilar = true, escapeGenre = escapeGenre)
+            Outcome.Empty -> null
+        }
+    }
+
+    /**
+     * One Auto-DJ pick plus genre-drift prevention (web player's `_djNextPick`):
+     * when the pick would extend a run of the same genre (3 in a row), or that genre
+     * already fills 40% of the last 25 picks, ask for another one outside it — and
+     * after 5 in a row also drop the similar-artist scope, which is what keeps a
+     * narrow cluster locked in. Skipped under a genre whitelist: the escape would
+     * fight the list the user chose.
+     */
+    private suspend fun pickNext(
+        velvet: VelvetRepository,
+        token: String,
+        autoDj: AutoDjSettings,
+        current: EntryDto?,
+    ): EntryDto? {
+        var pick = fetchAndPick(velvet, token, autoDj, current, dropSimilar = false, escapeGenre = null)
+            ?: return null
+
+        val whitelist = autoDj.genreMode == "whitelist" && autoDj.genres.isNotEmpty()
+        val pickGenre = genreKey(pick)
+        if (pickGenre != null && !whitelist) {
+            val (consecGenre, consecCount) = genreConsecutive()
+            val escapeGenre = if (consecCount >= GENRE_CONSEC_SOFT) consecGenre else genreOverrepresented()
+            if (escapeGenre != null && pickGenre == escapeGenre) {
+                val escaped = fetchAndPick(
+                    velvet, token, autoDj, current,
+                    dropSimilar = consecCount >= GENRE_CONSEC_HARD,
+                    escapeGenre = escapeGenre,
+                )
+                if (escaped != null) pick = escaped
+            }
+        }
+        return pick
+    }
+
+    private fun pickBest(
+        batch: List<EntryDto>,
+        current: EntryDto?,
+        autoDj: AutoDjSettings,
+        escapeGenre: String?,
+        canWiden: Boolean,
+    ): Outcome {
         val filterWords = autoDj.keywordFilterWords
         val keywordOn = autoDj.keywordFilterEnabled && filterWords.isNotEmpty()
 
         var candidates = batch.filterNot { keywordOn && KeywordFilter.isBlocked(it, filterWords) }
-        if (candidates.isEmpty()) return null
+        if (candidates.isEmpty()) return Outcome.Empty
 
         // Prefer candidates not played very recently, but never empty the pool.
         val recent = recentPaths.toSet()
         candidates.filterNot { it.id in recent }.takeIf { it.isNotEmpty() }?.let { candidates = it }
 
-        // Hard artist-repeat floor: never the last HARD_FLOOR played artists,
-        // unless honouring it would empty the pool. Compared on collaboration-aware
-        // keys, so "Eric Prydz & Steve Angello" is blocked right after "Eric Prydz".
+        // Hard artist-repeat floor: never the last HARD_FLOOR played artists.
+        // Compared on collaboration-aware keys, so "Eric Prydz & Steve Angello" is
+        // blocked right after "Eric Prydz". If honouring it would empty the pool,
+        // widen the scope first (see [Outcome.NeedsWiderScope]); only then may a
+        // recent artist come back, so Auto-DJ never stalls.
         val floor = artistHistory.toList().takeLast(HARD_FLOOR)
             .map { artistKeys(it) }
             .filter { it.isNotEmpty() }
         if (floor.isNotEmpty()) {
-            candidates.filterNot { c ->
+            val beyondFloor = candidates.filterNot { c ->
                 val keys = artistKeys(c.artist)
                 floor.any { artistsOverlap(keys, it) }
-            }.takeIf { it.isNotEmpty() }?.let { candidates = it }
+            }
+            if (beyondFloor.isNotEmpty()) candidates = beyondFloor
+            else if (canWiden) return Outcome.NeedsWiderScope
+        }
+
+        // Genre-drift soft escape: prefer candidates outside the overrepresented genre.
+        if (escapeGenre != null) {
+            candidates.filter { genreKey(it) != escapeGenre }.takeIf { it.isNotEmpty() }?.let { candidates = it }
         }
 
         // Precompute the current-track references once for the whole batch.
@@ -316,7 +432,7 @@ class AutoDjOrchestrator(
                 bestScore = s; best = c
             }
         }
-        return best
+        return best?.let { Outcome.Picked(it) } ?: Outcome.Empty
     }
 
     /** Immutable per-fetch reference values derived from the current track. */
@@ -401,7 +517,7 @@ class AutoDjOrchestrator(
         val contScore = genreContinuityScore(ref, song, candGenreRaw)
         score += wGenre * (if (filterScore != null) 0.6 * filterScore + 0.4 * contScore else contScore)
 
-        // ── Similar-artist / Last.fm rank ──────────────────────────────────────
+        // ── Similar-artist rank (any source: ListenBrainz / TIDAL / Last.fm) ───
         if (wArtist > 0.0) {
             score += wArtist * if (song.artist != null && variantRankMap.isNotEmpty()) {
                 val rank = variantRankMap[song.artist]
@@ -455,6 +571,11 @@ class AutoDjOrchestrator(
             aidx >= recent.size - 10 -> 0.4
             else -> 0.7
         }
+
+        // ── Learned from skips (Velvet 0.10.13) — the server attaches `skip-penalty`
+        // (0..1) to candidates the user keeps skipping quickly; it already drops songs
+        // skipped twice recently, so this only nudges the rest down.
+        score -= SKIP_PENALTY_WEIGHT * (song.skipPenalty ?: 0.0)
 
         return score
     }
@@ -522,6 +643,28 @@ class AutoDjOrchestrator(
         while (familyHistory.size > FAMILY_WINDOW) familyHistory.removeFirst()
     }
 
+    /** Lower-cased, trimmed genre tag of a song; null when it has none. */
+    private fun genreKey(song: EntryDto): String? =
+        song.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+
+    private fun pushGenreHistory(genre: String) {
+        genreHistory.addLast(genre)
+        while (genreHistory.size > GENRE_WINDOW) genreHistory.removeFirst()
+    }
+
+    /** The genre of the latest pick and how many picks in a row share it. */
+    private fun genreConsecutive(): Pair<String?, Int> {
+        val last = genreHistory.lastOrNull() ?: return null to 0
+        return last to genreHistory.reversed().takeWhile { it == last }.size
+    }
+
+    /** A genre filling at least [GENRE_FREQ_THRESHOLD] of the window, once it holds enough picks. */
+    private fun genreOverrepresented(): String? {
+        if (genreHistory.size < GENRE_MIN_SAMPLE) return null
+        return genreHistory.groupingBy { it }.eachCount()
+            .entries.firstOrNull { it.value.toDouble() / genreHistory.size >= GENRE_FREQ_THRESHOLD }?.key
+    }
+
     private fun pushBpmHistory(bpm: Int) { bpmHistory.addLast(bpm); while (bpmHistory.size > ANCHOR_WINDOW) bpmHistory.removeFirst() }
     private fun pushYearHistory(year: Int) { yearHistory.addLast(year); while (yearHistory.size > ANCHOR_WINDOW) yearHistory.removeFirst() }
 
@@ -550,6 +693,19 @@ class AutoDjOrchestrator(
         private const val ARTIST_HISTORY_CAP = 50
         /** Literal-repeat dedup window. */
         private const val RECENT_PATHS = 30
+        /** Genre-drift window (webapp DJ_GENRE_WINDOW). */
+        private const val GENRE_WINDOW = 25
+        /** Picks needed in the window before a genre can count as overrepresented. */
+        private const val GENRE_MIN_SAMPLE = 10
+        /** Consecutive same-genre picks that trigger the soft escape (webapp DJ_GENRE_CONSEC_SOFT). */
+        private const val GENRE_CONSEC_SOFT = 3
+        /** Consecutive same-genre picks that also drop the similar-artist scope (DJ_GENRE_CONSEC_HARD). */
+        private const val GENRE_CONSEC_HARD = 5
+        /** Share of the window that makes a genre overrepresented (DJ_GENRE_FREQ_THRESH). */
+        private const val GENRE_FREQ_THRESHOLD = 0.40
+        private const val TAG = "AutoDj"
+        /** Weight of the server-learned skip penalty in the score (scoring.js). */
+        private const val SKIP_PENALTY_WEIGHT = 0.15
 
         // ── Collaboration-aware artist identity (webapp `_djArtistKeys`) ───────
         // A credit like "Eric Prydz & Steve Angello" or "Mel & Kim vs. Frantique"
@@ -568,12 +724,15 @@ class AutoDjOrchestrator(
             "van", "von", "fire", "wind", "earth",
         )
 
-        /** "A feat. B", "A vs. B", "A pres. B", "A x B". */
+        /** "A; B", "A feat. B", "A fe. B", "A vs. B", "A pres. B", "A x B". */
         private val COLLAB_SPLIT =
-            Regex("""\s+(?:feat\.?|ft\.?|featuring|vs\.?|pres\.?|presents?\b|\bx\b)\s+""", RegexOption.IGNORE_CASE)
+            Regex("""\s*;\s*|\s+(?:feat\.?|ft\.?|fe\.|featuring|vs\.?|pres\.?|presents?\b|\bx\b)\s+""", RegexOption.IGNORE_CASE)
 
-        /** "A & B", "A and B" — splits duos into their halves. */
-        private val DUO_SPLIT = Regex("""\s+(?:&|and)\s+""", RegexOption.IGNORE_CASE)
+        /** "A, B", "A & B", "A and B" — splits duos and lists into their parts. */
+        private val DUO_SPLIT = Regex("""\s*,\s*|\s+(?:&|and)\s+""", RegexOption.IGNORE_CASE)
+
+        /** A track or vinyl-side number leaked into the credit: "04. Clean Bandit", "A1. Donna Summer". */
+        private val LEADING_NUMBER = Regex("""^[A-Z]?\d{1,3}\.\s*""")
 
         /** Combining marks left behind by NFD, so "Beyoncé" keys as "beyonce". */
         private val DIACRITICS = Regex("[\\u0300-\\u036f]")
@@ -597,7 +756,11 @@ class AutoDjOrchestrator(
                 out += key
             }
             add(name)
-            for (chunk in (name ?: "").split(COLLAB_SPLIT)) {
+            // "04. Clean Bandit Fe. Mabel", "A1. Donna Summer": a leaked track / vinyl-side
+            // number must not hide the main artist (src/util/artist-credit.js upstream).
+            val credit = (name ?: "").replace(LEADING_NUMBER, "")
+            add(credit)
+            for (chunk in credit.split(COLLAB_SPLIT)) {
                 add(chunk)
                 for (part in chunk.split(DUO_SPLIT)) add(part)
             }

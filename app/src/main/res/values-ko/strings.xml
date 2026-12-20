@@ -251,8 +251,9 @@
     <string name="autodj_require_key">키 태그 필수</string>
     <string name="autodj_require_key_desc">키 없는 곡 제외</string>
     <string name="autodj_section_artists">유사 아티스트</string>
-    <string name="autodj_use_similar">유사 아티스트(Last.fm)</string>
+    <string name="autodj_use_similar">유사 아티스트</string>
     <string name="autodj_use_similar_desc">유사 아티스트의 곡 우선</string>
+    <string name="autodj_similar_unavailable">사용할 수 없음: 서버에 유사 아티스트 소스가 설정되어 있지 않습니다</string>
     <string name="autodj_artist_cooldown">아티스트 쿨다운</string>
     <string name="autodj_artist_cooldown_desc">제외할 최근 아티스트 수</string>
     <string name="autodj_section_genre">장르 필터</string>

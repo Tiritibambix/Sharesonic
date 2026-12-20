@@ -791,8 +791,9 @@ class VelvetRepository(private val api: VelvetApiService) {
     // ── Auto-DJ helpers ───────────────────────────────────────────────────────
 
     /**
-     * Fetch similar artists for [artist] from Last.fm via Velvet.
-     * Returns a list of artist names, or an empty list on failure.
+     * Fetch similar artists for [artist] from whichever source the Velvet admin
+     * selected (ListenBrainz, TIDAL, Last.fm or Off).
+     * Returns a list of artist names, or an error when the lookup itself failed.
      */
     suspend fun getSimilarArtists(token: String, artist: String): Result<List<String>> = try {
         val resp = api.getSimilarArtists(token, artist)
@@ -809,6 +810,17 @@ class VelvetRepository(private val api: VelvetApiService) {
     suspend fun getSimilarArtistsRanked(token: String, artist: String): Result<SimilarArtistsResponse> = try {
         Result.Success(api.getSimilarArtists(token, artist))
     } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+
+    /**
+     * Whether the server's similar-artists source can currently answer
+     * (`GET /api/v1/lastfm/status` → `similarArtists`). False when the admin set the
+     * source to Off or it is not configured, so the Auto-DJ screen can say so instead
+     * of offering a switch that does nothing. Null when it can't be determined
+     * (offline, or an older server without the field) — callers treat that as available.
+     */
+    suspend fun isSimilarArtistsAvailable(token: String): Boolean? = try {
+        api.getSimilarStatus(token).similarArtists
+    } catch (e: Exception) { null }
 
     /**
      * Fetch exactly one random song for Auto-DJ (legacy single-song path).
@@ -906,6 +918,7 @@ class VelvetRepository(private val api: VelvetApiService) {
             // Only present when the server has approved genre-family rules; Auto-DJ
             // falls back to deriving the family from the genre tag.
             genreFamily = meta?.genreFamily,
+            skipPenalty = meta?.skipPenalty,
             // year/duration power Auto-DJ year-continuity scoring and the track-info
             // dialog; the random-songs response carries both.
             year = meta?.year,

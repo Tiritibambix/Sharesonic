@@ -47,6 +47,7 @@ fun AutoDjSettingsContent(
 ) {
     val s by viewModel.settings.collectAsState()
     val vpaths by viewModel.availableVpaths.collectAsState()
+    val similarAvailable by viewModel.similarAvailable.collectAsState()
     val isTV = LocalIsTV.current
     // TV: land on the first setting rather than the top-bar icon.
     val tvFirst = remember { FocusRequester() }
@@ -116,13 +117,20 @@ fun AutoDjSettingsContent(
         item { SectionDivider() }
         item { SectionHeader(stringResource(R.string.autodj_section_artists)) }
         item {
+            // The source (ListenBrainz / TIDAL / Last.fm / Off) is the server admin's
+            // choice. When it is Off or unconfigured the lookup always comes back
+            // empty, so say so rather than offering a switch that silently does nothing.
             SettingRow(
                 label = stringResource(R.string.autodj_use_similar),
-                description = stringResource(R.string.autodj_use_similar_desc)
+                description = stringResource(
+                    if (similarAvailable) R.string.autodj_use_similar_desc
+                    else R.string.autodj_similar_unavailable
+                )
             ) {
                 Switch(
                     checked = s.useSimilarArtists,
-                    onCheckedChange = viewModel::setUseSimilarArtists
+                    onCheckedChange = viewModel::setUseSimilarArtists,
+                    enabled = similarAvailable
                 )
             }
         }
