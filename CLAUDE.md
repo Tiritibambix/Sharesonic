@@ -369,9 +369,11 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
   profile from the user's quick skips of Auto-DJ picks, drops a song skipped twice within
   30 days and attaches `metadata["skip-penalty"]` (0..1) to the other candidates
   (`VelvetInnerMetadata.skipPenalty` -> `EntryDto.skipPenalty`). `scoreSong` subtracts
-  `0.15 x skipPenalty`. Nothing is sent: it is on by default server-side. Sharesonic does
-  not report its own plays (`/wrapped/play-start|play-skip`), so only skips made in the web
-  player teach it; reporting them would also feed Velvet's "Wrapped" stats (undecided).
+  `0.15 x skipPenalty`. Nothing is sent with the request: it is on by default server-side.
+  The server can only learn from skips it is told about, so Sharesonic reports its own
+  plays and skips like the web player does - see "Play statistics (Wrapped)" below. A
+  play only counts as an Auto-DJ pick (`dj_pick`) when `play-start` carries the `dj` trace,
+  which `AutoDjOrchestrator` keeps per pick (`DjPickTraces`).
 * **Genre-drift escape** (webapp `_djNextPick`). `genreHistory` keeps the genre tag of the
   last 25 picks. When the pick repeats a genre that already ran 3 times in a row, or one
   that fills 40 % of the window (10+ picks), `pickNext` fetches another batch preferring
@@ -554,6 +556,48 @@ POST /api/v1/db/metadata/batch          ["Music/Reggae/.../track.mp3", ...]
   collects the subtree — and both are rows in a folder's long-press / TV `⋮` menu.
 * `collectSongs()` (the old recursive client walk) is **still used by `shareFolder()`** — only
   shuffle / play-all switched to the fast path.
+
+### Play statistics (Wrapped)
+
+Sharesonic reports what it plays to Velvet exactly like the web player (`src/api/wrapped.js`),
+so a phone / TV session shows up in Wrapped, raises the play counts ("recently played",
+"most played") and feeds the server-side skip learning that Auto-DJ reads back as
+`skip-penalty`. Without it a skip made in Sharesonic taught Velvet nothing. One switch,
+**Report plays to Velvet** (`AutoDjSettings.reportPlays`, default on, bottom of the Auto-DJ
+screen), turns all of it off.
+
+```
+POST /api/v1/wrapped/play-start  { filePath, sessionId, source, dj? } → { ok, eventId, resumed? }
+POST /api/v1/wrapped/play-end    { eventId, playedMs }   // natural end
+POST /api/v1/wrapped/play-skip   { eventId, playedMs }   // interrupted for another track
+POST /api/v1/wrapped/play-stop   { eventId, playedMs }   // stopped / service destroyed
+POST /api/v1/wrapped/pause       { eventId }             // user pause
+POST /api/v1/wrapped/session-end { sessionId }
+POST /api/v1/db/stats/log-play   { filePath }            // play count + last played
+```
+
+* Joi rejects unknown keys and wants `playedMs` as an integer, so the request bodies carry
+  exactly these fields (`PlayStartRequest`, `PlayEventRequest`, ...).
+* `source` is `manual | shuffle | playlist | autodj` (`PlayContext`, set by
+  `PlayerViewModel.playQueue(songs, source)`); with Auto-DJ on, every play is `autodj`, as
+  in the web player's `_wrappedSource`.
+* `dj` is the decision trace (`PlayDjTrace`: pool size, score, similar-artist count, escape,
+  `dropArtist`, current BPM / key / year / genre). It is only sent for tracks the Auto-DJ
+  itself picked, and its presence is what makes the server flag the play `dj_pick = 1`, the
+  only plays skip learning reads. The orchestrator stores it in `DjPickTraces` keyed by
+  filepath; the service takes it when the track starts.
+* Skip learning counts a skip when `played_ms < max(30 s, 30 % of the track)`. `playedMs`
+  is measured from where the play began. A resumed track is not counted as a new play: no
+  `log-play` when it starts more than 5 s into the track, nor when the server answers `resumed`.
+* **Where it lives:** `PlayStatsListener` (a `Player.Listener`) and `PlayStatsReporter`
+  in `playback/PlayStatsReporter.kt`, attached to the ExoPlayer in `PlaybackService`, not in the
+  ViewModel, so reporting continues after the activity is gone. Mapping: play-start when a
+  track is actually *playing* (not merely restored); `onPositionDiscontinuity` AUTO_TRANSITION
+  -> play-end, SEEK to another item -> play-skip, REMOVE -> skip (or stop when the queue is
+  empty); `STATE_ENDED` -> play-end, `STATE_IDLE` -> play-stop; user pause -> `pause`.
+* Requests go through one sequential queue (the closing call needs the `eventId` that
+  play-start answers); failures are logged and dropped, a 401/403 triggers one re-login.
+  Off until the stored setting is read, so a user who disabled it never leaks a play.
 
 ### Scrobbling
 

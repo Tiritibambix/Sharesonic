@@ -45,7 +45,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Shuffle library** | Server-side random pick via native Velvet API, 30 tracks, no repeats |
 | **Shuffle folder** | Shuffle every track under any sub-directory. Gathered server-side (recursive scan + batch metadata) so it scales to huge folders; very large folders (100k+ tracks) are randomly sampled down to 5000 |
 | **Play folder** | Play everything under a folder in order, in one tap, from the folder's play button or its long-press menu |
-| **Auto-DJ** | Continuous smart queue that scores a batch of candidates and always plays the best fit: similar artists, BPM continuity, harmonic mixing (Camelot wheel), genre, year/era, artist cooldown, a track-length window, keyword filter (skip songs whose title / artist / album / filename contains any of these words), crossfade. Toggle the headphones icon in the mini player or Now Playing |
+| **Auto-DJ** | Continuous smart queue that scores a batch of candidates and always plays the best fit: similar artists (ListenBrainz, TIDAL or Last.fm, whichever the Velvet server uses), BPM continuity, harmonic mixing (Camelot wheel), genre, year/era, artist cooldown, a track-length window, keyword filter (skip songs whose title / artist / album / filename contains any of these words), crossfade. It learns from the picks you skip early (Velvet 0.10.13+). Toggle the headphones icon in the mini player or Now Playing |
 | **Share link on track** | Native Velvet share API → public `server/shared/XXXXXXXXXX` URL → Android share sheet |
 | **Share link on folder** | Long-press any folder → recursively collects every track inside it (including subfolders) and generates a single public link for the whole folder |
 | **Share queue** | Generate one public link for the *entire current queue* in a single tap, straight from the queue view |
@@ -63,6 +63,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Save queue as playlist** | From the queue view, save every track currently queued as a brand-new named playlist in one tap |
 | **Search** | Pill-shaped, Material You search bar with full-text search grouped into Folders, Artists, Albums and Songs. Tapping a folder navigates straight to it; tapping an artist opens a list of that artist's tracks (featuring/variant spellings included); swipe or long-press any song result to add it to the queue or a playlist |
 | **Scrobbling** | Playback reported to Velvet, forwarded to Last.fm + ListenBrainz (no API keys needed). Requires **"Scrobble from External Apps"** to be enabled in Velvet's server settings; otherwise Velvet silently ignores the scrobble calls |
+| **Play statistics** | Plays, skips and pauses reported to Velvet exactly like its web player: they feed Wrapped, the play counts and Auto-DJ skip learning, so listening here and on the web add up. One switch at the bottom of the Auto-DJ screen turns it off |
 | **Language** | 12-language UI (English, Nederlands, Deutsch, Français, Español, Italiano, Português, Polski, Русский, 中文, 日本語, 한국어) plus "System default". Pick from the drawer or Settings hub; the app relaunches instantly in the chosen language |
 | **Crash reporter** | If the app ever crashes, the full stack trace is shown in a copyable dialog on the next launch. No adb needed to diagnose |
 
@@ -91,7 +92,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 
 ## Server compatibility
 
-Sharesonic is built for **[Velvet](https://github.com/aroundmyroom/Velvet)** (v0.10.5+; Auto-DJ tracks Velvet's soft-scoring redesign and its track-length filter). It uses Velvet's native API for everything: browsing, streaming, sharing, shuffle, Auto-DJ, playlist management, and search. The Subsonic compatibility layer is now only a dormant legacy fallback.
+Sharesonic is built for **[Velvet](https://github.com/aroundmyroom/Velvet)** (v0.10.5+, v0.10.13 recommended for Auto-DJ skip learning; Auto-DJ tracks Velvet's soft-scoring redesign and its track-length filter). It uses Velvet's native API for everything: browsing, streaming, sharing, shuffle, Auto-DJ, playlist management, and search. The Subsonic compatibility layer is now only a dormant legacy fallback.
 
 Generic Subsonic servers (Navidrome, Airsonic, etc.) are not supported yet, planned for a future release.
 
@@ -190,7 +191,8 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `GET /api/v1/share/list` | List own share links |
 | `DELETE /api/v1/share/:id` | Revoke a share link |
 | `POST /api/v1/db/random-songs` | Random song for shuffle (called 30×); Auto-DJ candidate batch (`returnAll`, scored client-side) |
-| `GET /api/v1/lastfm/similar-artists` | Similar artists for Auto-DJ (proxied from Last.fm) |
+| `GET /api/v1/lastfm/similar-artists` | Similar artists for Auto-DJ (source chosen server-side: ListenBrainz, TIDAL or Last.fm) |
+| `GET /api/v1/lastfm/status` | Whether that similar-artists source is available (greys out the Auto-DJ switch when it is not) |
 | `GET /api/v1/playlist/getall` | List playlists |
 | `POST /api/v1/playlist/load` | Load playlist tracks |
 | `POST /api/v1/playlist/add-song` | Add track to playlist |
@@ -200,6 +202,11 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `POST /api/v1/lastfm/scrobble-by-filepath` | Scrobble to Last.fm at 50% |
 | `POST /api/v1/listenbrainz/playing-now` | "Now playing" ping to ListenBrainz on track start |
 | `POST /api/v1/listenbrainz/scrobble-by-filepath` | Scrobble to ListenBrainz at 50% |
+| `POST /api/v1/wrapped/play-start` | Open a play (source, Auto-DJ decision trace); answers its `eventId` |
+| `POST /api/v1/wrapped/play-end`, `play-skip`, `play-stop` | Close it: natural end, interrupted for another track, stopped |
+| `POST /api/v1/wrapped/pause` | The user paused |
+| `POST /api/v1/wrapped/session-end` | Close the listening session |
+| `POST /api/v1/db/stats/log-play` | Raise the play count and last-played date |
 
 > **Note:** scrobbling only works if **"Scrobble from External Apps"** is turned on in Velvet's
 > server settings. Last.fm and ListenBrainz must also be configured there. Sharesonic just fires the

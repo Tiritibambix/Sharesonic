@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.settings.ServerSettings
@@ -112,7 +113,7 @@ fun ArtistResultsScreen(
                         }
                         IconButton(
                             onClick = {
-                                playerViewModel.playQueue(songs.shuffled())
+                                playerViewModel.playQueue(songs.shuffled(), PlayContext.SHUFFLE)
                                 onOpenNowPlaying()
                             },
                             modifier = Modifier.tvFocusRing(true, TvCircleShape).size(36.dp)
@@ -131,7 +132,7 @@ fun ArtistResultsScreen(
                 ) {
                     FloatingActionButton(
                         onClick = {
-                            playerViewModel.playQueue(songs.shuffled())
+                            playerViewModel.playQueue(songs.shuffled(), PlayContext.SHUFFLE)
                             onOpenNowPlaying()
                         },
                         containerColor = MaterialTheme.colorScheme.primary,

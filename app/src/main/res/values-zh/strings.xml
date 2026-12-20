@@ -285,6 +285,9 @@
     <string name="autodj_min_rating_value">%1$d+ 星</string>
     <string name="autodj_clear_rating">清除</string>
     <string name="autodj_section_source">源库</string>
+    <string name="autodj_section_reporting">向 Velvet 汇报</string>
+    <string name="autodj_report_plays">向 Velvet 汇报播放</string>
+    <string name="autodj_report_plays_desc">像网页播放器一样，将播放和跳过记录发送到服务器：用于 Wrapped 统计、播放次数，以及 Auto-DJ 对跳过的学习</string>
     <string name="autodj_source_all">所有库</string>
 
     <string name="crash_title">上次崩溃</string>

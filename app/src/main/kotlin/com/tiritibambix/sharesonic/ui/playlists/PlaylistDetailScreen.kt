@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.ui.components.FrostedCard
@@ -128,7 +129,7 @@ fun PlaylistDetailScreen(
                         if (!entries.isNullOrEmpty()) {
                             IconButton(
                                 onClick = {
-                                    playerViewModel.playQueue(entries.map { it.dto })
+                                    playerViewModel.playQueue(entries.map { it.dto }, PlayContext.PLAYLIST)
                                     onOpenNowPlaying()
                                 },
                                 modifier = Modifier.tvFocusRing(true, TvCircleShape).size(36.dp)
@@ -137,7 +138,7 @@ fun PlaylistDetailScreen(
                             }
                             IconButton(
                                 onClick = {
-                                    playerViewModel.playQueue(entries.map { it.dto }.shuffled())
+                                    playerViewModel.playQueue(entries.map { it.dto }.shuffled(), PlayContext.SHUFFLE)
                                     onOpenNowPlaying()
                                 },
                                 modifier = Modifier.tvFocusRing(true, TvCircleShape).size(36.dp)
@@ -166,7 +167,7 @@ fun PlaylistDetailScreen(
                     ) {
                         FloatingActionButton(
                             onClick = {
-                                playerViewModel.playQueue(entries.map { it.dto }.shuffled())
+                                playerViewModel.playQueue(entries.map { it.dto }.shuffled(), PlayContext.SHUFFLE)
                                 onOpenNowPlaying()
                             },
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -176,7 +177,7 @@ fun PlaylistDetailScreen(
                         }
                         FloatingActionButton(
                             onClick = {
-                                playerViewModel.playQueue(entries.map { it.dto })
+                                playerViewModel.playQueue(entries.map { it.dto }, PlayContext.PLAYLIST)
                                 onOpenNowPlaying()
                             },
                             containerColor = MaterialTheme.colorScheme.primary,

@@ -302,6 +302,9 @@
     <string name="autodj_min_rating_value">%1$d+ stars</string>
     <string name="autodj_clear_rating">Clear</string>
     <string name="autodj_section_source">Source Library</string>
+    <string name="autodj_section_reporting">Reporting to Velvet</string>
+    <string name="autodj_report_plays">Report plays to Velvet</string>
+    <string name="autodj_report_plays_desc">Sends plays and skips to the server like the web player does: Wrapped stats, play counts and Auto-DJ skip learning</string>
     <string name="autodj_source_all">All libraries</string>
 
     <!-- ── Crash reporter ──────────────────────────────────────────────── -->

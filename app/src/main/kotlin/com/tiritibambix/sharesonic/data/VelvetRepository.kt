@@ -33,7 +33,12 @@ import com.tiritibambix.sharesonic.data.api.models.VelvetShareRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetUserSettingsRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchRequest
 import com.tiritibambix.sharesonic.data.api.models.RecursiveScanRequest
+import com.tiritibambix.sharesonic.data.api.models.PlayEventRequest
+import com.tiritibambix.sharesonic.data.api.models.PlayPauseRequest
+import com.tiritibambix.sharesonic.data.api.models.PlayStartRequest
+import com.tiritibambix.sharesonic.data.api.models.PlayStartResponse
 import com.tiritibambix.sharesonic.data.api.models.ScrobbleFilepathRequest
+import com.tiritibambix.sharesonic.data.api.models.SessionEndRequest
 import com.tiritibambix.sharesonic.data.api.models.SearchResult3
 import com.tiritibambix.sharesonic.data.api.models.TopLevelDir
 
@@ -787,6 +792,44 @@ class VelvetRepository(private val api: VelvetApiService) {
         try { api.listenBrainzScrobble(token, ScrobbleFilepathRequest(filepath)) }
         catch (e: Exception) { Log.w(TAG, "listenbrainz scrobble failed: ${e.message}") }
     }
+
+    // ── Play statistics (Wrapped) ─────────────────────────────────────────────
+    //
+    // Errors are returned (not swallowed like the scrobbles) so the caller can tell an
+    // expired token ("HTTP 401") from a network failure and retry once after a re-login.
+
+    private inline fun <T> playStat(what: String, block: () -> T): Result<T> = try {
+        Result.Success(block())
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: HttpException) {
+        Log.w(TAG, "$what failed: HTTP ${e.code()}")
+        Result.Error("HTTP ${e.code()}")
+    } catch (e: Exception) {
+        Log.w(TAG, "$what failed: ${e.message}")
+        Result.Error(e.message ?: "Network error")
+    }
+
+    suspend fun playStart(token: String, request: PlayStartRequest): Result<PlayStartResponse> =
+        playStat("play-start") { api.playStart(token, request) }
+
+    suspend fun playEnd(token: String, eventId: Long, playedMs: Long): Result<Unit> =
+        playStat("play-end") { api.playEnd(token, PlayEventRequest(eventId, playedMs)); Unit }
+
+    suspend fun playSkip(token: String, eventId: Long, playedMs: Long): Result<Unit> =
+        playStat("play-skip") { api.playSkip(token, PlayEventRequest(eventId, playedMs)); Unit }
+
+    suspend fun playStop(token: String, eventId: Long, playedMs: Long): Result<Unit> =
+        playStat("play-stop") { api.playStop(token, PlayEventRequest(eventId, playedMs)); Unit }
+
+    suspend fun playPause(token: String, eventId: Long): Result<Unit> =
+        playStat("pause") { api.playPause(token, PlayPauseRequest(eventId)); Unit }
+
+    suspend fun sessionEnd(token: String, sessionId: String): Result<Unit> =
+        playStat("session-end") { api.sessionEnd(token, SessionEndRequest(sessionId)); Unit }
+
+    suspend fun logPlay(token: String, filepath: String): Result<Unit> =
+        playStat("log-play") { api.logPlay(token, ScrobbleFilepathRequest(filepath)); Unit }
 
     // ── Auto-DJ helpers ───────────────────────────────────────────────────────
 

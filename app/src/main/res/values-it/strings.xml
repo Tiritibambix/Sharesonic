@@ -285,6 +285,9 @@
     <string name="autodj_min_rating_value">%1$d+ stelle</string>
     <string name="autodj_clear_rating">Cancella</string>
     <string name="autodj_section_source">Libreria sorgente</string>
+    <string name="autodj_section_reporting">Segnalazione a Velvet</string>
+    <string name="autodj_report_plays">Segnala le riproduzioni a Velvet</string>
+    <string name="autodj_report_plays_desc">Invia riproduzioni e brani saltati al server come il player web: statistiche Wrapped, conteggi delle riproduzioni e apprendimento dei salti dell\'Auto-DJ</string>
     <string name="autodj_source_all">Tutte le librerie</string>
 
     <string name="crash_title">Crash precedente</string>

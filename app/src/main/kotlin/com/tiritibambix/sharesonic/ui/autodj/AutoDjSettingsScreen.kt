@@ -296,6 +296,21 @@ fun AutoDjSettingsContent(
                 onSelectionChange = viewModel::setSourceFolders
             )
         }
+
+        // ── Reporting to Velvet ───────────────────────────────────────────
+        item { SectionDivider() }
+        item { SectionHeader(stringResource(R.string.autodj_section_reporting)) }
+        item {
+            SettingRow(
+                label = stringResource(R.string.autodj_report_plays),
+                description = stringResource(R.string.autodj_report_plays_desc)
+            ) {
+                Switch(
+                    checked = s.reportPlays,
+                    onCheckedChange = viewModel::setReportPlays
+                )
+            }
+        }
     }
 }
 

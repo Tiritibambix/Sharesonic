@@ -285,6 +285,9 @@
     <string name="autodj_min_rating_value">%1$d+ Sterne</string>
     <string name="autodj_clear_rating">Löschen</string>
     <string name="autodj_section_source">Quellbibliothek</string>
+    <string name="autodj_section_reporting">Meldung an Velvet</string>
+    <string name="autodj_report_plays">Wiedergaben an Velvet melden</string>
+    <string name="autodj_report_plays_desc">Sendet Wiedergaben und übersprungene Titel wie der Web-Player an den Server: Wrapped-Statistiken, Wiedergabezähler und das Lernen von Auto-DJ aus übersprungenen Titeln</string>
     <string name="autodj_source_all">Alle Bibliotheken</string>
 
     <string name="crash_title">Vorheriger Absturz</string>

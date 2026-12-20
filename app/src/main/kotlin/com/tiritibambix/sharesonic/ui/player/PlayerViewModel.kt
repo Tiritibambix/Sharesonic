@@ -34,6 +34,7 @@ import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.playback.AutoDjOrchestrator
 import com.tiritibambix.sharesonic.playback.PlaybackService
+import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.widget.WidgetSnapshot
 import com.tiritibambix.sharesonic.widget.cacheWidgetCover
 import com.tiritibambix.sharesonic.widget.deleteWidgetCover
@@ -625,6 +626,7 @@ class PlayerViewModel(
     // ── Playback ──────────────────────────────────────────────────────────────
 
     fun playSong(song: EntryDto) {
+        PlayContext.source = PlayContext.MANUAL
         viewModelScope.launch {
             val settings = settings()
             val coverUrl = coverArtUrl(settings, song)
@@ -638,8 +640,13 @@ class PlayerViewModel(
         }
     }
 
-    fun playQueue(songs: List<EntryDto>) {
+    /**
+     * Replace the queue with [songs] and play from the first. [source] says where the
+     * list came from (a [PlayContext] value) and is reported to Velvet with each play.
+     */
+    fun playQueue(songs: List<EntryDto>, source: String = PlayContext.MANUAL) {
         if (songs.isEmpty()) return
+        PlayContext.source = source
         viewModelScope.launch {
             val settings = settings()
             val first = songs[0]

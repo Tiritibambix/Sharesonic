@@ -285,6 +285,9 @@
     <string name="autodj_min_rating_value">%1$d+ sterren</string>
     <string name="autodj_clear_rating">Wissen</string>
     <string name="autodj_section_source">Bronbibliotheek</string>
+    <string name="autodj_section_reporting">Rapportage aan Velvet</string>
+    <string name="autodj_report_plays">Afspeelgegevens naar Velvet sturen</string>
+    <string name="autodj_report_plays_desc">Stuurt afgespeelde en overgeslagen nummers naar de server, zoals de webspeler: Wrapped-statistieken, afspeeltellers en het leren van Auto-DJ uit overgeslagen nummers</string>
     <string name="autodj_source_all">Alle bibliotheken</string>
 
     <string name="crash_title">Vorige crash</string>

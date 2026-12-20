@@ -67,5 +67,13 @@ data class AutoDjSettings(
      * random-song fetch, retrying up to 10× before giving up.
      */
     val keywordFilterEnabled: Boolean = false,
-    val keywordFilterWords: List<String> = emptyList()
+    val keywordFilterWords: List<String> = emptyList(),
+
+    /**
+     * Report plays and skips to Velvet, like the web player does (the `wrapped` play events and
+     * `db/stats/log-play`): they feed Wrapped, the play counts and the server-side
+     * skip learning that Auto-DJ reads back as `skip-penalty`. Applies to all playback,
+     * not only Auto-DJ; stored here because it is configured on the Auto-DJ screen.
+     */
+    val reportPlays: Boolean = true
 )

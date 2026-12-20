@@ -6,6 +6,7 @@ import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
+import com.tiritibambix.sharesonic.data.api.models.PlayDjTrace
 import com.tiritibambix.sharesonic.data.api.models.SimilarArtistsResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetRandomSongsRequest
 import com.tiritibambix.sharesonic.data.settings.AutoDjSettings
@@ -100,6 +101,9 @@ class AutoDjOrchestrator(
     /** Lower-cased genre tag of the last [GENRE_WINDOW] DJ picks — drives the genre-drift
      *  escape (a run of the same genre, or one genre filling the window). */
     private val genreHistory = ArrayDeque<String>()
+
+    /** Decision trace of the pick being enqueued; set by [fetchAndPick], published by [fetchNext]. */
+    private var lastTrace: PlayDjTrace? = null
 
     /** Per-artist similar-artist cache (artist → response) so alternating
      *  artists don't re-hit the server on every fetch. Cleared by [reset]. */
@@ -210,6 +214,11 @@ class AutoDjOrchestrator(
             pick.id.takeIf { it.isNotBlank() }?.let { rememberPath(it) }
             pick.artist?.takeIf { it.isNotBlank() }?.let { pushArtistHistory(it) }
 
+            // Hand the decision trace to the play-stats reporter: it rides along with
+            // play-start when this track actually starts (see [DjPickTraces]).
+            lastTrace?.let { t -> pick.id.takeIf { it.isNotBlank() }?.let { DjPickTraces.put(it, t) } }
+            lastTrace = null
+
             addTrackToQueue(pick)
             } finally {
                 fetching = false
@@ -281,7 +290,7 @@ class AutoDjOrchestrator(
 
     /** Result of ranking one candidate batch. */
     private sealed interface Outcome {
-        class Picked(val song: EntryDto) : Outcome
+        class Picked(val song: EntryDto, val score: Double, val candidates: Int) : Outcome
         /** Every candidate is a just-played artist: retry without the similar-artist scope. */
         object NeedsWiderScope : Outcome
         object Empty : Outcome
@@ -339,7 +348,10 @@ class AutoDjOrchestrator(
         }
 
         return when (val o = pickBest(batch, current, autoDj, escapeGenre, canWiden = scope.isNotEmpty())) {
-            is Outcome.Picked -> o.song
+            is Outcome.Picked -> {
+                lastTrace = traceFor(o, scope.size, dropSimilar, escapeGenre, current)
+                o.song
+            }
             // A narrow similar-artist pool made of just-played artists: widen to the
             // whole scope before allowing a repeat (`dropArtistFilter` upstream).
             Outcome.NeedsWiderScope ->
@@ -432,7 +444,7 @@ class AutoDjOrchestrator(
                 bestScore = s; best = c
             }
         }
-        return best?.let { Outcome.Picked(it) } ?: Outcome.Empty
+        return best?.let { Outcome.Picked(it, bestScore, candidates.size) } ?: Outcome.Empty
     }
 
     /** Immutable per-fetch reference values derived from the current track. */
@@ -642,6 +654,32 @@ class AutoDjOrchestrator(
         familyHistory.addLast(family)
         while (familyHistory.size > FAMILY_WINDOW) familyHistory.removeFirst()
     }
+
+    /**
+     * What the web player hands the server with the play-start report of an Auto-DJ
+     * pick (`_djTraceByFp`): the pool size, the winning score, how many similar
+     * artists were in scope, which escape was used and the track it followed. Beyond
+     * the server's journal line, its presence is what flags the play as an Auto-DJ
+     * pick, the only plays skip learning reads. Clamped to the server's Joi caps — a
+     * value out of range would make it reject the whole play-start.
+     */
+    private fun traceFor(
+        o: Outcome.Picked,
+        similar: Int,
+        dropArtist: Boolean,
+        escapeGenre: String?,
+        current: EntryDto?,
+    ) = PlayDjTrace(
+        cands = o.candidates.coerceIn(0, 100_000),
+        score = (o.score.coerceIn(-10.0, 10.0) * 1000).roundToInt() / 1000.0,
+        similar = similar.coerceIn(0, 10_000),
+        escape = escapeGenre?.take(80),
+        dropArtist = dropArtist,
+        curBpm = current?.bpm?.toDouble()?.takeIf { it in 0.0..1000.0 },
+        curKey = current?.musicalKey?.take(16),
+        curYear = current?.year?.takeIf { it in 0..3000 },
+        curGenre = current?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", ")?.take(120),
+    )
 
     /** Lower-cased, trimmed genre tag of a song; null when it has none. */
     private fun genreKey(song: EntryDto): String? =

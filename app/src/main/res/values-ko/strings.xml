@@ -285,6 +285,9 @@
     <string name="autodj_min_rating_value">%1$d+ 별</string>
     <string name="autodj_clear_rating">지우기</string>
     <string name="autodj_section_source">소스 라이브러리</string>
+    <string name="autodj_section_reporting">Velvet에 보고</string>
+    <string name="autodj_report_plays">재생을 Velvet에 보고</string>
+    <string name="autodj_report_plays_desc">웹 플레이어처럼 재생과 건너뛰기를 서버로 보냅니다. Wrapped 통계, 재생 횟수, Auto-DJ의 건너뛰기 학습에 사용됩니다</string>
     <string name="autodj_source_all">모든 라이브러리</string>
 
     <string name="crash_title">이전 크래시</string>

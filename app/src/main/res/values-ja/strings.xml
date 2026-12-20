@@ -285,6 +285,9 @@
     <string name="autodj_min_rating_value">%1$d+ 星</string>
     <string name="autodj_clear_rating">クリア</string>
     <string name="autodj_section_source">ソースライブラリ</string>
+    <string name="autodj_section_reporting">Velvet への報告</string>
+    <string name="autodj_report_plays">再生を Velvet に報告</string>
+    <string name="autodj_report_plays_desc">Web プレーヤーと同様に、再生とスキップをサーバーへ送信します。Wrapped の統計、再生回数、Auto-DJ のスキップ学習に使われます</string>
     <string name="autodj_source_all">すべてのライブラリ</string>
 
     <string name="crash_title">前回のクラッシュ</string>

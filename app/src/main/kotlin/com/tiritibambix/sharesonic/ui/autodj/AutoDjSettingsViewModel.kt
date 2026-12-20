@@ -90,6 +90,7 @@ class AutoDjSettingsViewModel(
     fun setMinDurationSec(value: Int) = update { it.copy(minDurationSec = value.coerceAtLeast(0)) }
     fun setMaxDurationSec(value: Int) = update { it.copy(maxDurationSec = value.coerceAtLeast(0)) }
     fun setAllowUnknownDuration(value: Boolean) = update { it.copy(allowUnknownDuration = value) }
+    fun setReportPlays(value: Boolean) = update { it.copy(reportPlays = value) }
 
     private fun update(transform: (AutoDjSettings) -> AutoDjSettings) {
         _settings.update(transform)

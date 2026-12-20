@@ -19,7 +19,12 @@ import com.tiritibambix.sharesonic.data.api.models.LyricsResponse
 import com.tiritibambix.sharesonic.data.api.models.RecursiveScanRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchResponse
+import com.tiritibambix.sharesonic.data.api.models.PlayEventRequest
+import com.tiritibambix.sharesonic.data.api.models.PlayPauseRequest
+import com.tiritibambix.sharesonic.data.api.models.PlayStartRequest
+import com.tiritibambix.sharesonic.data.api.models.PlayStartResponse
 import com.tiritibambix.sharesonic.data.api.models.ScrobbleFilepathRequest
+import com.tiritibambix.sharesonic.data.api.models.SessionEndRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetLoginRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetPairStartResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetPairStatusResponse
@@ -312,6 +317,57 @@ interface VelvetApiService {
     /** Scrobble a track to ListenBrainz (after 50% played). */
     @POST("api/v1/listenbrainz/scrobble-by-filepath")
     suspend fun listenBrainzScrobble(
+        @Header("x-access-token") token: String,
+        @Body request: ScrobbleFilepathRequest
+    ): ResponseBody
+
+    // ── Play statistics (Wrapped) ─────────────────────────────────────────────
+
+    /** Open a play event; answers its `eventId`. Same call as the web player's. */
+    @POST("api/v1/wrapped/play-start")
+    suspend fun playStart(
+        @Header("x-access-token") token: String,
+        @Body request: PlayStartRequest
+    ): PlayStartResponse
+
+    /** The track played to its natural end. */
+    @POST("api/v1/wrapped/play-end")
+    suspend fun playEnd(
+        @Header("x-access-token") token: String,
+        @Body request: PlayEventRequest
+    ): ResponseBody
+
+    /** The track was interrupted by the user — what Auto-DJ skip learning feeds on. */
+    @POST("api/v1/wrapped/play-skip")
+    suspend fun playSkip(
+        @Header("x-access-token") token: String,
+        @Body request: PlayEventRequest
+    ): ResponseBody
+
+    /** Explicit stop / app closed: no skip and no completion flag. */
+    @POST("api/v1/wrapped/play-stop")
+    suspend fun playStop(
+        @Header("x-access-token") token: String,
+        @Body request: PlayEventRequest
+    ): ResponseBody
+
+    /** The user paused (raises the event's pause counter). */
+    @POST("api/v1/wrapped/pause")
+    suspend fun playPause(
+        @Header("x-access-token") token: String,
+        @Body request: PlayPauseRequest
+    ): ResponseBody
+
+    /** Close the listening session. */
+    @POST("api/v1/wrapped/session-end")
+    suspend fun sessionEnd(
+        @Header("x-access-token") token: String,
+        @Body request: SessionEndRequest
+    ): ResponseBody
+
+    /** Raise the play count / last-played of a song (independent of scrobbling). */
+    @POST("api/v1/db/stats/log-play")
+    suspend fun logPlay(
         @Header("x-access-token") token: String,
         @Body request: ScrobbleFilepathRequest
     ): ResponseBody

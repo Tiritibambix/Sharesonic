@@ -302,6 +302,9 @@
     <string name="autodj_min_rating_value">%1$d+ étoiles</string>
     <string name="autodj_clear_rating">Effacer</string>
     <string name="autodj_section_source">Bibliothèque source</string>
+    <string name="autodj_section_reporting">Rapport à Velvet</string>
+    <string name="autodj_report_plays">Signaler les lectures à Velvet</string>
+    <string name="autodj_report_plays_desc">Envoie les lectures et les titres passés au serveur, comme le lecteur web : statistiques Wrapped, compteurs de lectures et apprentissage des skips par l\'Auto-DJ</string>
     <string name="autodj_source_all">Toutes les bibliothèques</string>
 
     <!-- Crash -->

@@ -453,6 +453,55 @@ data class NativePlaylistSaveRequest(
 /** Body for Last.fm and ListenBrainz scrobble / playing-now endpoints. */
 data class ScrobbleFilepathRequest(val filePath: String)
 
+// ── Play statistics (Wrapped) ──────────────────────────────────────────────────
+//
+// The same events Velvet's web player sends (src/api/wrapped.js), so a phone or TV
+// session shows up in Wrapped, in the play counts and in Auto-DJ's skip learning.
+// Joi on the server rejects unknown keys and wants `playedMs` as an integer, so these
+// bodies carry exactly the schema's fields. Null fields are omitted by Gson.
+
+/**
+ * Auto-DJ decision trace handed over with `play-start` (`source = "autodj"` only).
+ * The server logs it (one line per pick) and, more importantly, its presence is what
+ * marks the play as an Auto-DJ pick (`dj_pick = 1`) — the only plays skip learning
+ * looks at. Bounds mirror the server's Joi caps.
+ */
+data class PlayDjTrace(
+    val cands: Int? = null,
+    val score: Double? = null,
+    val similar: Int? = null,
+    val escape: String? = null,
+    val dropArtist: Boolean? = null,
+    val curBpm: Double? = null,
+    val curKey: String? = null,
+    val curYear: Int? = null,
+    val curGenre: String? = null,
+)
+
+/** POST /api/v1/wrapped/play-start. [source]: manual | queue | shuffle | autodj | playlist | smart-playlist. */
+data class PlayStartRequest(
+    val filePath: String,
+    val sessionId: String,
+    val source: String,
+    val dj: PlayDjTrace? = null,
+)
+
+/** `{ ok, eventId, resumed? }` — [resumed] when the server reused a recent unfinished play. */
+data class PlayStartResponse(
+    val ok: Boolean? = null,
+    val eventId: Long? = null,
+    val resumed: Boolean? = null,
+)
+
+/** Body of play-end / play-skip / play-stop. */
+data class PlayEventRequest(val eventId: Long, val playedMs: Long)
+
+/** Body of POST /api/v1/wrapped/pause. */
+data class PlayPauseRequest(val eventId: Long)
+
+/** Body of POST /api/v1/wrapped/session-end. */
+data class SessionEndRequest(val sessionId: String)
+
 // ── Similar artists ────────────────────────────────────────────────────────────
 
 /**

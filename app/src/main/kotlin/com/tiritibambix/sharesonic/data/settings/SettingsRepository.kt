@@ -201,6 +201,7 @@ class SettingsRepository(private val context: Context) {
         val MIN_DURATION_SEC        = intPreferencesKey("autodj_min_duration_sec")
         val MAX_DURATION_SEC        = intPreferencesKey("autodj_max_duration_sec")
         val ALLOW_UNKNOWN_DURATION  = booleanPreferencesKey("autodj_allow_unknown_duration")
+        val REPORT_PLAYS            = booleanPreferencesKey("autodj_report_plays")
     }
 
     val autoDjSettings: Flow<AutoDjSettings> = context.dataStore.data.map { prefs ->
@@ -232,7 +233,8 @@ class SettingsRepository(private val context: Context) {
             durationFilterEnabled = prefs[AutoDjKeys.DURATION_FILTER_ENABLED] ?: false,
             minDurationSec        = (prefs[AutoDjKeys.MIN_DURATION_SEC] ?: 0).coerceAtLeast(0),
             maxDurationSec        = (prefs[AutoDjKeys.MAX_DURATION_SEC] ?: 0).coerceAtLeast(0),
-            allowUnknownDuration  = prefs[AutoDjKeys.ALLOW_UNKNOWN_DURATION] ?: false
+            allowUnknownDuration  = prefs[AutoDjKeys.ALLOW_UNKNOWN_DURATION] ?: false,
+            reportPlays           = prefs[AutoDjKeys.REPORT_PLAYS] ?: true
         )
     }
 
@@ -257,6 +259,7 @@ class SettingsRepository(private val context: Context) {
             prefs[AutoDjKeys.MIN_DURATION_SEC]        = settings.minDurationSec
             prefs[AutoDjKeys.MAX_DURATION_SEC]        = settings.maxDurationSec
             prefs[AutoDjKeys.ALLOW_UNKNOWN_DURATION]  = settings.allowUnknownDuration
+            prefs[AutoDjKeys.REPORT_PLAYS]            = settings.reportPlays
         }
     }
 }

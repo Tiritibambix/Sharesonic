@@ -30,6 +30,11 @@ class PlaybackService : MediaSessionService() {
     // reach them without holding the whole player.
     private lateinit var settingsRepo: SettingsRepository
     private lateinit var autoDj: AutoDjOrchestrator
+    private lateinit var playStats: PlayStatsReporter
+    private var playStatsListener: PlayStatsListener? = null
+
+    // Mirror of the Auto-DJ switch for the play-stats listener, which asks from the player thread.
+    @Volatile private var autoDjOn = false
 
     // Cached vpaths for the Auto-DJ source-folder filter. Refreshed from
     // DataStore in onCreate (the ConnectionTest step of settings populates it).
@@ -103,6 +108,19 @@ class PlaybackService : MediaSessionService() {
             getCurrentTrack = { null },
             getCachedVpaths = { cachedVpaths },
         )
+
+        // Report plays and skips to Velvet like the web player does (Wrapped, play
+        // counts, Auto-DJ skip learning). The listener lives here rather than in the
+        // ViewModel so it keeps working after the activity is gone, and sees every
+        // ExoPlayer transition. Gated by the "Report plays to Velvet" switch.
+        playStats = PlayStatsReporter(settingsRepo)
+        playStatsListener = PlayStatsListener(player, playStats) { autoDjOn }.also { player.addListener(it) }
+        serviceScope.launch {
+            settingsRepo.autoDjEnabled.collect { autoDjOn = it }
+        }
+        serviceScope.launch {
+            settingsRepo.autoDjSettings.collect { playStats.enabled = it.reportPlays }
+        }
 
         // Keep vpaths in sync for Auto-DJ source-folder filtering.
         serviceScope.launch {
@@ -219,6 +237,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        // Close the play that is open and the listening session before the player goes.
+        playStatsListener?.release()
         EqualizerController.release()
         serviceScope.cancel()
         mediaSession?.run {
