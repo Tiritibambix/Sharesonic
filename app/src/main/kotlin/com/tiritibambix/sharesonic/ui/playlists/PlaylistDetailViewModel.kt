@@ -99,7 +99,7 @@ class PlaylistDetailViewModel(
             if (!settings.isConfigured) return@launch
             val token = VelvetSession.ensureToken(settings) ?: return@launch
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            repo.removeSongFromPlaylist(token, entryId, playlistName)
+            repo.removeSongFromPlaylist(token, entryId)
             load()
         }
     }

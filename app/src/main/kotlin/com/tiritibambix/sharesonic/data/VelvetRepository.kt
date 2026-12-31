@@ -593,7 +593,7 @@ class VelvetRepository(private val api: VelvetApiService) {
     /**
      * Create a new playlist [name] and set its songs to [filepaths] in a single
      * bulk save — used by "Save queue as playlist". Far cheaper than N add-song
-     * calls (each of which also re-syncs the playlist meta). The empty create
+     * calls. The empty create
      * first ensures the row exists before `save` overwrites its song list.
      */
     suspend fun createPlaylistWithSongs(token: String, name: String, filepaths: List<String>): Result<Unit> = try {
@@ -614,26 +614,26 @@ class VelvetRepository(private val api: VelvetApiService) {
     } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
 
     /**
-     * Append a single song (by filepath) to an existing playlist.
-     * After adding, calls [syncPlaylistMeta] so [getall]'s songCount stays accurate.
-     * Fire-and-forget.
+     * Append a single song (by filepath) to an existing playlist. Fire-and-forget.
+     *
+     * One atomic insert on the server. Don't follow it with a load + save: that used to
+     * be done to refresh the song count, and it lost a song when two adds overlapped
+     * (the first one's save rewrote the list as it was before the second). The server
+     * counts the songs itself when listing the playlists.
      */
     suspend fun addSongToPlaylist(token: String, filepath: String, playlistName: String) {
         try {
             api.addSongToPlaylist(token, NativePlaylistAddSongRequest(filepath, playlistName))
-            syncPlaylistMeta(token, playlistName)
         } catch (_: Exception) {}
     }
 
     /**
-     * Remove a song from a playlist by its database entry ID.
-     * After removing, calls [syncPlaylistMeta] so [getall]'s songCount stays accurate.
-     * Fire-and-forget.
+     * Remove a song from a playlist by its database entry ID. Fire-and-forget.
+     * The other entries keep their IDs, so several removals in a row are safe.
      */
-    suspend fun removeSongFromPlaylist(token: String, entryId: Int, playlistName: String) {
+    suspend fun removeSongFromPlaylist(token: String, entryId: Int) {
         try {
             api.removeSongFromPlaylist(token, NativePlaylistRemoveSongRequest(entryId))
-            syncPlaylistMeta(token, playlistName)
         } catch (_: Exception) {}
     }
 
@@ -648,21 +648,6 @@ class VelvetRepository(private val api: VelvetApiService) {
         api.savePlaylist(token, NativePlaylistSaveRequest(title = playlistName, songs = filepaths))
         Result.Success(Unit)
     } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
-
-    /**
-     * Re-save the playlist so the server updates its stored [songCount] and [totalDuration].
-     * Velvet's `add-song` / `remove-song` endpoints mutate `playlist_songs` but do NOT
-     * update the denormalized metadata in the `playlists` table — only `save` does.
-     */
-    private suspend fun syncPlaylistMeta(token: String, playlistName: String) {
-        try {
-            val entries = api.loadPlaylist(token, NativePlaylistLoadRequest(playlistName))
-            api.savePlaylist(token, NativePlaylistSaveRequest(
-                title = playlistName,
-                songs  = entries.map { it.filepath }
-            ))
-        } catch (_: Exception) {}
-    }
 
     // ── Auth ──────────────────────────────────────────────────────────────────
 

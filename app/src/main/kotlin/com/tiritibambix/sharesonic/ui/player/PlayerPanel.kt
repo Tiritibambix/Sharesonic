@@ -69,6 +69,9 @@ class PlayerPanelState internal constructor(
 ) {
     val isExpanded: Boolean get() = progress.value > 0.5f
 
+    /** Any part of the sheet showing, including while it is being dragged or animated. */
+    val isSheetVisible: Boolean get() = progress.value > 0f
+
     /** Fully open: the screen behind is entirely covered (TV blocks focus to it). */
     val isFullyExpanded: Boolean get() = progress.value >= 1f
 
@@ -219,6 +222,7 @@ fun PlayerPanel(
                 onOpenFolder = onOpenFolder,
                 pages = pages,
                 playFocus = playFocus,
+                sheetVisible = state.isSheetVisible,
             )
         }
 

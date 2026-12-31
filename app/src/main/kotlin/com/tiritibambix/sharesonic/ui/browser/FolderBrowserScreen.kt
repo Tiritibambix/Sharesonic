@@ -219,10 +219,12 @@ fun FolderBrowserScreen(
     // state and the TV overlay state never interfere.
     var showTVDrawer by remember { mutableStateOf(false) }
     val drawerOpen = if (isTV) showTVDrawer else drawerState.isOpen
-    // TV: Back closes the drawer (it would otherwise leave the folder, or quit
-    // the app at the library root), and focus returns to the hamburger.
+    // Back closes the drawer (it would otherwise leave the folder, or quit the app at
+    // the library root). TV: focus returns to the hamburger.
     val tvMenuButton = remember { FocusRequester() }
-    BackHandler(enabled = isTV && showTVDrawer) { showTVDrawer = false }
+    BackHandler(enabled = drawerOpen) {
+        if (isTV) showTVDrawer = false else closeDrawer()
+    }
     TvRefocusAfter(isTV, showTVDrawer) { runCatching { tvMenuButton.requestFocus() } }
     // TV: when a menu / picker / prompt closes, put focus back on the row it was
     // opened from instead of dropping it.
@@ -645,9 +647,10 @@ fun FolderBrowserScreen(
         val entry = contextEntry!!
         // TV: same treatment as FrostedOverlay — the scrim and card can't be
         // clickable (their rows would be unreachable), the card traps focus and
-        // takes it on open, and Back closes the menu.
+        // takes it on open.
         val tvMenuFocus = remember { FocusRequester() }
-        BackHandler(enabled = isTV) { showContextMenu = false }
+        // Back closes the menu instead of leaving the folder behind it.
+        BackHandler { showContextMenu = false }
         TvInitialFocus(isTV, tvMenuFocus)
         Box(
             modifier = Modifier

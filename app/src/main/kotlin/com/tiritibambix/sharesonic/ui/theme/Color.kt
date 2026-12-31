@@ -129,11 +129,11 @@ val HcBorder2     = Color(0xFFFFFFFF)   // --border2  pure white
 val HcPrimary       = Color(0xFFFFFFFF)   // --primary
 val HcPrimaryHov    = Color(0xFFFFFFFF)   // --primary-h
 val HcPrimaryDark   = Color(0xFF333333)   // dark container for primary
-val HcPrimaryOnC    = Color(0xFF000000)   // on primaryContainer
+val HcPrimaryOnC    = Color(0xFFFFFFFF)   // on primaryContainer (12.6:1)
 
 val HcAccent      = Color(0xFFFFE066)   // --accent   yellow
 val HcAccentDark  = Color(0xFF4A3E0F)   // dark container for accent
-val HcAccentOnC   = Color(0xFF000000)   // on secondaryContainer
+val HcAccentOnC   = Color(0xFFFFFFFF)   // on secondaryContainer (10.6:1)
 
 val HcGreen       = Color(0xFF00E676)   // --green
 val HcGreenDark   = Color(0xFF063919)   // dark container for green

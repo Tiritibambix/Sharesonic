@@ -18,15 +18,17 @@ import androidx.compose.ui.graphics.luminance
  */
 fun ColorScheme.withAccent(a: Color): ColorScheme {
     val onA = onAccent(a)
+    // Dim tint of the accent over the theme's surface variant — matches
+    // the 16 % alpha "primary-dim" convention Velvet uses.
+    val container = a.copy(alpha = 0.16f).compositeOver(surfaceVariant)
     return copy(
         primary = a,
         onPrimary = onA,
-        // Dim tint of the accent over the theme's surface variant — matches
-        // the 16 % alpha "primary-dim" convention Velvet uses.
-        primaryContainer = a.copy(alpha = 0.16f).compositeOver(surfaceVariant),
-        // Legible ink on the container — flip based on the accent's luminance
-        // so a light custom accent doesn't leave white-on-white text.
-        onPrimaryContainer = if (a.luminance() > 0.5f) Color.Black else Color.White,
+        primaryContainer = container,
+        // Ink for the container itself, not for the accent: the container stays dark on
+        // a dark theme however light the accent is. 0.179 is the luminance where black
+        // and white text have the same WCAG contrast.
+        onPrimaryContainer = if (container.luminance() > 0.179f) Color.Black else Color.White,
         inversePrimary = a,
         surfaceTint = a,
     )

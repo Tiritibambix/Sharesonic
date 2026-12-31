@@ -35,6 +35,10 @@ import kotlin.random.Random
  *   * When [color] is null (grayscale album art, or before the seed loads),
  *     the layer renders nothing — no cold white dots on a dark background.
  *
+ * The clock only runs while [animate] is true: the player panel keeps this layer composed
+ * when it is collapsed, and redrawing an invisible field on every frame drained the
+ * battery. The particles resume from where they stopped.
+ *
  * The whole layer is wrapped in `Modifier.graphicsLayer(compositingStrategy =
  * Offscreen)` so the many overlapping alpha-blended radial gradients composite
  * in one pass instead of stacking on the ambient halo behind — cheaper for
@@ -46,6 +50,7 @@ fun FloatingParticles(
     seedKey: String,
     modifier: Modifier = Modifier,
     count: Int = 22,
+    animate: Boolean = true,
 ) {
 
     val particles = remember(seedKey, count) {
@@ -53,7 +58,8 @@ fun FloatingParticles(
         List(count) { Particle.random(rng) }
     }
     var elapsedSec by remember { mutableStateOf(0f) }
-    LaunchedEffect(seedKey) {
+    LaunchedEffect(seedKey, animate) {
+        if (!animate) return@LaunchedEffect
         var last = 0L
         while (true) {
             withFrameNanos { t ->

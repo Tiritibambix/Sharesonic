@@ -139,6 +139,8 @@ fun NowPlayingScreen(
     pages: PlayerPages,
     /** TV: the play/pause button — PlayerPanel focuses it when the panel opens. */
     playFocus: FocusRequester,
+    /** False while the panel is collapsed: this screen stays composed but can't be seen. */
+    sheetVisible: Boolean,
 ) {
     val isTV = LocalIsTV.current
     val state by viewModel.state.collectAsState()
@@ -460,6 +462,7 @@ fun NowPlayingScreen(
                 onMoreActions = { showMoreSheet = true },
                 topPadding = topPadding,
                 tvFocus = tvFocus,
+                animate = sheetVisible,
             )
         }
         val queuePage: @Composable () -> Unit = {
@@ -517,10 +520,10 @@ fun NowPlayingScreen(
             )
             // TV: same treatment as FrostedOverlay — scrim and card are not
             // clickable (their content would be unreachable by D-pad), the card
-            // traps focus and takes it on open, and Back closes the overlay
-            // (without this it would collapse the whole player behind it).
+            // traps focus and takes it on open.
             val tvInfoFocus = remember { FocusRequester() }
-            BackHandler(enabled = isTV) { showFileInfoDialog = false }
+            // Back closes the overlay, not the whole player behind it.
+            BackHandler { showFileInfoDialog = false }
             TvInitialFocus(isTV, tvInfoFocus)
             Box(
                 modifier = Modifier
@@ -718,6 +721,7 @@ private fun NowPlayingPage(
     onMoreActions: () -> Unit = {},
     topPadding: androidx.compose.ui.unit.Dp = 0.dp,
     tvFocus: NowPlayingTvFocus,
+    animate: Boolean,
 ) {
     val isTV = LocalIsTV.current
     val base = MaterialTheme.colorScheme.background
@@ -760,6 +764,7 @@ private fun NowPlayingPage(
             color = ambientSeed ?: MaterialTheme.colorScheme.primary,
             seedKey = state.currentSong?.id ?: "none",
             modifier = Modifier.fillMaxSize(),
+            animate = animate,
         )
         if (isTV) {
             // TV: two columns. On a 960×540 dp screen the stacked phone layout
@@ -1618,6 +1623,12 @@ private fun QueuePage(
                 // from queue (disabled on the current track). StartToEnd bounces
                 // back (returns false) — it's only a trigger, like the browser.
                 //
+                // Removing returns false too: when the same track is queued twice, the
+                // other row takes over this slot (see rowKeys) and would inherit the
+                // swiped-open position. Material can also ask twice for one swipe, so
+                // only act while the queue is still the one on screen — otherwise the
+                // second call removed the next track.
+                //
                 // rememberSwipeToDismissBoxState keeps its confirmValueChange for
                 // the life of the slot (rememberSaveable, no keys), so a lambda
                 // closing directly over `song`, `index` or `isCurrent` would go on
@@ -1627,12 +1638,17 @@ private fun QueuePage(
                 val rowSong by rememberUpdatedState(song)
                 val rowIndex by rememberUpdatedState(index)
                 val rowIsCurrent by rememberUpdatedState(isCurrent)
+                val rowQueue by rememberUpdatedState(state.queue)
                 val dismissState = rememberSwipeToDismissBoxState(
                     confirmValueChange = { value ->
                         when (value) {
                             SwipeToDismissBoxValue.StartToEnd -> { onAddToPlaylist(rowSong); false }
-                            SwipeToDismissBoxValue.EndToStart ->
-                                if (!rowIsCurrent) { viewModel.removeFromQueue(rowIndex); true } else false
+                            SwipeToDismissBoxValue.EndToStart -> {
+                                if (!rowIsCurrent && viewModel.state.value.queue == rowQueue) {
+                                    viewModel.removeFromQueue(rowIndex)
+                                }
+                                false
+                            }
                             else -> false
                         }
                     }
