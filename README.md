@@ -55,6 +55,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Now Playing** | Non-scrolling full-screen player: cover art with an ambient gradient tinted by the artwork's dominant colour, waveform seek bar (tap or drag to seek), title/artist/album, format/bitrate, star rating, generously spaced controls, and Share / Playlist actions |
 | **Themes & accent** | Six built-in themes plus a runtime accent colour: presets, a full HSV picker, or a **Dynamic** mode that re-tints the whole app from the current track's artwork, the same colour as the Now Playing glow |
 | **Track info dialog** | Full metadata for the current track: title, artist, album, year, track, genres, BPM, key, duration, format, bitrate, sample rate, channels, rating, and the selectable file path. Missing fields are fetched fresh from the server on open |
+| **Calls and headphones** | Music pauses during a call and resumes after it, pauses when headphones are unplugged, and keeps playing with the screen off |
 | **Sleep timer** | Set a countdown (15 / 30 / 45 / 60 / 90 min presets or a custom value) from the Now Playing "More" sheet. Playback pauses when it fires; the remaining time shows live |
 | **Lyrics** | Fetch and display lyrics for the current track from the Now Playing "More" sheet (synced or plain, whichever the server has). Loading / found / "none" / error states handled |
 | **Equalizer** | Native Android per-band equalizer reachable from the drawer or Settings: on/off switch, per-band gain sliders, "reset to flat" |

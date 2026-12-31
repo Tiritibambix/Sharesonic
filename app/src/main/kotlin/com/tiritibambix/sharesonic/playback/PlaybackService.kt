@@ -11,6 +11,7 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -79,6 +80,19 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(VelvetDataSource.Factory(this)))
+            // Pause for a call or another app's sound and resume after it, lower the volume
+            // under a short sound. Another music app taking over pauses for good.
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                /* handleAudioFocus = */ true
+            )
+            // Headphones unplugged or disconnected: pause instead of going on to the speaker.
+            .setHandleAudioBecomingNoisy(true)
+            // Keep the CPU and Wi-Fi awake while playing with the screen off.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
         // Bind a stable audio session id to the player, then attach a platform

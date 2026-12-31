@@ -677,6 +677,19 @@ hold only the settings file (`xml/backup_rules.xml`, `xml/data_extraction_rules.
 secrets can't be decrypted on another device: the user signs in again there. Don't write a
 URL carrying `?token=` to disk (the widget state strips it).
 
+### Audio focus, headphones, screen off
+
+All three are ExoPlayer builder options in `PlaybackService.onCreate`, not our own code:
+
+* `setAudioAttributes(…, handleAudioFocus = true)`: a call or another app's sound pauses the music
+  and it resumes afterwards; a short sound only lowers the volume; another music app pauses it for
+  good. While it waits for a call to end, `playWhenReady` stays true and only `isPlaying` is false:
+  don't take `!isPlaying` for "the user paused".
+* `setHandleAudioBecomingNoisy(true)`: pauses when headphones are unplugged or disconnected. It does
+  not resume when they come back.
+* `setWakeMode(C.WAKE_MODE_NETWORK)`: CPU and Wi-Fi stay awake only while playing. Needs the
+  `WAKE_LOCK` permission.
+
 ### Player errors
 
 After a failed track ExoPlayer is `IDLE` and a seek doesn't wake it. `PlaybackService`
