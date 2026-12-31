@@ -429,6 +429,9 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
   the media ids differ, and `adoptLiveSession` does it when the app is reopened during
   playback. `QueueSongs` (process-wide, keyed by media id) maps player items back to full
   `EntryDto`s.
+* **A search belongs to its queue.** Clearing or replacing the queue, or switching Auto-DJ
+  off, cancels the fetch in flight (`AutoDjOrchestrator.cancelFetch`), and a pick that still
+  lands on an empty queue is dropped. A late pick must never restart the music.
 
 ### Auto-DJ — similar artists
 
@@ -630,11 +633,30 @@ POST /api/v1/db/stats/log-play   { filePath }            // play count + last pl
   play-start answers); failures are logged and dropped (a 401 renews the token, like every call).
   Off until the stored setting is read, so a user who disabled it never leaks a play.
 
+### Home-screen widget
+
+Glance widget (`widget/`). Transport buttons write a command to DataStore that
+`PlaybackService` runs on its ExoPlayer. When no queue is loaded (`PlaybackService.hasQueue`
+is false: app and service gone), nobody listens to DataStore, so the callback starts the
+service with `startFromWidget`; the service restores the session saved by
+`PlaybackStateStore`, runs the command and plays. It must call `startForeground` right away
+(`showStartingNotification`), before loading anything. While the app is closed the service
+also publishes the track title, rating and cover to the widget (`publishTrack`).
+
+### Player errors
+
+After a failed track ExoPlayer is `IDLE` and a seek doesn't wake it. `PlaybackService`
+prepares it again on any seek that follows an error (`onPositionDiscontinuity`), whoever asked
+for it; `Player.togglePlayPause()` does the same for the play button.
+
 ### Scrobbling
 
 Sharesonic reports playback to Velvet, which forwards to the user's configured **Last.fm**
 and **ListenBrainz** accounts. No API keys are needed in the app — Velvet uses its own.
 Calls are fire-and-forget; silently ignored if the services are not configured.
+
+Both the ping and the scrobble require the track to be **playing**: a session restored paused
+at launch sends neither, and one restored past 50 % counts as already scrobbled.
 
 **ListenBrainz — "now playing" ping** (sent on track start):
 ```

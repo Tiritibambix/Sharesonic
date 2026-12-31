@@ -39,6 +39,7 @@ import com.tiritibambix.sharesonic.playback.PlaybackService
 import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.playback.PlayerUi
 import com.tiritibambix.sharesonic.playback.QueueSongs
+import com.tiritibambix.sharesonic.playback.togglePlayPause
 import com.tiritibambix.sharesonic.widget.WidgetSnapshot
 import com.tiritibambix.sharesonic.widget.cacheWidgetCover
 import com.tiritibambix.sharesonic.widget.deleteWidgetCover
@@ -157,6 +158,9 @@ class PlayerViewModel(
     private var scrobbleNowPlayingFiredFor: String? = null
     /** ID of the last song for which a 50% scrobble was sent. */
     private var scrobbleFiredFor: String? = null
+    /** Song restored from an earlier session (or another device), until its duration is
+     *  known: if it was already past 50 %, that session scrobbled it. */
+    private var resumedSongId: String? = null
 
     /** Cover URL last cached for the widget — only re-download when it changes. */
     private var lastWidgetCoverUrl: String? = null
@@ -208,7 +212,7 @@ class PlayerViewModel(
                         _state.update { it.copy(isPlaying = isPlaying) }
                         // Pausing is the moment the user is most likely to leave
                         // — capture the resume point right away.
-                        if (!isPlaying) savePlayback()
+                        if (!isPlaying) savePlayback() else announceNowPlaying(ctrl)
                     }
                     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                         syncQueueFromPlayer(ctrl)
@@ -229,10 +233,7 @@ class PlayerViewModel(
                             _state.update { it.copy(queueIndex = idx, currentSong = song, coverArtUrl = coverUrl) }
                             // Reset 50% threshold for new track and fire "now playing"
                             scrobbleFiredFor = null
-                            if (song.id != scrobbleNowPlayingFiredFor) {
-                                scrobbleNowPlayingFiredFor = song.id
-                                fireNowPlaying(song)
-                            }
+                            announceNowPlaying(ctrl)
                             // New track = new resume point.
                             savePlayback()
                             // Auto-DJ: track artist for cooldown. The next-track
@@ -249,6 +250,10 @@ class PlayerViewModel(
                         }
                     }
                     override fun onTracksChanged(tracks: Tracks) = updateAudioFormat(tracks)
+                    override fun onPlayerErrorChanged(error: PlaybackException?) {
+                        // Null once the player is prepared again: the message is stale.
+                        if (error == null) clearPlaybackError()
+                    }
                     override fun onPlayerError(error: PlaybackException) {
                         val msg = error.cause?.message?.takeIf { it.isNotBlank() }
                             ?: error.message?.takeIf { it.isNotBlank() }
@@ -467,6 +472,7 @@ class PlayerViewModel(
                     currentPositionMs = saved.positionMs,
                 )
             }
+            resumedSongId = song.id
             val items = saved.queue.map { mediaItem(settings, it) }
             ctrl.setMediaItems(items, index, saved.positionMs)
             ctrl.prepare()          // ready to play, but playWhenReady stays false
@@ -520,6 +526,7 @@ class PlayerViewModel(
     fun acceptResumeOffer() {
         val offer = _state.value.resumeOffer ?: return
         _state.update { it.copy(resumeOffer = null) }
+        cancelDjSearch()
         viewModelScope.launch {
             val settings = settings()
             val token = VelvetSession.ensureToken(settings) ?: return@launch
@@ -539,6 +546,7 @@ class PlayerViewModel(
                     currentPositionMs = offer.positionMs,
                 )
             }
+            resumedSongId = song.id
             ctrl.setMediaItems(entries.map { mediaItem(settings, it) }, index, offer.positionMs)
             ctrl.prepare()   // ready to play; the user presses play
             savePlayback()
@@ -643,11 +651,18 @@ class PlayerViewModel(
                     lastPositionSaveMs = nowMs
                     savePlayback()
                 }
-                // 50% scrobble threshold
+                // 50% scrobble threshold — only for a track that is actually playing
                 val song = _state.value.currentSong
-                if (song != null && dur > 0L && pos >= dur / 2L && scrobbleFiredFor != song.id) {
-                    scrobbleFiredFor = song.id
-                    fireScrobble(song)
+                if (song != null && dur > 0L) {
+                    val pastHalf = pos >= dur / 2L
+                    if (song.id == resumedSongId) {
+                        resumedSongId = null
+                        if (pastHalf) scrobbleFiredFor = song.id
+                    }
+                    if (pastHalf && ctrl.isPlaying && scrobbleFiredFor != song.id) {
+                        scrobbleFiredFor = song.id
+                        fireScrobble(song)
+                    }
                 }
                 // Sleep timer: pause once the armed deadline passes, and keep the
                 // remaining-time readout in the state fresh for the UI.
@@ -706,6 +721,7 @@ class PlayerViewModel(
 
     fun playSong(song: EntryDto) {
         PlayContext.source = PlayContext.MANUAL
+        cancelDjSearch()
         viewModelScope.launch {
             val settings = settings()
             val coverUrl = coverArtUrl(settings, song)
@@ -726,6 +742,7 @@ class PlayerViewModel(
     fun playQueue(songs: List<EntryDto>, source: String = PlayContext.MANUAL) {
         if (songs.isEmpty()) return
         PlayContext.source = source
+        cancelDjSearch()
         viewModelScope.launch {
             val settings = settings()
             val first = songs[0]
@@ -767,6 +784,7 @@ class PlayerViewModel(
         val stamp = System.currentTimeMillis()
         lastLocalSaveAt = stamp
         lastServerSyncAt = stamp
+        cancelDjSearch()
         _state.update {
             it.copy(
                 queue = emptyList(),
@@ -845,13 +863,16 @@ class PlayerViewModel(
      * the race-free spot to do so is here, after the actual `addMediaItem`.
      * Kept separate from [addToQueue] so a manual add-to-queue swipe can never
      * trigger an accidental skip.
+     *
+     * A pick that lands after the queue was cleared, or Auto-DJ switched off, is dropped:
+     * it must never restart the music the user just stopped.
      */
     private fun enqueueDjTrack(song: EntryDto) {
         viewModelScope.launch {
             val settings = settings()
             val currentQueue = _state.value.queue
-            if (currentQueue.isEmpty()) {
-                playSong(song)
+            if (currentQueue.isEmpty() || !_state.value.autoDjEnabled) {
+                djSkipPending = false
                 return@launch
             }
             _state.update { it.copy(queue = currentQueue + song) }
@@ -867,6 +888,17 @@ class PlayerViewModel(
                 ctrl.play()
             }
         }
+    }
+
+    /**
+     * The queue is being emptied or replaced: forget the Auto-DJ search made for the old
+     * one, a skip waiting for it, and the per-track prefetch guards.
+     */
+    private fun cancelDjSearch() {
+        autoDj.cancelFetch()
+        djSkipPending = false
+        prefetchedFor = null
+        prefetchBackstopFor = null
     }
 
     // ── Playlist management ───────────────────────────────────────────────────
@@ -944,8 +976,7 @@ class PlayerViewModel(
 
     fun playPause() {
         viewModelScope.launch {
-            val ctrl = controllerDeferred.await()
-            if (ctrl.isPlaying) ctrl.pause() else ctrl.play()
+            controllerDeferred.await().togglePlayPause()
         }
     }
 
@@ -1172,6 +1203,15 @@ class PlayerViewModel(
     }
 
     // ── Scrobble ──────────────────────────────────────────────────────────────
+
+    /** Send the "now playing" ping, once per track and only if it is actually playing:
+     *  a session restored paused at launch is not being listened to. */
+    private fun announceNowPlaying(ctrl: MediaController) {
+        val song = _state.value.currentSong ?: return
+        if (!ctrl.isPlaying || song.id == scrobbleNowPlayingFiredFor) return
+        scrobbleNowPlayingFiredFor = song.id
+        fireNowPlaying(song)
+    }
 
     /**
      * Send a "now playing" notification when a track starts.

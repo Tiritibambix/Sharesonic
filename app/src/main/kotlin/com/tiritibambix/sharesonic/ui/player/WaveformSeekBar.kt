@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -66,6 +67,12 @@ fun WaveformSeekBar(
     val shown = (dragFraction ?: fraction).coerceIn(0f, 1f)
     val isTV = LocalIsTV.current
 
+    // The gesture detectors below run once per track and keep whatever they captured
+    // then, when the duration is often still unknown: a tap was ignored, or landed at a
+    // spot computed from the previous track's length. Read the latest callbacks instead.
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    val currentOnScrub by rememberUpdatedState(onScrub)
+
     Canvas(
         modifier = modifier
             // TV: D-pad left/right to seek ±5 % (~3 s on a 1 min track)
@@ -87,7 +94,7 @@ fun WaveformSeekBar(
             )
             .pointerInput(seedKey) {
                 detectTapGestures { pos ->
-                    onSeek((pos.x / size.width).coerceIn(0f, 1f))
+                    currentOnSeek((pos.x / size.width).coerceIn(0f, 1f))
                 }
             }
             .pointerInput(seedKey) {
@@ -95,21 +102,21 @@ fun WaveformSeekBar(
                     onDragStart = { pos ->
                         val f = (pos.x / size.width).coerceIn(0f, 1f)
                         dragFraction = f
-                        onScrub?.invoke(f)
+                        currentOnScrub?.invoke(f)
                     },
                     onHorizontalDrag = { change, _ ->
                         val f = (change.position.x / size.width).coerceIn(0f, 1f)
                         dragFraction = f
-                        onScrub?.invoke(f)
+                        currentOnScrub?.invoke(f)
                     },
                     onDragEnd = {
-                        dragFraction?.let { onSeek(it) }
+                        dragFraction?.let { currentOnSeek(it) }
                         dragFraction = null
-                        onScrub?.invoke(null)
+                        currentOnScrub?.invoke(null)
                     },
                     onDragCancel = {
                         dragFraction = null
-                        onScrub?.invoke(null)
+                        currentOnScrub?.invoke(null)
                     }
                 )
             }

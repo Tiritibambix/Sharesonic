@@ -16,6 +16,8 @@ import com.tiritibambix.sharesonic.utils.CamelotWheel
 import com.tiritibambix.sharesonic.utils.KeywordFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -152,7 +154,7 @@ class AutoDjOrchestrator(
         bpmHistory.clear()
         yearHistory.clear()
         lastPickFree = false
-        fetching = false
+        cancelFetch()
         similarCache.clear()
         similarArtists = emptyList()
         variantRankMap = emptyMap()
@@ -168,11 +170,19 @@ class AutoDjOrchestrator(
         return VelvetRepository(VelvetClient.build(url)).also { repo = it; repoUrl = url }
     }
 
-    /** True while a fetch is in flight — mirrors Velvet's `_djPrefetching`. Stops
-     *  the end-of-track prefetch and an on-demand skip from double-firing; a skip
-     *  raised while a prefetch runs is satisfied by that fetch's own enqueue. */
-    @Volatile
-    private var fetching = false
+    /** The fetch in flight, if any — mirrors Velvet's `_djPrefetching`. Stops the
+     *  end-of-track prefetch and an on-demand skip from double-firing; a skip raised
+     *  while a prefetch runs is satisfied by that fetch's own enqueue. Main thread only. */
+    private var fetchJob: Job? = null
+
+    /**
+     * Drop the fetch in flight: the queue it was meant for is gone (cleared, replaced) or
+     * Auto-DJ was switched off. Its `onUnavailable` is not called — the caller resets its
+     * own pending skip.
+     */
+    fun cancelFetch() {
+        fetchJob?.cancel()
+    }
 
     /**
      * Fetch one candidate batch, score it, and enqueue the best pick. Runs in
@@ -185,15 +195,17 @@ class AutoDjOrchestrator(
      * fetch will enqueue for both).
      */
     fun fetchNext(scope: CoroutineScope, onUnavailable: (() -> Unit)? = null) {
-        if (fetching) return
-        fetching = true
+        if (fetchJob?.isActive == true) return
+        // A cancelled fetch may still be winding down: let it finish first, both share
+        // the session state below.
+        val previous = fetchJob?.takeUnless { it.isCompleted }
         // Dispatchers.Default: the callers' scopes are Main, but everything after
         // the network — mapping ~500 candidates to EntryDtos and the scoring loop —
         // is pure CPU work that must not run on the UI/looper thread (it stalled
         // MediaSession dispatch). Both addTrackToQueue implementations launch on
         // their own Main scope, so the enqueue itself stays thread-safe.
-        scope.launch(Dispatchers.Default) {
-            try {
+        fetchJob = scope.launch(Dispatchers.Default) {
+            previous?.join()
             val serverSettings = settingsRepo.settings.first()
             val token = VelvetSession.ensureToken(serverSettings)
                 ?: run { notifyUnavailable(onUnavailable); return@launch }
@@ -206,6 +218,10 @@ class AutoDjOrchestrator(
 
             val pick = pickNext(velvet, token, autoDj, current)
                 ?: run { notifyUnavailable(onUnavailable); return@launch }
+
+            // The repository turns a cancellation into an ordinary error, so check here
+            // that this pick is still wanted.
+            ensureActive()
 
             // Update anchors + histories from the actual pick before enqueueing.
             lastPickFree = pick.bpm == null
@@ -222,9 +238,6 @@ class AutoDjOrchestrator(
             lastTrace = null
 
             addTrackToQueue(pick)
-            } finally {
-                fetching = false
-            }
         }
     }
 

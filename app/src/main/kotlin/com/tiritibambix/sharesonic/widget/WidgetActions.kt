@@ -1,6 +1,7 @@
 package com.tiritibambix.sharesonic.widget
 
 import android.content.Context
+import android.util.Log
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
@@ -10,7 +11,9 @@ import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.api.VelvetClient
+import com.tiritibambix.sharesonic.data.playback.PlaybackStateStore
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
+import com.tiritibambix.sharesonic.playback.PlaybackService
 import kotlinx.coroutines.flow.first
 
 /**
@@ -21,15 +24,33 @@ import kotlinx.coroutines.flow.first
  * from a background callback) proved unreliable. Instead each transport button
  * writes a command to DataStore that [com.tiritibambix.sharesonic.playback.PlaybackService]
  * observes and executes on its ExoPlayer directly. This reuses the exact
- * DataStore-observed mechanism that already makes Auto-DJ work.
+ * DataStore-observed mechanism that already makes Auto-DJ work. When no service is
+ * running to observe it, [sendTransport] starts one, which restores the saved queue.
  *
  * Rating is a direct HTTP call (fine off the main thread) plus a Glance-state
  * push. Auto-DJ is a DataStore flag flip plus a Glance-state push.
  */
 
+/** Deliver a transport command. False when there is nothing to play. */
+private suspend fun sendTransport(context: Context, command: String): Boolean {
+    if (PlaybackService.hasQueue) {
+        SettingsRepository(context).sendWidgetCommand(command)
+        return true
+    }
+    if (PlaybackStateStore(context).load() == null) return false
+    return try {
+        PlaybackService.startFromWidget(context, command)
+        true
+    } catch (e: IllegalStateException) {
+        // Android 12+ refused the start from the background.
+        Log.w("SharesonicWidget", "could not start playback: ${e.message}")
+        false
+    }
+}
+
 class PrevCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        SettingsRepository(context).sendWidgetCommand("PREV")
+        sendTransport(context, "PREV")
     }
 }
 
@@ -40,15 +61,18 @@ class PlayPauseCallback : ActionCallback {
         // play/pause glyph switches on tap. The service's Player.Listener push
         // then confirms/corrects it with the real value.
         val prefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
-        val playing = prefs.toWidgetSnapshot().isPlaying
+        // With no queue loaded nothing is playing, whatever a killed app left on the icon.
+        val playing = PlaybackService.hasQueue && prefs.toWidgetSnapshot().isPlaying
         pushWidgetState(context) { it.copy(isPlaying = !playing) }
-        SettingsRepository(context).sendWidgetCommand("PLAY_PAUSE")
+        if (!sendTransport(context, "PLAY_PAUSE")) {
+            pushWidgetState(context) { it.copy(isPlaying = false) }
+        }
     }
 }
 
 class NextCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        SettingsRepository(context).sendWidgetCommand("NEXT")
+        sendTransport(context, "NEXT")
     }
 }
 
