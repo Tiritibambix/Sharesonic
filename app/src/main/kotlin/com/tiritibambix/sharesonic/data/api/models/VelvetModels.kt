@@ -168,6 +168,8 @@ data class VelvetInnerMetadata(
     val duration: Float? = null,
     /** Track number (present in the fresh /db/metadata response). */
     val track: Int? = null,
+    @SerializedName("disk") val disc: Int? = null,
+    @SerializedName("album-artist") val albumArtist: String? = null,
     /** User rating, 0–10 (Velvet's native scale — half-star precision; UI shows 0–5 stars = rating / 2). */
     val rating: Int? = null
 )

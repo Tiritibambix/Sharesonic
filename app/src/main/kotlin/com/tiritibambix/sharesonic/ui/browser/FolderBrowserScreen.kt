@@ -83,6 +83,15 @@ fun FolderBrowserScreen(
     val playerState by playerViewModel.state.collectAsState()
     val folderArt by viewModel.folderArt.collectAsState()
 
+    val entries = (state as? BrowserState.Ready)?.entries ?: emptyList()
+    val hasTracks = entries.any { !it.isDir }
+    val isLeafFolder = hasTracks && entries.none { it.isDir }
+    // A list of tracks gets a header with Play and Shuffle instead of the floating buttons,
+    // and album rows when it is one album (see AlbumFolder.kt).
+    val trackList = remember(entries) { isTrackList(entries) }
+    val tracks = remember(entries) { entries.filter { !it.isDir } }
+    val album = remember(entries) { if (trackList) albumOf(tracks) else null }
+
     // Animate FAB and list padding up when the mini player bar is visible
     val miniPlayerVisible = playerState.currentSong != null
     val fabBottomPadding by animateDpAsState(
@@ -90,7 +99,8 @@ fun FolderBrowserScreen(
         label = "fabBottomPadding"
     )
     val listBottomPadding by animateDpAsState(
-        targetValue = if (miniPlayerVisible) 156.dp else 88.dp,
+        // The floating buttons add 68 dp; a list of tracks has none.
+        targetValue = (if (miniPlayerVisible) 88.dp else 20.dp) + (if (trackList) 0.dp else 68.dp),
         label = "listBottomPadding"
     )
 
@@ -158,27 +168,24 @@ fun FolderBrowserScreen(
     val haptic = LocalHapticFeedback.current
     var draggingLetter by remember { mutableStateOf<Char?>(null) }
 
-    // Build letter → first-item-index map whenever the entry list changes.
-    // Computed at top level (not inside `when`) to comply with Compose rules.
-    val entries = (state as? BrowserState.Ready)?.entries ?: emptyList()
-
     // "Play all" for the folder on screen. Leaf folder (tracks, no subfolders):
     // play the visible tracks instantly in their displayed order — no network.
     // Folder with subfolders: "all content" means the subtree, so collect it
     // server-side in deterministic path order, the same way Shuffle collects it.
-    val hasTracks = entries.any { !it.isDir }
-    val isLeafFolder = hasTracks && entries.none { it.isDir }
     fun playInOrder() {
         if (isLeafFolder) {
-            playerViewModel.playQueue(entries.filter { !it.isDir })
+            playerViewModel.playQueue(entries)
             onOpenNowPlaying()
         } else {
             triggerPlayAll()
         }
     }
 
+    // The letters jump through a list of folders. Tracks follow the album's order, not the
+    // alphabet: no letters there.
+    // Computed at top level (not inside `when`) to comply with Compose rules.
     val letterIndex: Map<Char, Int> = remember(entries) {
-        buildMap {
+        if (trackList) emptyMap() else buildMap {
             entries.forEachIndexed { idx, entry ->
                 val ch = entry.displayName.firstOrNull() ?: return@forEachIndexed
                 val key = if (ch.isLetter()) ch.uppercaseChar() else '#'
@@ -194,7 +201,11 @@ fun FolderBrowserScreen(
     // TV: initial focus on the first row, and back on the row that was opened
     // when returning to this folder (the key is saved with the back-stack entry).
     val listFocus = rememberTvListFocus(isTV)
-    TvListFocusEffect(listFocus, listState, keys = entries.map { it.id })
+    // A list of tracks starts on its Play button, which is the list's first item.
+    TvListFocusEffect(
+        listFocus, listState,
+        keys = (if (trackList) listOf(HEADER_KEY) else emptyList()) + entries.map { it.id }
+    )
 
     LaunchedEffect(shareState) {
         if (shareState is ShareState.Done) {
@@ -254,7 +265,7 @@ fun FolderBrowserScreen(
                     IconButton(onClick = onGoHome, modifier = Modifier.tvFocusRing(isTV, TvCircleShape).size(36.dp)) {
                         Icon(Icons.Default.Home, contentDescription = stringResource(R.string.browser_home), modifier = Modifier.size(20.dp))
                     }
-                    if (isTV) {
+                    if (isTV && !trackList) {
                         if (hasTracks) {
                             IconButton(onClick = ::playInOrder, modifier = Modifier.tvFocusRing(true, TvCircleShape).size(36.dp)) {
                                 if (playAllLoading)
@@ -281,8 +292,9 @@ fun FolderBrowserScreen(
         },
         floatingActionButton = {
             // Unreachable via D-pad on TV — Play-in-order/Shuffle are exposed in the
-            // TopAppBar actions instead (see topBar above).
-            if (!isTV) {
+            // TopAppBar actions instead (see topBar above). A list of tracks has them in
+            // its header, and until the folder is loaded we don't know which kind it is.
+            if (!isTV && !trackList && state is BrowserState.Ready) {
                 // Column + Spacer: the Spacer grows when the mini player is visible,
                 // pushing the FABs up above it without touching Scaffold's own FAB logic.
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -358,6 +370,27 @@ fun FolderBrowserScreen(
                                     end = if (!isTV && letters.size >= 2) 28.dp else 0.dp
                                 )
                             ) {
+                                if (trackList) item(key = HEADER_KEY) {
+                                    TracksHeader(
+                                        folderName = folderName,
+                                        tracks = tracks,
+                                        album = album,
+                                        coverUrl = album?.coverArt?.let { viewModel.coverArtUrl(it) },
+                                        playLoading = playAllLoading,
+                                        shuffleLoading = shuffleLoading,
+                                        playModifier = listFocus.itemModifier(HEADER_KEY),
+                                        onPlay = ::playInOrder,
+                                        onShuffle = {
+                                            if (isLeafFolder) {
+                                                // The tracks are all here: no need to ask the server.
+                                                playerViewModel.playQueue(tracks.shuffled(), PlayContext.SHUFFLE)
+                                                onOpenNowPlaying()
+                                            } else {
+                                                triggerShuffle()
+                                            }
+                                        },
+                                    )
+                                }
                                 items(s.entries, key = { it.id }) { entry ->
                                     if (!entry.isDir) {
                                         if (isTV) {
@@ -368,6 +401,7 @@ fun FolderBrowserScreen(
                                                 EntryRow(
                                                     entry = entry,
                                                     coverArtUrl = entry.coverArt?.let { viewModel.coverArtUrl(it) },
+                                                    album = album,
                                                     isTV = true,
                                                     onClick = {
                                                         playerViewModel.playSong(entry)
@@ -465,6 +499,7 @@ fun FolderBrowserScreen(
                                                 EntryRow(
                                                     entry = entry,
                                                     coverArtUrl = entry.coverArt?.let { viewModel.coverArtUrl(it) },
+                                                    album = album,
                                                     isTV = false,
                                                     onClick = {
                                                         playerViewModel.playSong(entry)
@@ -719,6 +754,9 @@ fun FolderBrowserScreen(
     }
 }
 
+/** List key of the track list's header (the others are file paths). */
+private const val HEADER_KEY = "header:tracks"
+
 // ── Entry row ─────────────────────────────────────────────────────────────────
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -733,6 +771,8 @@ private fun EntryRow(
     onShowMenu: (() -> Unit)?,
     /** TV: focus bookkeeping for the row's main area (see TvListFocus). */
     tvFocusModifier: Modifier = Modifier,
+    /** Set in an album folder: the row shows the track number instead of the cover. */
+    album: AlbumInfo? = null,
 ) {
     if (isTV) {
         // TV: the row itself must not be clickable — D-pad focus never enters a
@@ -757,7 +797,7 @@ private fun EntryRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                EntryRowContent(entry, coverArtUrl)
+                EntryRowContent(entry, coverArtUrl, album)
             }
             if (onShowMenu != null) {
                 IconButton(
@@ -784,13 +824,17 @@ private fun EntryRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        EntryRowContent(entry, coverArtUrl)
+        EntryRowContent(entry, coverArtUrl, album)
     }
 }
 
 /** Thumbnail + title/subtitle + duration: the content shared by phone and TV rows. */
 @Composable
-private fun RowScope.EntryRowContent(entry: EntryDto, coverArtUrl: String?) {
+private fun RowScope.EntryRowContent(entry: EntryDto, coverArtUrl: String?, album: AlbumInfo?) {
+    if (album != null) {
+        AlbumTrackContent(entry, album)
+        return
+    }
     // Thumbnail: real cover art if available. Files without artwork use the
     // ambient-tinted placeholder so each song still gets a distinctive tile.
     // Folders keep their explicit Folder icon — a directory isn't "missing
@@ -850,7 +894,7 @@ private fun RowScope.EntryRowContent(entry: EntryDto, coverArtUrl: String?) {
     // Duration hint for songs
     if (!entry.isDir && entry.duration != null) {
         Text(
-            text = formatDuration(entry.duration),
+            text = formatLength(entry.duration),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.textSecondary
         )
@@ -876,12 +920,6 @@ private fun ContextMenuRow(
         Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.textSecondary)
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
-}
-
-private fun formatDuration(seconds: Int): String {
-    val m = seconds / 60
-    val s = seconds % 60
-    return "%d:%02d".format(m, s)
 }
 
 // ── Letter strip ──────────────────────────────────────────────────────────────

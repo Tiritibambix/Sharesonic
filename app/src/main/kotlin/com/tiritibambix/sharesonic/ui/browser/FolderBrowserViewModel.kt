@@ -114,7 +114,7 @@ class FolderBrowserViewModel(
 
             when (val r = velvet.fileExplorer(token, path, pullMeta)) {
                 is Result.Success -> {
-                    val entries = velvet.toEntries(r.data, path)
+                    val entries = inDisplayOrder(velvet.toEntries(r.data, path))
                     _state.update { BrowserState.Ready(entries) }
                 }
                 is Result.Error -> _state.update { BrowserState.Error(r.message) }

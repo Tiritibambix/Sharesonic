@@ -43,6 +43,10 @@ data class EntryDto(
     val contentType: String? = null,
     val coverArt: String? = null,
     val track: Int? = null,
+    /** Disc number in a set. */
+    val disc: Int? = null,
+    /** The album's artist, when tagged; [artist] is the track's. */
+    val albumArtist: String? = null,
     val year: Int? = null,
     val path: String? = null,
     /** BPM as analysed by Velvet. Used by Auto-DJ for BPM continuity. */

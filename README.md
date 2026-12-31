@@ -44,6 +44,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Home screen** | Your folders in a row, then recently added albums, continue listening, what you played yesterday or the same day last week, month and year, nostalgia and current favourites, with one-tap Auto-DJ |
 | **Folder browsing** | Navigate your full directory tree from root to individual tracks |
 | **Shuffle library** | Server-side random pick via native Velvet API, 30 tracks, no repeats |
+| **Album view** | An album folder opens on its cover, artist, year and length, with Play and Shuffle, then its tracks by number |
 | **Shuffle folder** | Shuffle every track under any sub-directory. Gathered server-side (recursive scan + batch metadata) so it scales to huge folders; very large folders (100k+ tracks) are randomly sampled down to 5000 |
 | **Play folder** | Play everything under a folder in order, in one tap, from the folder's play button or its long-press menu |
 | **Auto-DJ** | Continuous smart queue that scores a batch of candidates and always plays the best fit: similar artists (ListenBrainz, TIDAL or Last.fm, whichever the Velvet server uses), BPM continuity, harmonic mixing (Camelot wheel), genre, year/era, artist cooldown, a track-length window, keyword filter (skip songs whose title / artist / album / filename contains any of these words), crossfade. It learns from the picks you skip early (Velvet 0.10.13+). Toggle the headphones icon in the mini player or Now Playing |

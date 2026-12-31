@@ -1029,6 +1029,11 @@ class VelvetRepository(private val api: VelvetApiService) {
             coverArt = meta?.albumArt,
             isDir = false,
             path = filepath,
+            // Album view of the browser: header and track order.
+            track = meta?.track,
+            disc = meta?.disc,
+            albumArtist = meta?.albumArtist,
+            year = meta?.year,
             // File format (mp3, flac, ogg…) — derived from the filename extension and
             // shown on the Now Playing screen alongside the live audio bitrate.
             suffix = filepath.substringAfterLast('.', "").takeIf { it.isNotBlank() }?.uppercase(),
