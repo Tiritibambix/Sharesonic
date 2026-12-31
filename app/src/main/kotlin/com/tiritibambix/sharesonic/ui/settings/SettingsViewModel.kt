@@ -198,6 +198,9 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
                                     jwtToken  = poll.token,
                                 )
                             )
+                            // A token left over from an earlier "Test" must not
+                            // replace this one on the next save.
+                            _pendingToken = poll.token
                             if (poll.vpaths.isNotEmpty()) repo.saveVpaths(poll.vpaths)
                             _pairingState.update { PairingState.Approved }
                             return@launch

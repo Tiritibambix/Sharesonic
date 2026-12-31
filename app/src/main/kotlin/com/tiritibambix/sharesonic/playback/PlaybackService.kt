@@ -5,19 +5,23 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.tiritibambix.sharesonic.MainActivity
+import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.widget.pushWidgetState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -45,6 +49,14 @@ class PlaybackService : MediaSessionService() {
     // on serviceScope (Main).
     private var pendingSkip = false
 
+    // Current track, mirrored for Auto-DJ: the orchestrator reads it off the main
+    // thread, where ExoPlayer must not be touched.
+    @Volatile private var currentTrack: EntryDto? = null
+
+    // Media ids for which the early / near-end Auto-DJ prefetch has already run.
+    private var prefetchedFor: String? = null
+    private var prefetchBackstopFor: String? = null
+
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this).build()
@@ -67,6 +79,22 @@ class PlaybackService : MediaSessionService() {
                 // we build the same /media URL the ViewModel uses.
                 serviceScope.launch {
                     val settings = settingsRepo.settings.first()
+                    // The queue may have changed while the pick was being fetched:
+                    // cleared, Auto-DJ switched off, or a next track already there
+                    // (from the UI, or the user) — then this pick isn't needed.
+                    if (player.mediaItemCount == 0 || !autoDjOn) {
+                        pendingSkip = false
+                        return@launch
+                    }
+                    if (player.hasNextMediaItem()) {
+                        if (pendingSkip) {
+                            pendingSkip = false
+                            player.seekToNextMediaItem()
+                            player.play()
+                        }
+                        return@launch
+                    }
+                    QueueSongs.put(song)
                     val base = settings.serverUrl.trimEnd('/')
                     val uri = buildStreamUrl(
                         base = base,
@@ -98,14 +126,7 @@ class PlaybackService : MediaSessionService() {
                     }
                 }
             },
-            // The service doesn't have direct access to the EntryDto queue the
-            // ViewModel keeps — but it CAN read the currently playing track's
-            // metadata from ExoPlayer. For Auto-DJ seeding (BPM / key / artist)
-            // this is a limitation: the fetch will fall through to the
-            // no-seed random path when the app UI is dead. Acceptable — the
-            // service's job is to keep the queue flowing, not to replicate the
-            // full VM state.
-            getCurrentTrack = { null },
+            getCurrentTrack = { currentTrack },
             getCachedVpaths = { cachedVpaths },
         )
 
@@ -153,7 +174,7 @@ class PlaybackService : MediaSessionService() {
                         // or came back empty. Generate the next pick on demand and
                         // advance to it when it lands — same as the in-app skip.
                         pendingSkip = true
-                        autoDj.fetchNext(serviceScope)
+                        autoDj.fetchNext(serviceScope, onUnavailable = { pendingSkip = false })
                     }
                     "PREV" -> if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
                 }
@@ -162,11 +183,32 @@ class PlaybackService : MediaSessionService() {
 
         // Player events → widget snapshot + Auto-DJ trigger on track end.
         player.addListener(object : Player.Listener {
+            private var itemCount = 0
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 publishSnapshot(player)
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // The crossfade is driven by the UI: closed mid-fade, it would leave
+                // every following track quiet.
+                player.volume = 1f
+                prefetchedFor = null
+                prefetchBackstopFor = null
+                currentTrack = mediaItem?.let { QueueSongs.resolve(it) }
+                currentTrack?.let { autoDj.onTrackChanged(it, cooldownSize = 0) }
                 publishSnapshot(player)
+            }
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+                val grew = timeline.windowCount > itemCount
+                itemCount = timeline.windowCount
+                // ExoPlayer stays ENDED when a track is appended after the last one
+                // finished: with Auto-DJ on, move on to it, whoever added it.
+                if (grew && autoDjOn && player.playWhenReady &&
+                    player.playbackState == Player.STATE_ENDED && player.hasNextMediaItem()
+                ) {
+                    player.seekToNextMediaItem()
+                }
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
@@ -178,6 +220,32 @@ class PlaybackService : MediaSessionService() {
                 publishSnapshot(player)
             }
         })
+
+        // Auto-DJ while the app is closed: queue the next pick during the last track,
+        // with the ViewModel's own timing (startPositionPolling). Waiting for
+        // STATE_ENDED would leave a gap and let the service drop out of the foreground
+        // while it fetches; that path stays as the last resort.
+        serviceScope.launch {
+            while (true) {
+                delay(1_000)
+                if (!autoDjOn || PlayerUi.isAlive) continue
+                if (!player.isPlaying || player.hasNextMediaItem()) continue
+                val id = player.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() } ?: continue
+                val pos = player.currentPosition
+                val dur = player.duration
+                if (prefetchedFor != id) {
+                    if (pos >= EARLY_PREFETCH_MS) {
+                        prefetchedFor = id
+                        autoDj.fetchNext(serviceScope)
+                    }
+                } else if (prefetchBackstopFor != id && dur != C.TIME_UNSET &&
+                    dur - pos <= BACKSTOP_PREFETCH_MS
+                ) {
+                    prefetchBackstopFor = id
+                    autoDj.fetchNext(serviceScope)
+                }
+            }
+        }
 
         // Tapping the media notification / lock-screen / quick-settings "now playing"
         // overlay should bring Sharesonic to the foreground — Media3 wires this up
@@ -234,6 +302,13 @@ class PlaybackService : MediaSessionService() {
             .split('/')
             .joinToString("/") { Uri.encode(it) }
         return "$base/media/$encoded?token=$token"
+    }
+
+    private companion object {
+        /** How far into the last track the next pick is fetched (same as the UI). */
+        const val EARLY_PREFETCH_MS = 2_000L
+        /** Second attempt this close to the end, if the first one returned nothing. */
+        const val BACKSTOP_PREFETCH_MS = 25_000L
     }
 
     override fun onDestroy() {

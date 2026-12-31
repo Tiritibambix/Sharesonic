@@ -12,6 +12,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -35,6 +36,8 @@ import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.playback.AutoDjOrchestrator
 import com.tiritibambix.sharesonic.playback.PlaybackService
 import com.tiritibambix.sharesonic.playback.PlayContext
+import com.tiritibambix.sharesonic.playback.PlayerUi
+import com.tiritibambix.sharesonic.playback.QueueSongs
 import com.tiritibambix.sharesonic.widget.WidgetSnapshot
 import com.tiritibambix.sharesonic.widget.cacheWidgetCover
 import com.tiritibambix.sharesonic.widget.deleteWidgetCover
@@ -190,6 +193,7 @@ class PlayerViewModel(
     private var prefetchBackstopFor: String? = null
 
     init {
+        PlayerUi.attached()
         val sessionToken = SessionToken(
             context,
             ComponentName(context, PlaybackService::class.java)
@@ -205,8 +209,12 @@ class PlayerViewModel(
                         // — capture the resume point right away.
                         if (!isPlaying) savePlayback()
                     }
+                    override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                        syncQueueFromPlayer(ctrl)
+                    }
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         ctrl.volume = 1f   // restore from any crossfade fade-out
+                        syncQueueFromPlayer(ctrl)
                         val idx = ctrl.currentMediaItemIndex
                         val queue = _state.value.queue
                         if (idx in queue.indices) {
@@ -239,29 +247,7 @@ class PlayerViewModel(
                             autoDj.onTrackChanged(song, autoDjSettings.artistCooldown)
                         }
                     }
-                    override fun onTracksChanged(tracks: Tracks) {
-                        // Pull the live bitrate from the currently selected audio track's
-                        // Format — this reflects the actual stream, not just file metadata.
-                        val audioFormat: Format? = tracks.groups
-                            .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
-                            ?.let { group ->
-                                (0 until group.length)
-                                    .firstOrNull { i -> group.isTrackSelected(i) }
-                                    ?.let { i -> group.getTrackFormat(i) }
-                            }
-                        val bitrateKbps = audioFormat?.bitrate
-                            ?.takeIf { it != Format.NO_VALUE && it > 0 }
-                            ?.let { it / 1000 }
-                        val sampleRate = audioFormat?.sampleRate?.takeIf { it != Format.NO_VALUE && it > 0 }
-                        val channels = audioFormat?.channelCount?.takeIf { it != Format.NO_VALUE && it > 0 }
-                        _state.update {
-                            it.copy(
-                                audioBitrateKbps = bitrateKbps,
-                                audioSampleRateHz = sampleRate,
-                                audioChannels = channels
-                            )
-                        }
-                    }
+                    override fun onTracksChanged(tracks: Tracks) = updateAudioFormat(tracks)
                     override fun onPlayerError(error: PlaybackException) {
                         val msg = error.cause?.message?.takeIf { it.isNotBlank() }
                             ?: error.message?.takeIf { it.isNotBlank() }
@@ -351,6 +337,95 @@ class PlayerViewModel(
         startPositionPolling()
     }
 
+    /** Pull the live bitrate / sample rate / channels from the currently selected audio
+     *  track's Format — this reflects the actual stream, not just file metadata. */
+    private fun updateAudioFormat(tracks: Tracks) {
+        val audioFormat: Format? = tracks.groups
+            .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+            ?.let { group ->
+                (0 until group.length)
+                    .firstOrNull { i -> group.isTrackSelected(i) }
+                    ?.let { i -> group.getTrackFormat(i) }
+            }
+        val bitrateKbps = audioFormat?.bitrate
+            ?.takeIf { it != Format.NO_VALUE && it > 0 }
+            ?.let { it / 1000 }
+        val sampleRate = audioFormat?.sampleRate?.takeIf { it != Format.NO_VALUE && it > 0 }
+        val channels = audioFormat?.channelCount?.takeIf { it != Format.NO_VALUE && it > 0 }
+        _state.update {
+            it.copy(
+                audioBitrateKbps = bitrateKbps,
+                audioSampleRateHz = sampleRate,
+                audioChannels = channels
+            )
+        }
+    }
+
+    // ── Queue ⇄ player ────────────────────────────────────────────────────────
+
+    /**
+     * Make our queue match the player's. Queue rows, skips and removals address the
+     * player by index, so the two must never differ — and the service adds tracks on
+     * its own (widget "next", Auto-DJ fallback).
+     *
+     * A no-op after our own edits: they update [_state] and the player in the same
+     * main-thread step, so the ids already match when the player reports the change.
+     */
+    private fun syncQueueFromPlayer(ctrl: MediaController) {
+        val count = ctrl.mediaItemCount
+        if (count == 0) return
+        val s = _state.value
+        val inSync = s.queue.size == count &&
+            s.queue.indices.all { s.queue[it].id == ctrl.getMediaItemAt(it).mediaId }
+        if (inSync) return
+
+        val known = s.queue.associateBy { it.id }
+        val queue = (0 until count).map { i ->
+            val item = ctrl.getMediaItemAt(i)
+            known[item.mediaId] ?: QueueSongs.resolve(item)
+        }
+        val index = ctrl.currentMediaItemIndex.coerceIn(0, queue.lastIndex)
+        val song = queue[index]
+        _state.update {
+            it.copy(
+                queue = queue,
+                queueIndex = index,
+                currentSong = song,
+                coverArtUrl = cachedSettings?.let { settings -> coverArtUrl(settings, song) },
+            )
+        }
+        savePlayback()
+    }
+
+    /**
+     * Pick up a session the service kept alive while the activity was gone. The
+     * controller only reports *changes*, so everything already true when we connect
+     * (queue, position, playing or not, stream format) has to be read once here.
+     */
+    private suspend fun adoptLiveSession(ctrl: MediaController) {
+        val settings = settings()
+        syncQueueFromPlayer(ctrl)
+        val song = _state.value.currentSong ?: return
+        val pos = ctrl.currentPosition.coerceAtLeast(0L)
+        val dur = ctrl.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+        _state.update {
+            it.copy(
+                isPlaying = ctrl.isPlaying,
+                coverArtUrl = coverArtUrl(settings, song),
+                currentPositionMs = pos,
+                durationMs = dur,
+            )
+        }
+        updateAudioFormat(ctrl.currentTracks)
+        // This track was announced (and past 50 %, scrobbled) before we came back.
+        scrobbleNowPlayingFiredFor = song.id
+        if (dur > 0L && pos >= dur / 2L) scrobbleFiredFor = song.id
+        // Give the fresh Auto-DJ engine the artists that just played.
+        val s = _state.value
+        s.queue.subList((s.queueIndex - 4).coerceAtLeast(0), s.queueIndex + 1)
+            .forEach { autoDj.onTrackChanged(it, autoDjSettings.artistCooldown) }
+    }
+
     // ── Resume-where-you-left-off ─────────────────────────────────────────────
 
     /**
@@ -359,22 +434,25 @@ class PlayerViewModel(
      * user left it and a single tap resumes. We deliberately don't auto-play:
      * launching the app shouldn't start making noise on its own.
      *
-     * Skipped when the service is already playing something (e.g. the Activity
-     * was destroyed but playback kept going) — the live session wins over the
-     * saved one.
+     * When the service still holds a queue (the Activity was destroyed but playback
+     * kept going) that live session wins over the saved one: see [adoptLiveSession].
      */
     private fun restoreSavedPlayback() {
         viewModelScope.launch {
             val saved = playbackStore.load()
             val ctrl = controllerDeferred.await()
             lastLocalSaveAt = saved?.savedAt ?: 0L
+            if (ctrl.mediaItemCount > 0) {
+                adoptLiveSession(ctrl)
+                restoreDone = true
+                savePlayback()
+                return@launch
+            }
             if (saved == null || saved.queue.isEmpty()) {
                 restoreDone = true
                 checkRemoteResume()
                 return@launch
             }
-            // A live session already running? Leave it alone.
-            if (ctrl.mediaItemCount > 0) { restoreDone = true; return@launch }
 
             val settings = settings()
             val index = saved.index.coerceIn(0, saved.queue.lastIndex)
@@ -1055,6 +1133,7 @@ class PlayerViewModel(
                 queue = it.queue.map(::applyRating)
             )
         }
+        QueueSongs.put(applyRating(song))
 
         viewModelScope.launch {
             val settings = settings()
@@ -1071,6 +1150,7 @@ class PlayerViewModel(
                         queue = it.queue.map(::revert)
                     )
                 }
+                QueueSongs.put(song)
             }
         }
     }
@@ -1082,6 +1162,7 @@ class PlayerViewModel(
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     override fun onCleared() {
+        PlayerUi.detached()
         if (controllerDeferred.isCompleted) {
             controllerDeferred.getCompleted().release()
         }
@@ -1231,10 +1312,12 @@ class PlayerViewModel(
      * screen can show the track. Items used to be built with `MediaItem.fromUri`
      * alone, so the notification only had a title when ExoPlayer happened to
      * parse tags out of the stream itself — otherwise Android fell back to
-     * "Sharesonic is running".
+     * "Sharesonic is running". Also registers the song in [QueueSongs], so the item
+     * can be turned back into the full [EntryDto] later.
      */
-    private fun mediaItem(settings: ServerSettings, song: EntryDto): MediaItem =
-        MediaItem.Builder()
+    private fun mediaItem(settings: ServerSettings, song: EntryDto): MediaItem {
+        QueueSongs.put(song)
+        return MediaItem.Builder()
             .setUri(streamUrl(settings, song))
             .setMediaId(song.id)
             .setMediaMetadata(
@@ -1246,6 +1329,7 @@ class PlayerViewModel(
                     .build()
             )
             .build()
+    }
 
     private fun coverArtUrl(settings: ServerSettings, song: EntryDto): String? {
         val id = song.coverArt ?: return null

@@ -152,7 +152,8 @@ and approved from a device already signed in; it is single-use and expires after
 5 minutes. The approved answer is served **once** — the server consumes the pairing
 with it — so `SettingsViewModel.startPairing` persists the session as soon as it
 arrives. The Server screen shows the code and polls every 2 s
-(`PairingState`); it stops polling when the screen goes away.
+(`PairingState`); it stops polling when the screen goes away. A paired session has a
+token and **no password**, so `ServerSettings.isConfigured` accepts either.
 
 ### Cross-device session handoff
 
@@ -397,7 +398,15 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
   NEXT an instant queue advance instead of a 5-6 s fetch+score round-trip. A backstop
   attempt still runs near the end (`max(25, crossfade + 15)` s) for the case where the
   early one returned nothing. The scoring runs on `Dispatchers.Default`.
-  `PlaybackService` still fetches on `STATE_ENDED` as the app-killed fallback.
+  When no `PlayerViewModel` exists (`PlayerUi.isAlive == false`, app closed while playing),
+  `PlaybackService` runs the same early + backstop prefetch itself, seeded with the current
+  track; `STATE_ENDED` stays as the last resort. ExoPlayer does not resume by itself when a
+  track is appended after `ENDED`, so the service seeks to it (`onTimelineChanged`).
+* **The player's queue is the reference.** The service can append tracks on its own, so
+  `PlayerViewModel.syncQueueFromPlayer` rebuilds the UI queue from the controller whenever
+  the media ids differ, and `adoptLiveSession` does it when the app is reopened during
+  playback. `QueueSongs` (process-wide, keyed by media id) maps player items back to full
+  `EntryDto`s.
 
 ### Auto-DJ — similar artists
 

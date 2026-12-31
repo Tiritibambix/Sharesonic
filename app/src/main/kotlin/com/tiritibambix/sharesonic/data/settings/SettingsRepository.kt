@@ -17,8 +17,10 @@ data class ServerSettings(
     val password: String = "",
     val jwtToken: String = ""
 ) {
+    /** A server plus a way to authenticate: credentials, or a session token alone —
+     *  pairing from another device hands over a token and never a password. */
     val isConfigured: Boolean
-        get() = username.isNotBlank() && password.isNotBlank() &&
+        get() = ((username.isNotBlank() && password.isNotBlank()) || jwtToken.isNotBlank()) &&
                 serverUrl.trim().let { url ->
                     (url.startsWith("http://") || url.startsWith("https://")) &&
                     url.removePrefix("https://").removePrefix("http://").isNotBlank()
