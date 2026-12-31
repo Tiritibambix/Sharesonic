@@ -303,6 +303,20 @@
     <string name="autodj_section_reporting">Rapportage aan Velvet</string>
     <string name="autodj_report_plays">Afspeelgegevens naar Velvet sturen</string>
     <string name="autodj_report_plays_desc">Stuurt afgespeelde en overgeslagen nummers naar de server, zoals de webspeler: Wrapped-statistieken, afspeeltellers en het leren van Auto-DJ uit overgeslagen nummers</string>
+    <string name="autodj_learned_title">Wat Auto-DJ heeft geleerd</string>
+    <string name="autodj_learned_desc">Nummers, artiesten en genres die hij minder speelt omdat je ze oversloeg</string>
+    <string name="autodj_learned_intro">Als je een keuze van Auto-DJ vroeg overslaat, speelt hij dat nummer, die artiest en dat genre minder. Een nummer dat je binnen 30 dagen twee keer overslaat, valt weg. Met ‘Vergeten’ begint het opnieuw.</string>
+    <string name="autodj_learned_genres">Genres</string>
+    <string name="autodj_learned_skips">%1$d× overgeslagen</string>
+    <string name="autodj_learned_excluded">Voorlopig weggelaten</string>
+    <string name="autodj_learned_forget">Vergeten</string>
+    <string name="autodj_learned_empty">Nog niets geleerd</string>
+    <string name="autodj_learned_empty_desc">Sla een keuze van Auto-DJ over binnen de eerste 30 seconden en die verschijnt hier, soms pas na een paar minuten.</string>
+    <string name="autodj_learned_report_off">‘%1$s’ staat uit: Velvet weet niet welke nummers je hier overslaat.</string>
+    <string name="autodj_learned_reset">Alles vergeten</string>
+    <string name="autodj_learned_reset_message">Auto-DJ vergeet alles wat hij van overgeslagen nummers heeft geleerd.</string>
+    <string name="autodj_learned_unsupported">Deze versie van Velvet heeft deze lijst niet. Werk de server bij om hem te zien.</string>
+    <string name="autodj_learned_error">Auto-DJ kon het niet vergeten</string>
     <string name="autodj_source_all">Alle bibliotheken</string>
 
     <string name="crash_title">Vorige crash</string>

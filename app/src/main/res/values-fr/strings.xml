@@ -320,6 +320,20 @@
     <string name="autodj_section_reporting">Rapport à Velvet</string>
     <string name="autodj_report_plays">Signaler les lectures à Velvet</string>
     <string name="autodj_report_plays_desc">Envoie les lectures et les titres passés au serveur, comme le lecteur web : statistiques Wrapped, compteurs de lectures et apprentissage des skips par l\'Auto-DJ</string>
+    <string name="autodj_learned_title">Ce que l\'Auto-DJ a appris</string>
+    <string name="autodj_learned_desc">Les titres, artistes et genres qu\'il joue moins parce que vous les avez passés</string>
+    <string name="autodj_learned_intro">Quand vous passez vite un titre choisi par l\'Auto-DJ, il joue moins ce titre, cet artiste et ce genre. Un titre passé deux fois en 30 jours est écarté. « Oublier » le fait repartir de zéro.</string>
+    <string name="autodj_learned_genres">Genres</string>
+    <string name="autodj_learned_skips">Passé %1$d×</string>
+    <string name="autodj_learned_excluded">Écarté pour l\'instant</string>
+    <string name="autodj_learned_forget">Oublier</string>
+    <string name="autodj_learned_empty">Rien d\'appris pour l\'instant</string>
+    <string name="autodj_learned_empty_desc">Passez un titre choisi par l\'Auto-DJ dans ses 30 premières secondes : il apparaîtra ici, parfois quelques minutes plus tard.</string>
+    <string name="autodj_learned_report_off">« %1$s » est désactivé : Velvet ne sait pas quels titres vous passez ici.</string>
+    <string name="autodj_learned_reset">Tout oublier</string>
+    <string name="autodj_learned_reset_message">L\'Auto-DJ oubliera tout ce qu\'il a appris des titres passés.</string>
+    <string name="autodj_learned_unsupported">Cette version de Velvet ne propose pas cette liste. Mettez le serveur à jour pour la voir.</string>
+    <string name="autodj_learned_error">L\'Auto-DJ n\'a pas pu l\'oublier</string>
     <string name="autodj_source_all">Toutes les bibliothèques</string>
 
     <!-- Crash -->

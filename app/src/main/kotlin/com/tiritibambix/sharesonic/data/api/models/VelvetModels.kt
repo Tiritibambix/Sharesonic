@@ -547,6 +547,29 @@ data class SimilarStatusResponse(
     val similarArtists: Boolean? = null
 )
 
+// ── Auto-DJ: learned from skips ───────────────────────────────────────────────
+
+/** What a learned entry is about. [apiName] is the server's name for it. */
+enum class LearnedKind(val apiName: String) { SONG("song"), ARTIST("artist"), GENRE("genre") }
+
+data class LearnedItem(
+    /** The song's hash, or the artist / genre in lower case: what `forget` wants back. */
+    val key: String = "",
+    val label: String? = null,
+    val skips: Int = 0,
+    /** Songs only: skipped twice within 30 days, so Auto-DJ leaves it out for now. */
+    val excluded: Boolean = false
+)
+
+/** GET /api/v1/autodj/learned: at most 50 entries of each kind, the most avoided first. */
+data class LearnedSkipsResponse(
+    val songs: List<LearnedItem> = emptyList(),
+    val artists: List<LearnedItem> = emptyList(),
+    val genres: List<LearnedItem> = emptyList()
+)
+
+data class ForgetLearnedRequest(val kind: String, val key: String)
+
 // ── Home screen ────────────────────────────────────────────────────────────────
 
 /** Body of the "latest songs" lists: recently added, recently played, most played. */

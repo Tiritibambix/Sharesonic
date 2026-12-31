@@ -1,5 +1,7 @@
 package com.tiritibambix.sharesonic.data.api
 
+import com.tiritibambix.sharesonic.data.api.models.ForgetLearnedRequest
+import com.tiritibambix.sharesonic.data.api.models.LearnedSkipsResponse
 import com.tiritibambix.sharesonic.data.api.models.ArtistFolderSongsRequest
 import com.tiritibambix.sharesonic.data.api.models.FileExplorerRequest
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
@@ -111,6 +113,23 @@ interface VelvetApiService {
         @Header("x-access-token") token: String,
         @Path("playlistId") playlistId: String
     ): ResponseBody
+
+    // ── Auto-DJ: learned from skips ───────────────────────────────────────────
+
+    /** What Auto-DJ learned from the user's early skips of its picks. */
+    @GET("api/v1/autodj/learned")
+    suspend fun getLearnedSkips(@Header("x-access-token") token: String): LearnedSkipsResponse
+
+    /** Give one song, artist or genre a fresh start. */
+    @POST("api/v1/autodj/learned/forget")
+    suspend fun forgetLearnedSkip(
+        @Header("x-access-token") token: String,
+        @Body request: ForgetLearnedRequest
+    ): ResponseBody
+
+    /** Forget everything learned so far. */
+    @POST("api/v1/autodj/learned/reset")
+    suspend fun resetLearnedSkips(@Header("x-access-token") token: String): ResponseBody
 
     // ── Home screen ───────────────────────────────────────────────────────────
 

@@ -303,6 +303,20 @@
     <string name="autodj_section_reporting">Segnalazione a Velvet</string>
     <string name="autodj_report_plays">Segnala le riproduzioni a Velvet</string>
     <string name="autodj_report_plays_desc">Invia riproduzioni e brani saltati al server come il player web: statistiche Wrapped, conteggi delle riproduzioni e apprendimento dei salti dell\'Auto-DJ</string>
+    <string name="autodj_learned_title">Cosa ha imparato Auto-DJ</string>
+    <string name="autodj_learned_desc">Brani, artisti e generi che riproduce meno perché li hai saltati</string>
+    <string name="autodj_learned_intro">Quando salti presto un brano scelto da Auto-DJ, riproduce meno quel brano, quell\'artista e quel genere. Un brano saltato due volte in 30 giorni viene escluso. «Dimentica» lo fa ripartire da zero.</string>
+    <string name="autodj_learned_genres">Generi</string>
+    <string name="autodj_learned_skips">Saltato %1$d×</string>
+    <string name="autodj_learned_excluded">Escluso per ora</string>
+    <string name="autodj_learned_forget">Dimentica</string>
+    <string name="autodj_learned_empty">Ancora niente di imparato</string>
+    <string name="autodj_learned_empty_desc">Salta un brano di Auto-DJ nei primi 30 secondi e comparirà qui, a volte dopo qualche minuto.</string>
+    <string name="autodj_learned_report_off">«%1$s» è disattivato: Velvet non sa quali brani salti qui.</string>
+    <string name="autodj_learned_reset">Dimentica tutto</string>
+    <string name="autodj_learned_reset_message">Auto-DJ dimenticherà tutto ciò che ha imparato dai brani saltati.</string>
+    <string name="autodj_learned_unsupported">Questa versione di Velvet non offre questo elenco. Aggiorna il server per vederlo.</string>
+    <string name="autodj_learned_error">Auto-DJ non è riuscito a dimenticarlo</string>
     <string name="autodj_source_all">Tutte le librerie</string>
 
     <string name="crash_title">Crash precedente</string>

@@ -303,6 +303,20 @@
     <string name="autodj_section_reporting">Meldung an Velvet</string>
     <string name="autodj_report_plays">Wiedergaben an Velvet melden</string>
     <string name="autodj_report_plays_desc">Sendet Wiedergaben und übersprungene Titel wie der Web-Player an den Server: Wrapped-Statistiken, Wiedergabezähler und das Lernen von Auto-DJ aus übersprungenen Titeln</string>
+    <string name="autodj_learned_title">Was Auto-DJ gelernt hat</string>
+    <string name="autodj_learned_desc">Titel, Künstler und Genres, die er seltener spielt, weil du sie übersprungen hast</string>
+    <string name="autodj_learned_intro">Wenn du einen Auto-DJ-Titel früh überspringst, spielt er diesen Titel, Künstler und dieses Genre seltener. Ein Titel, der in 30 Tagen zweimal übersprungen wurde, wird ausgelassen. „Vergessen“ setzt ihn zurück.</string>
+    <string name="autodj_learned_genres">Genres</string>
+    <string name="autodj_learned_skips">%1$d× übersprungen</string>
+    <string name="autodj_learned_excluded">Vorerst ausgelassen</string>
+    <string name="autodj_learned_forget">Vergessen</string>
+    <string name="autodj_learned_empty">Noch nichts gelernt</string>
+    <string name="autodj_learned_empty_desc">Überspringe einen Auto-DJ-Titel in den ersten 30 Sekunden, dann erscheint er hier, manchmal erst nach ein paar Minuten.</string>
+    <string name="autodj_learned_report_off">„%1$s“ ist aus: Velvet erfährt nicht, welche Titel du hier überspringst.</string>
+    <string name="autodj_learned_reset">Alles vergessen</string>
+    <string name="autodj_learned_reset_message">Auto-DJ vergisst alles, was er bisher aus übersprungenen Titeln gelernt hat.</string>
+    <string name="autodj_learned_unsupported">Diese Velvet-Version bietet diese Liste nicht. Aktualisiere den Server, um sie zu sehen.</string>
+    <string name="autodj_learned_error">Auto-DJ konnte es nicht vergessen</string>
     <string name="autodj_source_all">Alle Bibliotheken</string>
 
     <string name="crash_title">Vorheriger Absturz</string>

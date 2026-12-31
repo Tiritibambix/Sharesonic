@@ -302,6 +302,20 @@
     <string name="autodj_section_reporting">Velvet への報告</string>
     <string name="autodj_report_plays">再生を Velvet に報告</string>
     <string name="autodj_report_plays_desc">Web プレーヤーと同様に、再生とスキップをサーバーへ送信します。Wrapped の統計、再生回数、Auto-DJ のスキップ学習に使われます</string>
+    <string name="autodj_learned_title">Auto-DJ が学習した内容</string>
+    <string name="autodj_learned_desc">スキップしたため再生を減らしている曲、アーティスト、ジャンル</string>
+    <string name="autodj_learned_intro">Auto-DJ が選んだ曲を早めにスキップすると、その曲、アーティスト、ジャンルの再生が減ります。30 日以内に 2 回スキップした曲は除外されます。「忘れる」で最初の状態に戻ります。</string>
+    <string name="autodj_learned_genres">ジャンル</string>
+    <string name="autodj_learned_skips">%1$d 回スキップ</string>
+    <string name="autodj_learned_excluded">現在は除外中</string>
+    <string name="autodj_learned_forget">忘れる</string>
+    <string name="autodj_learned_empty">まだ何も学習していません</string>
+    <string name="autodj_learned_empty_desc">Auto-DJ が選んだ曲を最初の 30 秒以内にスキップすると、ここに表示されます。数分かかることがあります。</string>
+    <string name="autodj_learned_report_off">「%1$s」がオフです。ここでスキップした曲は Velvet に伝わりません。</string>
+    <string name="autodj_learned_reset">すべて忘れる</string>
+    <string name="autodj_learned_reset_message">Auto-DJ は、これまでのスキップから学習した内容をすべて忘れます。</string>
+    <string name="autodj_learned_unsupported">このバージョンの Velvet にはこの一覧がありません。表示するにはサーバーを更新してください。</string>
+    <string name="autodj_learned_error">忘れさせることができませんでした</string>
     <string name="autodj_source_all">すべてのライブラリ</string>
 
     <string name="crash_title">前回のクラッシュ</string>

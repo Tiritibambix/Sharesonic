@@ -416,6 +416,17 @@ BPM / musical-key / genre are NOT sent as server filters, they're scoring signal
   plays and skips like the web player does - see "Play statistics (Wrapped)" below. A
   play only counts as an Auto-DJ pick (`dj_pick`) when `play-start` carries the `dj` trace,
   which `AutoDjOrchestrator` keeps per pick (`DjPickTraces`).
+  What was learned is listed in `LearnedSkipsScreen` (bottom of the Auto-DJ settings), with
+  "Forget" per entry and for everything:
+
+  ```
+  GET  /api/v1/autodj/learned         -> { songs: [{ key, label, skips, excluded }], artists: [{ key, label, skips, penalty }], genres: [...] }
+  POST /api/v1/autodj/learned/forget  { kind: "song" | "artist" | "genre", key }
+  POST /api/v1/autodj/learned/reset
+  ```
+
+  At most 50 entries of each kind. The server keeps the profile for 10 minutes, so a new skip
+  can take that long to show; forgetting applies at once. A Velvet without it answers 404.
 * **Genre-drift escape** (webapp `_djNextPick`). `genreHistory` keeps the genre tag of the
   last 25 picks. When the pick repeats a genre that already ran 3 times in a row, or one
   that fills 40 % of the window (10+ picks), `pickNext` fetches another batch preferring

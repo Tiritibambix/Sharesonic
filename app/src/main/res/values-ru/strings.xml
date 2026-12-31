@@ -305,6 +305,20 @@
     <string name="autodj_section_reporting">Отчёты в Velvet</string>
     <string name="autodj_report_plays">Сообщать о прослушиваниях в Velvet</string>
     <string name="autodj_report_plays_desc">Отправляет прослушивания и пропуски на сервер, как веб-плеер: статистика Wrapped, счётчики прослушиваний и обучение Auto-DJ на пропусках</string>
+    <string name="autodj_learned_title">Чему научился Авто-DJ</string>
+    <string name="autodj_learned_desc">Треки, исполнители и жанры, которые он играет реже, потому что вы их пропускали</string>
+    <string name="autodj_learned_intro">Если быстро пропустить трек, выбранный Авто-DJ, он будет реже играть этот трек, исполнителя и жанр. Трек, пропущенный дважды за 30 дней, исключается. «Забыть» позволяет начать заново.</string>
+    <string name="autodj_learned_genres">Жанры</string>
+    <string name="autodj_learned_skips">Пропусков: %1$d</string>
+    <string name="autodj_learned_excluded">Пока исключён</string>
+    <string name="autodj_learned_forget">Забыть</string>
+    <string name="autodj_learned_empty">Пока ничему не научился</string>
+    <string name="autodj_learned_empty_desc">Пропустите трек, выбранный Авто-DJ, в первые 30 секунд, и он появится здесь, иногда через несколько минут.</string>
+    <string name="autodj_learned_report_off">«%1$s» выключено: Velvet не знает, какие треки вы здесь пропускаете.</string>
+    <string name="autodj_learned_reset">Забыть всё</string>
+    <string name="autodj_learned_reset_message">Авто-DJ забудет всё, чему научился на пропущенных треках.</string>
+    <string name="autodj_learned_unsupported">В этой версии Velvet нет такого списка. Обновите сервер, чтобы увидеть его.</string>
+    <string name="autodj_learned_error">Авто-DJ не смог это забыть</string>
     <string name="autodj_source_all">Все библиотеки</string>
 
     <string name="crash_title">Предыдущий сбой</string>

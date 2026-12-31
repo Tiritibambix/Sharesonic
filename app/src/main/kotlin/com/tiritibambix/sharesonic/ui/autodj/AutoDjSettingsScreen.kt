@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Star
@@ -42,6 +43,7 @@ import kotlin.math.roundToInt
 @Composable
 fun AutoDjSettingsContent(
     viewModel: AutoDjSettingsViewModel,
+    onOpenLearned: () -> Unit,
     modifier: Modifier = Modifier,
     miniPlayerVisible: Boolean = false
 ) {
@@ -315,6 +317,13 @@ fun AutoDjSettingsContent(
                 )
             }
         }
+        item {
+            LinkRow(
+                label = stringResource(R.string.autodj_learned_title),
+                description = stringResource(R.string.autodj_learned_desc),
+                onClick = onOpenLearned
+            )
+        }
     }
 }
 
@@ -323,6 +332,7 @@ fun AutoDjSettingsContent(
 fun AutoDjSettingsScreen(
     viewModel: AutoDjSettingsViewModel,
     onBack: () -> Unit,
+    onOpenLearned: () -> Unit,
     miniPlayerVisible: Boolean = false
 ) {
     Scaffold(
@@ -339,6 +349,7 @@ fun AutoDjSettingsScreen(
     ) { padding ->
         AutoDjSettingsContent(
             viewModel,
+            onOpenLearned = onOpenLearned,
             modifier = Modifier.padding(padding),
             miniPlayerVisible = miniPlayerVisible
         )
@@ -573,6 +584,34 @@ private fun SettingRow(
         } else {
             control()
         }
+    }
+}
+
+/** A row that opens another screen. */
+@Composable
+private fun LinkRow(label: String, description: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tvFocusRing(LocalIsTV.current, TvRowShape, 1.02f)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.textSecondary
+            )
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.textSecondary
+        )
     }
 }
 

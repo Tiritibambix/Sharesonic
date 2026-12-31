@@ -320,6 +320,20 @@
     <string name="autodj_section_reporting">Reporting to Velvet</string>
     <string name="autodj_report_plays">Report plays to Velvet</string>
     <string name="autodj_report_plays_desc">Sends plays and skips to the server like the web player does: Wrapped stats, play counts and Auto-DJ skip learning</string>
+    <string name="autodj_learned_title">What Auto-DJ learned</string>
+    <string name="autodj_learned_desc">Songs, artists and genres it plays less because you skipped them</string>
+    <string name="autodj_learned_intro">When you skip an Auto-DJ pick early, it plays that song, artist and genre less. A song skipped twice within 30 days is left out. \"Forget\" gives it a fresh start.</string>
+    <string name="autodj_learned_genres">Genres</string>
+    <string name="autodj_learned_skips">Skipped %1$d×</string>
+    <string name="autodj_learned_excluded">Left out for now</string>
+    <string name="autodj_learned_forget">Forget</string>
+    <string name="autodj_learned_empty">Nothing learned yet</string>
+    <string name="autodj_learned_empty_desc">Skip an Auto-DJ pick within its first 30 seconds and it shows up here, sometimes a few minutes later.</string>
+    <string name="autodj_learned_report_off">\"%1$s\" is off: Velvet isn\'t told about the songs you skip here.</string>
+    <string name="autodj_learned_reset">Forget everything</string>
+    <string name="autodj_learned_reset_message">Auto-DJ will forget every skip it learned from so far.</string>
+    <string name="autodj_learned_unsupported">This version of Velvet doesn\'t offer this list. Update the server to see it.</string>
+    <string name="autodj_learned_error">Couldn\'t make Auto-DJ forget it</string>
     <string name="autodj_source_all">All libraries</string>
 
     <!-- ── Crash reporter ──────────────────────────────────────────────── -->

@@ -45,6 +45,9 @@ import com.tiritibambix.sharesonic.ui.playlists.PlaylistsViewModelFactory
 import com.tiritibambix.sharesonic.ui.autodj.AutoDjSettingsScreen
 import com.tiritibambix.sharesonic.ui.autodj.AutoDjSettingsViewModel
 import com.tiritibambix.sharesonic.ui.autodj.AutoDjSettingsViewModelFactory
+import com.tiritibambix.sharesonic.ui.autodj.LearnedSkipsScreen
+import com.tiritibambix.sharesonic.ui.autodj.LearnedSkipsViewModel
+import com.tiritibambix.sharesonic.ui.autodj.LearnedSkipsViewModelFactory
 import com.tiritibambix.sharesonic.ui.settings.ServerSettingsScreen
 import com.tiritibambix.sharesonic.ui.settings.SettingsScreen
 import com.tiritibambix.sharesonic.ui.settings.SettingsViewModel
@@ -419,6 +422,17 @@ fun AppNavGraph() {
                 viewModel(factory = AutoDjSettingsViewModelFactory(context))
             AutoDjSettingsScreen(
                 viewModel = autoDjVm,
+                onBack = { navController.popBackStack() },
+                onOpenLearned = { navController.navigate(Screen.LearnedSkips.route) },
+                miniPlayerVisible = playerState.currentSong != null
+            )
+        }
+
+        composable(Screen.LearnedSkips.route) {
+            val learnedVm: LearnedSkipsViewModel =
+                viewModel(factory = LearnedSkipsViewModelFactory(settingsRepo))
+            LearnedSkipsScreen(
+                viewModel = learnedVm,
                 onBack = { navController.popBackStack() },
                 miniPlayerVisible = playerState.currentSong != null
             )

@@ -47,7 +47,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Album view** | An album folder opens on its cover, artist, year and length, with Play and Shuffle, then its tracks by number |
 | **Shuffle folder** | Shuffle every track under any sub-directory. Gathered server-side (recursive scan + batch metadata) so it scales to huge folders; very large folders (100k+ tracks) are randomly sampled down to 5000 |
 | **Play folder** | Play everything under a folder in order, in one tap, from the folder's play button or its long-press menu |
-| **Auto-DJ** | Continuous smart queue that scores a batch of candidates and always plays the best fit: similar artists (ListenBrainz, TIDAL or Last.fm, whichever the Velvet server uses), BPM continuity, harmonic mixing (Camelot wheel), genre, year/era, artist cooldown, a track-length window, keyword filter (skip songs whose title / artist / album / filename contains any of these words), crossfade. It learns from the picks you skip early (Velvet 0.10.13+). Toggle the headphones icon in the mini player or Now Playing |
+| **Auto-DJ** | Continuous smart queue that scores a batch of candidates and always plays the best fit: similar artists (ListenBrainz, TIDAL or Last.fm, whichever the Velvet server uses), BPM continuity, harmonic mixing (Camelot wheel), genre, year/era, artist cooldown, a track-length window, keyword filter (skip songs whose title / artist / album / filename contains any of these words), crossfade. It learns from the picks you skip early (Velvet 0.10.13+); the Auto-DJ screen lists what it learned and lets you make it forget a song, an artist, a genre or everything. Toggle the headphones icon in the mini player or Now Playing |
 | **Share link on track** | Native Velvet share API → public `server/shared/XXXXXXXXXX` URL → Android share sheet |
 | **Share link on folder** | Long-press any folder → recursively collects every track inside it (including subfolders) and generates a single public link for the whole folder |
 | **Share queue** | Generate one public link for the *entire current queue* in a single tap, straight from the queue view |
@@ -202,6 +202,8 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `POST /api/v1/db/random-songs` | Random song for shuffle (called 30×); Auto-DJ candidate batch (`returnAll`, scored client-side) |
 | `GET /api/v1/lastfm/similar-artists` | Similar artists for Auto-DJ (source chosen server-side: ListenBrainz, TIDAL or Last.fm) |
 | `GET /api/v1/lastfm/status` | Whether that similar-artists source is available (greys out the Auto-DJ switch when it is not) |
+| `GET /api/v1/autodj/learned` | What Auto-DJ learned from your skips |
+| `POST /api/v1/autodj/learned/forget`, `reset` | Forget one entry, or everything |
 | `GET /api/v1/playlist/getall` | List playlists |
 | `POST /api/v1/playlist/load` | Load playlist tracks |
 | `POST /api/v1/playlist/add-song` | Add track to playlist |

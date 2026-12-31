@@ -17,6 +17,9 @@ import com.tiritibambix.sharesonic.data.api.models.VelvetFile
 import com.tiritibambix.sharesonic.data.api.models.VelvetFileMetaWrapper
 import com.tiritibambix.sharesonic.data.api.models.VelvetInnerMetadata
 import com.tiritibambix.sharesonic.data.api.models.HomeSummaryResponse
+import com.tiritibambix.sharesonic.data.api.models.ForgetLearnedRequest
+import com.tiritibambix.sharesonic.data.api.models.LearnedKind
+import com.tiritibambix.sharesonic.data.api.models.LearnedSkipsResponse
 import com.tiritibambix.sharesonic.data.api.models.MetadataRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetLoginRequest
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
@@ -634,8 +637,8 @@ class VelvetRepository(private val api: VelvetApiService) {
         Result.Success(api.loadPlaylist(token, NativePlaylistLoadRequest(name)))
     } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
 
-    /** A failed playlist change. A cancelled call (screen closed) is not a failure to report. */
-    private fun playlistError(e: Exception): Result.Error {
+    /** A failed call, with its HTTP status. A cancelled one (screen closed) is not a failure to report. */
+    private fun callError(e: Exception): Result.Error {
         if (e is CancellationException) throw e
         return Result.Error(friendlyNetworkErrorMessage(e), (e as? HttpException)?.code())
     }
@@ -644,7 +647,7 @@ class VelvetRepository(private val api: VelvetApiService) {
     suspend fun createPlaylist(token: String, title: String): Result<Unit> = try {
         api.createPlaylist(token, NativePlaylistNewRequest(title))
         Result.Success(Unit)
-    } catch (e: Exception) { playlistError(e) }
+    } catch (e: Exception) { callError(e) }
 
     /**
      * Create playlist [name] and put one song in it. If the name is already in use, the
@@ -669,7 +672,7 @@ class VelvetRepository(private val api: VelvetApiService) {
             api.savePlaylist(token, NativePlaylistSaveRequest(title = name, songs = filepaths))
             Result.Success(Unit)
         } catch (e: Exception) {
-            val error = playlistError(e)
+            val error = callError(e)
             // Don't leave the empty playlist behind: its name would block a second try.
             deletePlaylist(token, name)
             Result.Error(error.message)
@@ -680,13 +683,13 @@ class VelvetRepository(private val api: VelvetApiService) {
     suspend fun deletePlaylist(token: String, name: String): Result<Unit> = try {
         api.deletePlaylist(token, NativePlaylistDeleteRequest(name))
         Result.Success(Unit)
-    } catch (e: Exception) { playlistError(e) }
+    } catch (e: Exception) { callError(e) }
 
     /** Rename a playlist. Fails with code [NAME_TAKEN] if the new name is in use. */
     suspend fun renamePlaylist(token: String, oldName: String, newName: String): Result<Unit> = try {
         api.renamePlaylist(token, NativePlaylistRenameRequest(oldName, newName))
         Result.Success(Unit)
-    } catch (e: Exception) { playlistError(e) }
+    } catch (e: Exception) { callError(e) }
 
     /**
      * Append a single song (by filepath) to an existing playlist.
@@ -699,7 +702,7 @@ class VelvetRepository(private val api: VelvetApiService) {
     suspend fun addSongToPlaylist(token: String, filepath: String, playlistName: String): Result<Unit> = try {
         api.addSongToPlaylist(token, NativePlaylistAddSongRequest(filepath, playlistName))
         Result.Success(Unit)
-    } catch (e: Exception) { playlistError(e) }
+    } catch (e: Exception) { callError(e) }
 
     /**
      * Remove a song from a playlist by its database entry ID.
@@ -708,7 +711,7 @@ class VelvetRepository(private val api: VelvetApiService) {
     suspend fun removeSongFromPlaylist(token: String, entryId: Int): Result<Unit> = try {
         api.removeSongFromPlaylist(token, NativePlaylistRemoveSongRequest(entryId))
         Result.Success(Unit)
-    } catch (e: Exception) { playlistError(e) }
+    } catch (e: Exception) { callError(e) }
 
     /**
      * Replace the playlist's entire song list with [filepaths] in the given
@@ -719,7 +722,7 @@ class VelvetRepository(private val api: VelvetApiService) {
     suspend fun reorderPlaylist(token: String, playlistName: String, filepaths: List<String>): Result<Unit> = try {
         api.savePlaylist(token, NativePlaylistSaveRequest(title = playlistName, songs = filepaths))
         Result.Success(Unit)
-    } catch (e: Exception) { playlistError(e) }
+    } catch (e: Exception) { callError(e) }
 
     // ── Auth ──────────────────────────────────────────────────────────────────
 
@@ -825,6 +828,23 @@ class VelvetRepository(private val api: VelvetApiService) {
     suspend fun getShareList(token: String): Result<List<VelvetShareListItem>> = try {
         Result.Success(api.getShareList(token))
     } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+
+    // ── Auto-DJ: learned from skips ───────────────────────────────────────────
+
+    /** Fails with code 404 on a Velvet too old to have it. */
+    suspend fun getLearnedSkips(token: String): Result<LearnedSkipsResponse> = try {
+        Result.Success(api.getLearnedSkips(token))
+    } catch (e: Exception) { callError(e) }
+
+    suspend fun forgetLearnedSkip(token: String, kind: LearnedKind, key: String): Result<Unit> = try {
+        api.forgetLearnedSkip(token, ForgetLearnedRequest(kind.apiName, key))
+        Result.Success(Unit)
+    } catch (e: Exception) { callError(e) }
+
+    suspend fun forgetAllLearnedSkips(token: String): Result<Unit> = try {
+        api.resetLearnedSkips(token)
+        Result.Success(Unit)
+    } catch (e: Exception) { callError(e) }
 
     // ── Ratings ───────────────────────────────────────────────────────────────
 

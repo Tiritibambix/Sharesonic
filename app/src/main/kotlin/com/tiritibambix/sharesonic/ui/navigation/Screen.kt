@@ -65,6 +65,9 @@ sealed class Screen(val route: String) {
     /** Auto-DJ configuration panel, accessible from Settings. */
     data object AutoDjSettings : Screen("autodj-settings")
 
+    /** What Auto-DJ learned from the user's skips, accessible from the Auto-DJ settings. */
+    data object LearnedSkips : Screen("autodj-learned")
+
     /** Velvet server URL / account / connection test, accessible from Settings. */
     data object ServerSettings : Screen("server-settings")
 

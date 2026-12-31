@@ -302,6 +302,20 @@
     <string name="autodj_section_reporting">向 Velvet 汇报</string>
     <string name="autodj_report_plays">向 Velvet 汇报播放</string>
     <string name="autodj_report_plays_desc">像网页播放器一样，将播放和跳过记录发送到服务器：用于 Wrapped 统计、播放次数，以及 Auto-DJ 对跳过的学习</string>
+    <string name="autodj_learned_title">Auto-DJ 学到的内容</string>
+    <string name="autodj_learned_desc">因为你跳过而减少播放的歌曲、艺术家和流派</string>
+    <string name="autodj_learned_intro">很快跳过 Auto-DJ 选的歌曲后，它会减少播放该歌曲、艺术家和流派。30 天内跳过两次的歌曲会被排除。点按“忘记”可让其重新开始。</string>
+    <string name="autodj_learned_genres">流派</string>
+    <string name="autodj_learned_skips">已跳过 %1$d 次</string>
+    <string name="autodj_learned_excluded">暂时排除</string>
+    <string name="autodj_learned_forget">忘记</string>
+    <string name="autodj_learned_empty">还没有学到任何内容</string>
+    <string name="autodj_learned_empty_desc">在前 30 秒内跳过 Auto-DJ 选的歌曲，它就会出现在这里，有时需要几分钟。</string>
+    <string name="autodj_learned_report_off">“%1$s”已关闭：Velvet 不知道你在这里跳过了哪些歌曲。</string>
+    <string name="autodj_learned_reset">全部忘记</string>
+    <string name="autodj_learned_reset_message">Auto-DJ 将忘记目前从跳过的歌曲中学到的一切。</string>
+    <string name="autodj_learned_unsupported">此版本的 Velvet 不提供该列表。请更新服务器后查看。</string>
+    <string name="autodj_learned_error">无法让 Auto-DJ 忘记</string>
     <string name="autodj_source_all">所有库</string>
 
     <string name="crash_title">上次崩溃</string>
