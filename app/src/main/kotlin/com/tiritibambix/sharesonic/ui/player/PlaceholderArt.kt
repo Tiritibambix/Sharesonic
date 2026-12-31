@@ -19,7 +19,7 @@ import kotlin.random.Random
 /**
  * Fallback thumbnail for entries without artwork. Renders a small static
  * waveform silhouette — same visual language as [WaveformSeekBar] but
- * decorative and centred — over a flat `surfaceVariant` background. Fully
+ * invented and centred — over a flat `surfaceVariant` background. Fully
  * monochrome: no colour is derived from the track, only the bar heights are
  * (deterministic from [seedKey]), so a playlist of artwork-less songs shows
  * varied, distinguishable tiles without introducing any palette guesswork.
@@ -40,8 +40,7 @@ fun NoArtworkThumb(
     // app's colour palette (echoes the play/pause halo and the seek bar); alpha
     // keeps them from screaming over the frosted backdrop.
     val barTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-    // Same generator as WaveformSeekBar (0.20-1.00 range, deterministic per
-    // hashCode). Cached in remember so the FloatArray isn't reallocated on
+    // Invented heights (0.20-1.00 range, deterministic per hashCode). Cached in remember so the FloatArray isn't reallocated on
     // recomposition.
     val heights = remember(seedKey) {
         val rng = Random(seedKey.hashCode())

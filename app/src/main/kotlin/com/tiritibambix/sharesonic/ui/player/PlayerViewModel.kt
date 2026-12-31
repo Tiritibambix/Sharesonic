@@ -3,6 +3,7 @@ package com.tiritibambix.sharesonic.ui.player
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.util.LruCache
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -22,6 +23,7 @@ import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
+import com.tiritibambix.sharesonic.data.SongLyrics
 import com.tiritibambix.sharesonic.data.SubsonicRepository
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.SubsonicClient
@@ -1022,6 +1024,11 @@ class PlayerViewModel(
         if (q.queueIndex > 0) jumpTo(q.queueIndex - 1)
     }
 
+    /** Playback position right now; [PlayerState.currentPositionMs] is up to half a second old. */
+    fun livePositionMs(): Long =
+        if (controllerDeferred.isCompleted) controllerDeferred.getCompleted().currentPosition.coerceAtLeast(0L)
+        else _state.value.currentPositionMs
+
     fun seekTo(positionMs: Long) {
         _state.update { it.copy(currentPositionMs = positionMs) }
         viewModelScope.launch { controllerDeferred.await().seekTo(positionMs) }
@@ -1291,17 +1298,11 @@ class PlayerViewModel(
     // ── Track metadata (for the Now Playing info dialog) ────────────────────────
 
     /**
-     * Fetch fresh, full metadata (bpm / musical-key / genres) for [filepath] via
-     * the server, independent of how the current song was queued. Search-origin
-     * songs, for example, carry no bpm/key on their EntryDto — this fills the gap
-     * so the info dialog always shows what the server has. Returns null on failure.
-     */
-    /**
-     * Lyrics for [song] as plain text lines. Empty list = none found; Result.Error
-     * = network/server failure. The server matches on artist+title and uses the DB
+     * Lyrics for [song], timed when the server has the timing. No lines = none found;
+     * Result.Error = network/server failure. The server matches on artist+title and uses the DB
      * duration for [song]'s filepath, so it works regardless of how the song was queued.
      */
-    suspend fun fetchLyrics(song: EntryDto): Result<List<String>> {
+    suspend fun fetchLyrics(song: EntryDto): Result<SongLyrics> {
         val settings = settings()
         val token = VelvetSession.ensureToken(settings)
             ?: return Result.Error("Not authenticated")
@@ -1318,6 +1319,32 @@ class PlayerViewModel(
         )
     }
 
+    /** Seek bar heights already fetched, by server and song. */
+    private val waveforms = LruCache<String, FloatArray>(50)
+
+    /**
+     * Seek bar heights showing how loud [song] is over time, or null when unknown (server
+     * unreachable or without ffmpeg). The first request for a track makes the server decode
+     * it, which takes seconds; [prefetch] lets the track being played go first.
+     */
+    suspend fun waveform(song: EntryDto, prefetch: Boolean = false): FloatArray? {
+        if (song.id.isSubsonicNumericId()) return null
+        val settings = settings()
+        val key = "${settings.serverUrl}|${song.id}"
+        waveforms.get(key)?.let { return it }
+        val token = VelvetSession.ensureToken(settings) ?: return null
+        // Decoding an hour-long mix can outlast the normal timeout.
+        val repo = VelvetRepository(VelvetClient.buildLongTimeout(settings.serverUrl))
+        val levels = repo.getWaveform(token, (song.path ?: song.id).trimStart('/'), prefetch)
+        return (levels as? Result.Success)?.data?.let(::waveformBars)?.also { waveforms.put(key, it) }
+    }
+
+    /**
+     * Fetch fresh, full metadata (bpm / musical-key / genres) for [filepath] via
+     * the server, independent of how the current song was queued. Search-origin
+     * songs, for example, carry no bpm/key on their EntryDto — this fills the gap
+     * so the info dialog always shows what the server has. Returns null on failure.
+     */
     suspend fun fetchTrackMetadata(filepath: String): VelvetInnerMetadata? {
         val settings = settings()
         val token = VelvetSession.ensureToken(settings) ?: return null
@@ -1387,6 +1414,9 @@ class PlayerViewModel(
             )
             .build()
     }
+
+    /** Cover URL of any queued song, or null when it has none (or settings aren't loaded yet). */
+    fun coverUrl(song: EntryDto): String? = cachedSettings?.let { coverArtUrl(it, song) }
 
     private fun coverArtUrl(settings: ServerSettings, song: EntryDto): String? {
         val id = song.coverArt ?: return null

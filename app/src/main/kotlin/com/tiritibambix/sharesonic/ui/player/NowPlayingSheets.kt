@@ -3,7 +3,6 @@ package com.tiritibambix.sharesonic.ui.player
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -29,7 +28,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tiritibambix.sharesonic.R
-import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.ui.theme.textSecondary
 import com.tiritibambix.sharesonic.utils.LocalIsTV
@@ -356,87 +353,6 @@ fun MoreActionsSheet(
                 leadingContent = { Icon(Icons.Default.Info, contentDescription = null) },
                 modifier = item.clickable { onOpenInfo() }
             )
-        }
-    }
-}
-
-/**
- * Full-width lyrics bottom sheet. Fetches on open via [fetch] (server-parsed lines,
- * synced or plain) and shows loading / lyrics / "none" / error states. Scrollable.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LyricsSheet(
-    title: String,
-    fetch: suspend () -> Result<List<String>>,
-    onDismiss: () -> Unit
-) {
-    val isTV = LocalIsTV.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = isTV),
-    ) {
-        val result by produceState<Result<List<String>>?>(initialValue = null) {
-            value = fetch()
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 220.dp)
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            when (val r = result) {
-                null -> Box(
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator() }
-                is Result.Success -> {
-                    if (r.data.isEmpty()) {
-                        Text(
-                            stringResource(R.string.lyrics_none),
-                            color = MaterialTheme.colorScheme.textSecondary
-                        )
-                    } else {
-                        // TV: the lyrics block takes focus (on open) and scrolls
-                        // with Up / Down — nothing else in the sheet is focusable.
-                        val scroll = rememberScrollState()
-                        val tvLyrics = remember { FocusRequester() }
-                        TvInitialFocus(isTV, tvLyrics)
-                        Column(
-                            modifier = Modifier
-                                .heightIn(max = 460.dp)
-                                .then(
-                                    if (isTV) Modifier
-                                        .focusRequester(tvLyrics)
-                                        .tvFocusRing(true, RoundedCornerShape(10.dp), 1f)
-                                        .tvScrollKeys(true, scroll)
-                                    else Modifier
-                                )
-                                .verticalScroll(scroll)
-                        ) {
-                            r.data.forEach { line ->
-                                Text(
-                                    text = line,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                is Result.Error -> Text(
-                    r.message,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
         }
     }
 }

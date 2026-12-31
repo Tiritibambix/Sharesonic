@@ -143,7 +143,7 @@
     <string name="player_share">Partilhar</string>
     <string name="player_playlist">Lista</string>
     <string name="player_more">Mais</string>
-    <string name="player_swipe_hint">← Deslize para a fila</string>
+    <string name="player_swipe_hint">← Deslize aqui para a fila</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Adicionar à lista</string>

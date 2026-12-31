@@ -16,6 +16,7 @@ import com.tiritibambix.sharesonic.data.api.models.VelvetArtResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetFileMetaWrapper
 import com.tiritibambix.sharesonic.data.api.models.MetadataRequest
 import com.tiritibambix.sharesonic.data.api.models.LyricsResponse
+import com.tiritibambix.sharesonic.data.api.models.WaveformResponse
 import com.tiritibambix.sharesonic.data.api.models.RecursiveScanRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchResponse
@@ -213,6 +214,16 @@ interface VelvetApiService {
         @Query("filepath") filepath: String,
         @Query("duration") duration: Int
     ): LyricsResponse
+
+    // ── Waveform ──────────────────────────────────────────────────────────────
+
+    /** Loudness of a track over time. The server decodes the file the first time (slow), then caches. */
+    @GET("api/v1/db/waveform")
+    suspend fun getWaveform(
+        @Header("x-access-token") token: String,
+        @Query("filepath") filepath: String,
+        @Query("prefetch") prefetch: Int? = null
+    ): WaveformResponse
 
     // ── On-demand art ─────────────────────────────────────────────────────────
 

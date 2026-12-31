@@ -83,6 +83,11 @@ data class HomeSummary(
     val days: List<HomeDay>,
 )
 
+/** Lyrics of a track. [synced]: every line has its time. */
+data class SongLyrics(val synced: Boolean, val lines: List<LyricsLine>)
+
+data class LyricsLine(val timeMs: Long?, val text: String)
+
 class VelvetRepository(private val api: VelvetApiService) {
 
     companion object {
@@ -557,9 +562,10 @@ class VelvetRepository(private val api: VelvetApiService) {
     }
 
     /**
-     * Lyrics for [song] as plain text lines. Returns an empty list when the server
-     * has none (`notFound`), or the parsed line texts otherwise (works for both
-     * synced and plain — the server already stripped LRC timing into `lines`).
+     * Lyrics of a track, with no lines when the server has none (`notFound`). The
+     * server has already parsed the LRC timing into each line. In timed lyrics an empty
+     * line is an instrumental break: it is kept as a note, so that the line sung before
+     * it doesn't stay lit.
      */
     suspend fun getLyrics(
         token: String,
@@ -567,20 +573,35 @@ class VelvetRepository(private val api: VelvetApiService) {
         title: String,
         filepath: String,
         durationSeconds: Int
-    ): Result<List<String>> {
+    ): Result<SongLyrics> {
         return try {
             val resp = api.getLyrics(token, artist, title, filepath, durationSeconds)
-            if (resp.notFound == true) {
-                Result.Success(emptyList())
-            } else {
-                Result.Success(resp.lines.orEmpty().mapNotNull { it.text?.takeIf { t -> t.isNotBlank() } })
-            }
+            val lines = resp.lines.orEmpty()
+            val words = lines.filter { !it.text.isNullOrBlank() }
+            val synced = resp.synced == true && words.isNotEmpty() && words.all { it.time != null }
+            Result.Success(
+                SongLyrics(
+                    synced = synced,
+                    lines = (if (synced) lines.filter { it.time != null } else words).map {
+                        LyricsLine(
+                            timeMs = it.time?.let { s -> (s * 1000).toLong() },
+                            text = it.text?.takeIf { t -> t.isNotBlank() } ?: "♪",
+                        )
+                    },
+                )
+            )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.Error(e.message ?: "Network error")
         }
     }
+
+    /** Loudness of a track over time: 600 levels, 0-255. [prefetch]: behind other requests. */
+    suspend fun getWaveform(token: String, filepath: String, prefetch: Boolean): Result<List<Int>> =
+        loggedCall("waveform") {
+            api.getWaveform(token, filepath, if (prefetch) 1 else null).waveform.orEmpty()
+        }
 
     /**
      * Fresh, full metadata for a single track (bpm / musical-key / genres included)

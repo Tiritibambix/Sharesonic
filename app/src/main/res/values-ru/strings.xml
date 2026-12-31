@@ -145,7 +145,7 @@
     <string name="player_share">Поделиться</string>
     <string name="player_playlist">Плейлист</string>
     <string name="player_more">Ещё</string>
-    <string name="player_swipe_hint">← Свайп для очереди</string>
+    <string name="player_swipe_hint">← Проведите здесь для очереди</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Добавить в плейлист</string>

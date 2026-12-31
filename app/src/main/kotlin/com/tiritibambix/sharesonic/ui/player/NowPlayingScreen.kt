@@ -45,14 +45,12 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.ui.components.FrostedConfirmDialog
@@ -72,7 +70,6 @@ import com.tiritibambix.sharesonic.utils.TvSafeVertical
 import com.tiritibambix.sharesonic.utils.rememberTvListFocus
 import com.tiritibambix.sharesonic.utils.tvFocusRing
 import com.tiritibambix.sharesonic.utils.tvFocusTrap
-import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -677,7 +674,10 @@ fun NowPlayingScreen(
         state.currentSong?.let { song ->
             LyricsSheet(
                 title = song.displayName,
+                songId = song.id,
                 fetch = { viewModel.fetchLyrics(song) },
+                positionMs = viewModel::livePositionMs,
+                onSeek = viewModel::seekTo,
                 onDismiss = { showLyricsSheet = false }
             )
         }
@@ -778,7 +778,15 @@ private fun NowPlayingPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(40.dp)
             ) {
-                NowPlayingCover(state, onCoverTap, Modifier.weight(0.42f).fillMaxHeight())
+                NowPlayingCover(
+                    state = state,
+                    coverUrl = viewModel::coverUrl,
+                    showNeighbours = false,
+                    onCoverTap = onCoverTap,
+                    onSkipNext = viewModel::skipNext,
+                    onSkipPrev = viewModel::skipPrev,
+                    modifier = Modifier.weight(0.42f).fillMaxHeight(),
+                )
                 Column(
                     modifier = Modifier.weight(0.58f).fillMaxHeight(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -807,7 +815,15 @@ private fun NowPlayingPage(
         // the fixed controls below don't use, so the whole page always fits on screen
         // and NEVER scrolls. The artwork is a centred square sized to fit; the ambient
         // glow (drawn by the parent Box above) fills the area behind it.
-        NowPlayingCover(state, onCoverTap, Modifier.fillMaxWidth().weight(1f))
+        NowPlayingCover(
+            state = state,
+            coverUrl = viewModel::coverUrl,
+            showNeighbours = animate,
+            onCoverTap = onCoverTap,
+            onSkipNext = viewModel::skipNext,
+            onSkipPrev = viewModel::skipPrev,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        )
 
         Spacer(Modifier.height(12.dp))
 
@@ -830,81 +846,6 @@ private fun NowPlayingPage(
         }  // Column (page content)
         }
     }      // Box (ambient wrapper)
-}
-
-/**
- * Coil request for a cover URL: the same artwork fades in rather than popping.
- *
- * Coil skips the transition on a memory-cache hit, so going back to a track
- * whose art is already loaded is still instant — the fade only covers the
- * window where the bitmap is actually being fetched. Callers paint a tile
- * behind it so that window is never a hole in the layout.
- */
-@Composable
-private fun rememberCoverRequest(url: String): ImageRequest {
-    val context = LocalContext.current
-    return remember(url, context) {
-        ImageRequest.Builder(context)
-            .data(url)
-            .crossfade(220)
-            .build()
-    }
-}
-
-/** Cover art: a centred square sized to fit [modifier]'s area. */
-@Composable
-private fun NowPlayingCover(state: PlayerState, onCoverTap: () -> Unit, modifier: Modifier) {
-    val isTV = LocalIsTV.current
-        Box(
-            modifier = modifier,
-            contentAlignment = Alignment.Center
-        ) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val side = minOf(maxWidth, maxHeight)
-                Box(
-                    modifier = Modifier
-                        .size(side)
-                        .clip(RoundedCornerShape(12.dp))
-                        // Tile painted behind the artwork, matching NoArtworkThumb's
-                        // backdrop: while the next track's bitmap is being fetched
-                        // the square keeps its shape and tone instead of becoming a
-                        // transparent hole that the halo shows through.
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                        // Tap → full-screen zoomable viewer (only meaningful when
-                        // artwork exists). indication = null keeps it silent over
-                        // the album art. clickable doesn't consume drag events, so
-                        // the HorizontalPager swipe to the Queue page still works.
-                        // TV: disable — pinch/pan aren't available on a remote so
-                        // the zoom overlay would be a dead end (only Back exits).
-                        .clickable(
-                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                            indication = null,
-                            enabled = state.coverArtUrl != null && !isTV,
-                            onClick = onCoverTap
-                        )
-                ) {
-                    if (state.coverArtUrl != null) {
-                        AsyncImage(
-                            model = rememberCoverRequest(state.coverArtUrl),
-                            contentDescription = stringResource(R.string.player_album_art),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        NoArtworkThumb(
-                            seedKey = state.currentSong!!.id,
-                            modifier = Modifier.fillMaxSize(),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                    }
-                }
-            }
-        }
 }
 
 /** Title + subtitle — kept tight, they read as one block. */
@@ -1108,11 +1049,18 @@ private fun NowPlayingSeekBar(state: PlayerState, viewModel: PlayerViewModel) {
             .padding(horizontal = 28.dp)
     ) {
         val waveGlow = MaterialTheme.colorScheme.primary
-        val glowBarCount = 112
-        val glowHeights = remember(state.currentSong!!.id, glowBarCount) {
-            val rng = Random(state.currentSong!!.id.hashCode())
-            FloatArray(glowBarCount) { 0.18f + rng.nextFloat() * 0.82f }
+        val song = state.currentSong!!
+        val levels by produceState<FloatArray?>(initialValue = null, song.id) {
+            value = null // not the previous track's shape
+            value = viewModel.waveform(song)
         }
+        // The server decodes a track the first time its shape is asked for: have the
+        // next one ready.
+        val next = state.queue.getOrNull(state.queueIndex + 1)
+        LaunchedEffect(next?.id, levels != null) {
+            if (next != null && levels != null) viewModel.waveform(next, prefetch = true)
+        }
+        val heights = rememberWaveformHeights(song.id, levels)
         Box(modifier = Modifier.fillMaxWidth().height(46.dp)) {
             Canvas(
                 modifier = Modifier
@@ -1121,7 +1069,7 @@ private fun NowPlayingSeekBar(state: PlayerState, viewModel: PlayerViewModel) {
             ) {
                 val head = (scrubFraction ?: fraction).coerceIn(0f, 1f)
                 if (head <= 0f) return@Canvas
-                val n = glowHeights.size
+                val n = heights.size
                 val gap = 3f
                 val barWidth = ((size.width - gap * (n - 1)) / n).coerceAtLeast(1f)
                 val waveH = 38.dp.toPx()
@@ -1129,7 +1077,7 @@ private fun NowPlayingSeekBar(state: PlayerState, viewModel: PlayerViewModel) {
                 val playedBars = (head * n).toInt()
                 val cr = CornerRadius(barWidth / 2f)
                 for (i in 0 until playedBars.coerceAtMost(n)) {
-                    val h = (glowHeights[i] * waveH).coerceAtLeast(barWidth)
+                    val h = (heights[i] * waveH).coerceAtLeast(barWidth)
                     val x = i * (barWidth + gap)
                     drawRoundRect(
                         color = waveGlow.copy(alpha = 0.85f),
@@ -1141,7 +1089,8 @@ private fun NowPlayingSeekBar(state: PlayerState, viewModel: PlayerViewModel) {
             }
             WaveformSeekBar(
                 fraction = fraction,
-                seedKey = state.currentSong!!.id,
+                heights = heights,
+                trackKey = song.id,
                 onSeek = { f ->
                     if (state.durationMs > 0L) viewModel.seekTo((f * state.durationMs).toLong())
                 },

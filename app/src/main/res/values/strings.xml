@@ -152,7 +152,7 @@
     <string name="player_share">Share</string>
     <string name="player_playlist">Playlist</string>
     <string name="player_more">More</string>
-    <string name="player_swipe_hint">← Swipe for queue</string>
+    <string name="player_swipe_hint">← Swipe here for queue</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Add to playlist</string>

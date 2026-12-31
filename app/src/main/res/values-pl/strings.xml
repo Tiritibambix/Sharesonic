@@ -145,7 +145,7 @@
     <string name="player_share">Udostępnij</string>
     <string name="player_playlist">Lista</string>
     <string name="player_more">Więcej</string>
-    <string name="player_swipe_hint">← Przesuń dla kolejki</string>
+    <string name="player_swipe_hint">← Przesuń tutaj, aby zobaczyć kolejkę</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Dodaj do listy</string>

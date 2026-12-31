@@ -321,6 +321,9 @@ data class LyricLine(
     val text: String? = null
 )
 
+/** GET /api/v1/db/waveform: 600 loudness levels over the track, 0-255. */
+data class WaveformResponse(val waveform: List<Int>? = null)
+
 // ── Native search (POST /api/v1/db/search) ────────────────────────────────────
 
 data class NativeSearchRequest(

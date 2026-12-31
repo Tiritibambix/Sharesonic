@@ -142,7 +142,7 @@
     <string name="player_share">分享</string>
     <string name="player_playlist">播放列表</string>
     <string name="player_more">更多</string>
-    <string name="player_swipe_hint">← 滑动查看队列</string>
+    <string name="player_swipe_hint">← 在此滑动查看队列</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">加入播放列表</string>

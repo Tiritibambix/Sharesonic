@@ -143,7 +143,7 @@
     <string name="player_share">Teilen</string>
     <string name="player_playlist">Playlist</string>
     <string name="player_more">Mehr</string>
-    <string name="player_swipe_hint">← Für Warteschlange wischen</string>
+    <string name="player_swipe_hint">← Hier für Warteschlange wischen</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Zur Playlist hinzufügen</string>

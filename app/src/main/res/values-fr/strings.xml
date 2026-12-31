@@ -152,7 +152,7 @@
     <string name="player_share">Partager</string>
     <string name="player_playlist">Liste</string>
     <string name="player_more">Plus</string>
-    <string name="player_swipe_hint">← Glissez pour la file</string>
+    <string name="player_swipe_hint">← Glissez ici pour la file</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Ajouter à une liste</string>

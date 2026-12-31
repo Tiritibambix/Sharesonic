@@ -143,7 +143,7 @@
     <string name="player_share">Delen</string>
     <string name="player_playlist">Afspeellijst</string>
     <string name="player_more">Meer</string>
-    <string name="player_swipe_hint">← Veeg voor wachtrij</string>
+    <string name="player_swipe_hint">← Veeg hier voor wachtrij</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Aan afspeellijst toevoegen</string>

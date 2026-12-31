@@ -142,7 +142,7 @@
     <string name="player_share">공유</string>
     <string name="player_playlist">재생목록</string>
     <string name="player_more">더보기</string>
-    <string name="player_swipe_hint">← 대기열로 스와이프</string>
+    <string name="player_swipe_hint">← 여기를 밀어 대기열 보기</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">재생목록에 추가</string>

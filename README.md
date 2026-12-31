@@ -52,12 +52,12 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Share queue** | Generate one public link for the *entire current queue* in a single tap, straight from the queue view |
 | **Manage shared links** | "Public Links" screen (drawer) lists every link you've created with its song count and expiry: copy, open, or revoke each one |
 | **Star ratings** | Rate the current track 0-5 stars from Now Playing, synced live to Velvet's native rating, with an explicit one-tap way back to "unrated" |
-| **Now Playing** | Non-scrolling full-screen player: cover art with an ambient gradient tinted by the artwork's dominant colour, waveform seek bar (tap or drag to seek), title/artist/album, format/bitrate, star rating, generously spaced controls, and Share / Playlist actions |
+| **Now Playing** | Non-scrolling full-screen player: cover art with an ambient gradient tinted by the artwork's dominant colour, waveform seek bar drawn from the track's real loudness (tap or drag to seek), swipe the cover to change track, title/artist/album, format/bitrate, star rating, generously spaced controls, and Share / Playlist actions |
 | **Themes & accent** | Six built-in themes plus a runtime accent colour: presets, a full HSV picker, or a **Dynamic** mode that re-tints the whole app from the current track's artwork, the same colour as the Now Playing glow |
 | **Track info dialog** | Full metadata for the current track: title, artist, album, year, track, genres, BPM, key, duration, format, bitrate, sample rate, channels, rating, and the selectable file path. Missing fields are fetched fresh from the server on open |
 | **Calls and headphones** | Music pauses during a call and resumes after it, pauses when headphones are unplugged, and keeps playing with the screen off |
 | **Sleep timer** | Set a countdown (15 / 30 / 45 / 60 / 90 min presets or a custom value) from the Now Playing "More" sheet. Playback pauses when it fires; the remaining time shows live |
-| **Lyrics** | Fetch and display lyrics for the current track from the Now Playing "More" sheet (synced or plain, whichever the server has). Loading / found / "none" / error states handled |
+| **Lyrics** | Fetch and display lyrics for the current track from the Now Playing "More" sheet (synced or plain, whichever the server has). Synced lyrics follow the song; tap a line to play from it. Loading / found / "none" / error states handled |
 | **Equalizer** | Native Android per-band equalizer reachable from the drawer or Settings: on/off switch, per-band gain sliders, "reset to flat" |
 | **Add to queue** | Swipe left on any track in the browser |
 | **Add to playlist** | Swipe right on a track in the browser, or tap "Playlist" in Now Playing. The frosted-glass picker lets you create a new playlist inline (name it and add in one step) or pick an existing one |
@@ -189,6 +189,7 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `POST /api/v1/db/search` | Full-text search (folders, artists, albums, songs) |
 | `POST /api/v1/db/artist-folder-songs` | All tracks for an artist tag (tapping an artist in search) |
 | `POST /api/v1/db/metadata` | Fresh, full metadata for one track (bpm / musical-key / genres, for the Track Info dialog) |
+| `GET /api/v1/db/waveform` | Loudness of a track over time, for the seek bar |
 | `GET /api/v1/lyrics` | Lyrics for a track (server-parsed synced or plain, for the Lyrics sheet) |
 | `GET /media/<filepath>?token=<jwt>` | Audio streaming (each path segment percent-encoded) |
 | `GET /album-art/<file>?token=<jwt>` | Cover art |

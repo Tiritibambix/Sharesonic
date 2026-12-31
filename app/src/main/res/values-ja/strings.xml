@@ -142,7 +142,7 @@
     <string name="player_share">共有</string>
     <string name="player_playlist">プレイリスト</string>
     <string name="player_more">その他</string>
-    <string name="player_swipe_hint">← スワイプでキュー</string>
+    <string name="player_swipe_hint">← ここをスワイプでキュー</string>
     <string name="player_share_error">%1$s</string>
     <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">プレイリストに追加</string>

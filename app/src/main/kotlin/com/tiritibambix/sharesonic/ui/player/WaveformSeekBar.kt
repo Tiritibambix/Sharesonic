@@ -1,10 +1,13 @@
 package com.tiritibambix.sharesonic.ui.player
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,19 +28,54 @@ import androidx.compose.ui.unit.dp
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.TvRowShape
 import com.tiritibambix.sharesonic.utils.tvFocusRing
-import kotlin.random.Random
+
+private const val WAVEFORM_BARS = 112
+
+/** Bar height of silence, and of a whole track whose loudness isn't known (yet). */
+private const val FLAT_BAR = 0.08f
+
+/**
+ * Bar heights from Velvet's waveform (600 loudness levels over the track, 0-255). The
+ * loudest passage fills the bar. Null when there is nothing to draw.
+ */
+internal fun waveformBars(levels: List<Int>): FloatArray? {
+    if (levels.isEmpty()) return null
+    val bars = FloatArray(WAVEFORM_BARS) { i ->
+        val from = i * levels.size / WAVEFORM_BARS
+        val to = ((i + 1) * levels.size / WAVEFORM_BARS).coerceAtLeast(from + 1)
+        levels.subList(from, to).average().toFloat()
+    }
+    val loudest = bars.max()
+    if (loudest <= 0f) return null
+    return FloatArray(WAVEFORM_BARS) { i -> (bars[i] / loudest).coerceIn(FLAT_BAR, 1f) }
+}
+
+/**
+ * Bar heights to draw for [trackKey]: a flat line until [bars] is known (and for good when
+ * the server can't tell), then the bars grow to their height.
+ */
+@Composable
+internal fun rememberWaveformHeights(trackKey: String, bars: FloatArray?): FloatArray {
+    val grown = remember(trackKey) { Animatable(0f) }
+    LaunchedEffect(grown, bars != null) {
+        if (bars != null) grown.animateTo(1f, tween(450))
+    }
+    val g = grown.value
+    return remember(bars, g) {
+        FloatArray(WAVEFORM_BARS) { i -> FLAT_BAR + ((bars?.get(i) ?: FLAT_BAR) - FLAT_BAR) * g }
+    }
+}
 
 /**
  * A waveform-style seek bar: a row of vertical bars whose played portion is
  * tinted [playedColor] and the rest [trackColor]. Tap or drag anywhere to seek.
  *
- * The bar heights are **deterministic per track** — seeded from [seedKey] (the
- * track id) — so a given track always shows the same shape and the waveform
- * doesn't shimmer as the position updates. This is a decorative waveform (no real
- * audio analysis); it reads as "music UI" and clearly shows progress.
+ * The bars show how loud the track is over time: see [waveformBars] and
+ * [rememberWaveformHeights].
  *
  * @param fraction current playback position as 0..1
- * @param seedKey stable per-track key (e.g. the song id) driving the bar shape
+ * @param heights height of each bar, 0..1 of the available height
+ * @param trackKey stable per-track key (e.g. the song id): a drag ends when it changes
  * @param onSeek committed seek fraction (on tap, or when a drag ends)
  * @param onScrub optional live fraction while dragging (null when the drag ends),
  *   so the caller can show the scrubbed time before the seek commits
@@ -45,25 +83,19 @@ import kotlin.random.Random
 @Composable
 fun WaveformSeekBar(
     fraction: Float,
-    seedKey: String,
+    heights: FloatArray,
+    trackKey: String,
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
     playedColor: Color,
     trackColor: Color,
-    barCount: Int = 112,
     onScrub: ((Float?) -> Unit)? = null
 ) {
-    // Deterministic bar heights (0.18..1.0 of the available height), stable per track.
-    val heights = remember(seedKey, barCount) {
-        val rng = Random(seedKey.hashCode())
-        FloatArray(barCount) { 0.18f + rng.nextFloat() * 0.82f }
-    }
-
     // Keyed on the track, like the gesture detectors below: when the key changes
     // mid-drag the pointerInput is cancelled outright, without onDragEnd or
     // onDragCancel running, so a drag interrupted by a track change would
     // otherwise leave the played portion stuck at the dropped position.
-    var dragFraction by remember(seedKey) { mutableStateOf<Float?>(null) }
+    var dragFraction by remember(trackKey) { mutableStateOf<Float?>(null) }
     val shown = (dragFraction ?: fraction).coerceIn(0f, 1f)
     val isTV = LocalIsTV.current
 
@@ -92,12 +124,12 @@ fun WaveformSeekBar(
                     }
                 else Modifier
             )
-            .pointerInput(seedKey) {
+            .pointerInput(trackKey) {
                 detectTapGestures { pos ->
                     currentOnSeek((pos.x / size.width).coerceIn(0f, 1f))
                 }
             }
-            .pointerInput(seedKey) {
+            .pointerInput(trackKey) {
                 detectHorizontalDragGestures(
                     onDragStart = { pos ->
                         val f = (pos.x / size.width).coerceIn(0f, 1f)
