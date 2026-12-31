@@ -6,6 +6,7 @@
     <string name="common_menu">メニュー</string>
     <string name="common_home">ホーム</string>
     <string name="common_cancel">キャンセル</string>
+    <string name="common_undo">元に戻す</string>
     <string name="common_close">閉じる</string>
     <string name="common_dismiss">閉じる</string>
     <string name="common_save">保存</string>
@@ -167,6 +168,7 @@
 
     <string name="queue_empty">キューは空です</string>
     <string name="queue_remove">キューから削除</string>
+    <string name="queue_removed">キューから削除しました</string>
     <string name="queue_clear">キューを空にする</string>
     <string name="queue_clear_message">キューを空にして再生を停止します。</string>
     <string name="queue_clear_action">空にする</string>

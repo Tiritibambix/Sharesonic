@@ -400,6 +400,7 @@ fun HomeScreen(
         FrostedSongContextMenu(
             song = song,
             onPlay = { play(song) },
+            onPlayNext = { playerViewModel.playNext(song.copy(coverArt = artOf(song))) },
             onAddToQueue = { playerViewModel.addToQueue(song.copy(coverArt = artOf(song))) },
             onAddToPlaylist = { songToAdd = song },
             onDismiss = { songMenu = null },

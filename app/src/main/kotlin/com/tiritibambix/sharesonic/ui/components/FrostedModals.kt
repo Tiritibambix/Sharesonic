@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
@@ -257,7 +258,7 @@ fun FrostedPlaylistPicker(
 }
 
 /**
- * Frosted-glass context menu for a song track — Play / Add to queue / Add to
+ * Frosted-glass context menu for a song track — Play / Play next / Add to queue / Add to
  * playlist. Same visual family as [FrostedPlaylistPicker] and mirrors the
  * long-press menu wired up inline in FolderBrowserScreen. Shared here so
  * SearchScreen / ArtistResultsScreen don't have to reimplement the block.
@@ -266,6 +267,7 @@ fun FrostedPlaylistPicker(
 fun FrostedSongContextMenu(
     song: EntryDto,
     onPlay: () -> Unit,
+    onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onDismiss: () -> Unit,
@@ -293,6 +295,11 @@ fun FrostedSongContextMenu(
                 icon = Icons.Default.PlayArrow,
                 label = stringResource(R.string.player_play),
                 onClick = { onDismiss(); onPlay() },
+            )
+            ContextRow(
+                icon = Icons.Default.PlaylistPlay,
+                label = stringResource(R.string.browser_context_play_next),
+                onClick = { onDismiss(); onPlayNext() },
             )
             ContextRow(
                 icon = Icons.Default.PlaylistAdd,

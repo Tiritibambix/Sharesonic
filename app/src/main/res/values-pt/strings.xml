@@ -6,6 +6,7 @@
     <string name="common_menu">Menu</string>
     <string name="common_home">Início</string>
     <string name="common_cancel">Cancelar</string>
+    <string name="common_undo">Anular</string>
     <string name="common_close">Fechar</string>
     <string name="common_dismiss">Dispensar</string>
     <string name="common_save">Guardar</string>
@@ -168,6 +169,7 @@
 
     <string name="queue_empty">Fila vazia</string>
     <string name="queue_remove">Remover da fila</string>
+    <string name="queue_removed">Removido da fila</string>
     <string name="queue_clear">Esvaziar a fila</string>
     <string name="queue_clear_message">Isto esvazia a fila e para a reprodução.</string>
     <string name="queue_clear_action">Esvaziar</string>

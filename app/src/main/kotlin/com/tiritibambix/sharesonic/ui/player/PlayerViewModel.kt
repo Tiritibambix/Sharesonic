@@ -73,6 +73,9 @@ data class ResumeOffer(
     val positionMs: Long,
 )
 
+/** A track just taken out of the queue, and where it was. */
+data class RemovedTrack(val song: EntryDto, val index: Int)
+
 data class PlayerState(
     val currentSong: EntryDto? = null,
     val queue: List<EntryDto> = emptyList(),
@@ -96,7 +99,9 @@ data class PlayerState(
     /** Milliseconds left on the sleep timer, or null when no timer is armed. */
     val sleepRemainingMs: Long? = null,
     /** A newer queue this user left on another device, waiting to be accepted. */
-    val resumeOffer: ResumeOffer? = null
+    val resumeOffer: ResumeOffer? = null,
+    /** The last track removed from the queue, for the few seconds it can be put back. */
+    val removedTrack: RemovedTrack? = null
 ) {
     /**
      * True when the next button should act: a track is already queued, or Auto-DJ
@@ -533,7 +538,7 @@ class PlayerViewModel(
     fun acceptResumeOffer() {
         val offer = _state.value.resumeOffer ?: return
         _state.update { it.copy(resumeOffer = null) }
-        cancelDjSearch()
+        forgetOldQueue()
         viewModelScope.launch {
             val settings = settings()
             val token = VelvetSession.ensureToken(settings) ?: return@launch
@@ -616,6 +621,9 @@ class PlayerViewModel(
         /** Minimum gap between queue publishes while playing. A pause or stop
          *  always publishes, so a handoff is never more than one pause stale. */
         const val SERVER_SYNC_INTERVAL_MS = 30_000L
+
+        /** How long a track removed from the queue can be put back. */
+        const val UNDO_MS = 8_000L
     }
 
     /** Persist queue + index + position. Called on meaningful changes. */
@@ -728,7 +736,7 @@ class PlayerViewModel(
 
     fun playSong(song: EntryDto) {
         PlayContext.source = PlayContext.MANUAL
-        cancelDjSearch()
+        forgetOldQueue()
         viewModelScope.launch {
             val settings = settings()
             val coverUrl = coverArtUrl(settings, song)
@@ -749,7 +757,7 @@ class PlayerViewModel(
     fun playQueue(songs: List<EntryDto>, source: String = PlayContext.MANUAL) {
         if (songs.isEmpty()) return
         PlayContext.source = source
-        cancelDjSearch()
+        forgetOldQueue()
         viewModelScope.launch {
             val settings = settings()
             val first = songs[0]
@@ -769,14 +777,31 @@ class PlayerViewModel(
      * Remove the track at [index] from the queue.
      * Removing the currently playing track is a no-op (use skip instead).
      * Tracks before the current index shift the index down by one.
+     * [undoRemove] can put it back for the next [UNDO_MS].
      */
     fun removeFromQueue(index: Int) {
         val q = _state.value
         if (index !in q.queue.indices || index == q.queueIndex) return
         val newQueue = q.queue.toMutableList().apply { removeAt(index) }
         val newIndex = if (index < q.queueIndex) q.queueIndex - 1 else q.queueIndex
-        _state.update { it.copy(queue = newQueue, queueIndex = newIndex) }
+        val removed = RemovedTrack(q.queue[index], index)
+        _state.update { it.copy(queue = newQueue, queueIndex = newIndex, removedTrack = removed) }
         viewModelScope.launch { controllerDeferred.await().removeMediaItem(index) }
+        savePlayback()
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(UNDO_MS)
+            // Not if another track was removed since: that one has its own delay.
+            _state.update { if (it.removedTrack === removed) it.copy(removedTrack = null) else it }
+        }
+    }
+
+    /** Put the last removed track back where it was. */
+    fun undoRemove() {
+        val removed = _state.value.removedTrack ?: return
+        insertIntoQueue(removed.song) { q ->
+            // Gone meanwhile: already put back, or the queue was replaced.
+            if (q.removedTrack === removed) removed.index else null
+        }
     }
 
     /**
@@ -791,7 +816,7 @@ class PlayerViewModel(
         val stamp = System.currentTimeMillis()
         lastLocalSaveAt = stamp
         lastServerSyncAt = stamp
-        cancelDjSearch()
+        forgetOldQueue()
         _state.update {
             it.copy(
                 queue = emptyList(),
@@ -863,6 +888,37 @@ class PlayerViewModel(
         }
     }
 
+    /** Queue [song] right after the current track. Plays it if the queue is empty. */
+    fun playNext(song: EntryDto) = insertIntoQueue(song) { it.queueIndex + 1 }
+
+    /**
+     * Insert [song] at the position [positionIn] gives for the queue as it is at that
+     * moment (null = don't), without interrupting playback. Ends any pending undo: the
+     * position it remembers no longer holds, or it has just been used.
+     */
+    private fun insertIntoQueue(song: EntryDto, positionIn: (PlayerState) -> Int?) {
+        viewModelScope.launch {
+            val settings = settings()
+            val ctrl = controllerDeferred.await()
+            // From here on nothing suspends: our queue and the player's change together.
+            val q = _state.value
+            val at = positionIn(q)?.coerceIn(0, q.queue.size) ?: return@launch
+            if (q.queue.isEmpty()) {
+                playSong(song)
+                return@launch
+            }
+            _state.update {
+                it.copy(
+                    queue = q.queue.toMutableList().apply { add(at, song) },
+                    queueIndex = if (at <= q.queueIndex) q.queueIndex + 1 else q.queueIndex,
+                    removedTrack = null,
+                )
+            }
+            ctrl.addMediaItem(at, mediaItem(settings, song))
+            savePlayback()
+        }
+    }
+
     /**
      * Append an Auto-DJ pick (the orchestrator's enqueue path). Same as
      * [addToQueue], but if the user is waiting on an on-demand skip
@@ -899,9 +955,11 @@ class PlayerViewModel(
 
     /**
      * The queue is being emptied or replaced: forget the Auto-DJ search made for the old
-     * one, a skip waiting for it, and the per-track prefetch guards.
+     * one, a skip waiting for it, the per-track prefetch guards, and the track that could
+     * be put back into it.
      */
-    private fun cancelDjSearch() {
+    private fun forgetOldQueue() {
+        _state.update { it.copy(removedTrack = null) }
         autoDj.cancelFetch()
         djSkipPending = false
         prefetchedFor = null

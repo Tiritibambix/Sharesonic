@@ -6,6 +6,7 @@
     <string name="common_menu">菜单</string>
     <string name="common_home">首页</string>
     <string name="common_cancel">取消</string>
+    <string name="common_undo">撤销</string>
     <string name="common_close">关闭</string>
     <string name="common_dismiss">关闭</string>
     <string name="common_save">保存</string>
@@ -167,6 +168,7 @@
 
     <string name="queue_empty">队列为空</string>
     <string name="queue_remove">从队列移除</string>
+    <string name="queue_removed">已从队列移除</string>
     <string name="queue_clear">清空队列</string>
     <string name="queue_clear_message">这将清空播放队列并停止播放。</string>
     <string name="queue_clear_action">清空</string>

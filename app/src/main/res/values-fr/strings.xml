@@ -7,6 +7,7 @@
     <string name="common_menu">Menu</string>
     <string name="common_home">Accueil</string>
     <string name="common_cancel">Annuler</string>
+    <string name="common_undo">Annuler</string>
     <string name="common_close">Fermer</string>
     <string name="common_dismiss">Ignorer</string>
     <string name="common_save">Enregistrer</string>
@@ -178,6 +179,7 @@
     <!-- Queue -->
     <string name="queue_empty">File d\'attente vide</string>
     <string name="queue_remove">Retirer de la file</string>
+    <string name="queue_removed">Retiré de la file</string>
     <string name="queue_clear">Vider la file</string>
     <string name="queue_clear_message">La file sera vidée et la lecture arrêtée.</string>
     <string name="queue_clear_action">Vider</string>

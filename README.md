@@ -60,7 +60,8 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Sleep timer** | Set a countdown (15 / 30 / 45 / 60 / 90 min presets or a custom value) from the Now Playing "More" sheet. Playback pauses when it fires; the remaining time shows live |
 | **Lyrics** | Fetch and display lyrics for the current track from the Now Playing "More" sheet (synced or plain, whichever the server has). Synced lyrics follow the song; tap a line to play from it. Loading / found / "none" / error states handled |
 | **Equalizer** | Native Android per-band equalizer reachable from the drawer or Settings: on/off switch, per-band gain sliders, "reset to flat" |
-| **Add to queue** | Swipe left on any track in the browser |
+| **Add to queue** | Swipe left on any track in the browser. **Play next**, in the long-press menu, puts it right after the current track |
+| **Undo** | A track removed from the queue by mistake can be put back in place for a few seconds |
 | **Add to playlist** | Swipe right on a track in the browser, or tap "Playlist" in Now Playing. The frosted-glass picker lets you create a new playlist inline (name it and add in one step) or pick an existing one |
 | **Playlist management** | Create, rename, delete, share; add/remove tracks; **drag-to-reorder** tracks with long-press; play all or shuffle |
 | **Save queue as playlist** | From the queue view, save every track currently queued as a brand-new named playlist in one tap |

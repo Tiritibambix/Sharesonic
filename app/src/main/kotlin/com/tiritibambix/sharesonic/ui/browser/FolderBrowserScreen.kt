@@ -668,6 +668,14 @@ fun FolderBrowserScreen(
                                 }
                             )
                             ContextMenuRow(
+                                icon = Icons.Default.PlaylistPlay,
+                                label = stringResource(R.string.browser_context_play_next),
+                                onClick = {
+                                    showContextMenu = false
+                                    playerViewModel.playNext(entry)
+                                }
+                            )
+                            ContextMenuRow(
                                 icon = Icons.Default.PlaylistAdd,
                                 label = stringResource(R.string.browser_add_to_queue),
                                 onClick = {

@@ -281,6 +281,7 @@ fun ArtistResultsScreen(
                 playerViewModel.playSong(entry)
                 onOpenNowPlaying()
             },
+            onPlayNext = { playerViewModel.playNext(entry) },
             onAddToQueue = { playerViewModel.addToQueue(entry) },
             onAddToPlaylist = { playlistTarget = entry },
             onDismiss = { contextEntry = null }

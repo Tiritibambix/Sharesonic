@@ -6,6 +6,7 @@
     <string name="common_menu">메뉴</string>
     <string name="common_home">홈</string>
     <string name="common_cancel">취소</string>
+    <string name="common_undo">실행 취소</string>
     <string name="common_close">닫기</string>
     <string name="common_dismiss">닫기</string>
     <string name="common_save">저장</string>
@@ -167,6 +168,7 @@
 
     <string name="queue_empty">대기열이 비었습니다</string>
     <string name="queue_remove">대기열에서 제거</string>
+    <string name="queue_removed">대기열에서 제거됨</string>
     <string name="queue_clear">대기열 비우기</string>
     <string name="queue_clear_message">대기열을 비우고 재생을 중지합니다.</string>
     <string name="queue_clear_action">비우기</string>

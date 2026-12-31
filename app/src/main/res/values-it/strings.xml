@@ -6,6 +6,7 @@
     <string name="common_menu">Menu</string>
     <string name="common_home">Home</string>
     <string name="common_cancel">Annulla</string>
+    <string name="common_undo">Annulla</string>
     <string name="common_close">Chiudi</string>
     <string name="common_dismiss">Ignora</string>
     <string name="common_save">Salva</string>
@@ -168,6 +169,7 @@
 
     <string name="queue_empty">Coda vuota</string>
     <string name="queue_remove">Rimuovi dalla coda</string>
+    <string name="queue_removed">Rimosso dalla coda</string>
     <string name="queue_clear">Svuota la coda</string>
     <string name="queue_clear_message">Svuota la coda e interrompe la riproduzione.</string>
     <string name="queue_clear_action">Svuota</string>

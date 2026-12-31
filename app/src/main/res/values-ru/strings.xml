@@ -6,6 +6,7 @@
     <string name="common_menu">Меню</string>
     <string name="common_home">Главная</string>
     <string name="common_cancel">Отмена</string>
+    <string name="common_undo">Отменить</string>
     <string name="common_close">Закрыть</string>
     <string name="common_dismiss">Закрыть</string>
     <string name="common_save">Сохранить</string>
@@ -170,6 +171,7 @@
 
     <string name="queue_empty">Очередь пуста</string>
     <string name="queue_remove">Убрать из очереди</string>
+    <string name="queue_removed">Удалено из очереди</string>
     <string name="queue_clear">Очистить очередь</string>
     <string name="queue_clear_message">Очередь будет очищена, воспроизведение остановлено.</string>
     <string name="queue_clear_action">Очистить</string>

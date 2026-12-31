@@ -7,6 +7,7 @@
     <string name="common_menu">Menu</string>
     <string name="common_home">Home</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_undo">Undo</string>
     <string name="common_close">Close</string>
     <string name="common_dismiss">Dismiss</string>
     <string name="common_save">Save</string>
@@ -178,6 +179,7 @@
     <!-- ── Queue rows ─────────────────────────────────────────────────── -->
     <string name="queue_empty">Queue is empty</string>
     <string name="queue_remove">Remove from queue</string>
+    <string name="queue_removed">Removed from the queue</string>
     <string name="queue_clear">Clear queue</string>
     <string name="queue_clear_message">This empties the queue and stops playback.</string>
     <string name="queue_clear_action">Clear</string>

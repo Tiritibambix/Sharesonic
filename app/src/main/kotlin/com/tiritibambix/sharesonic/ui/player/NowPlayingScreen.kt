@@ -1,7 +1,12 @@
 package com.tiritibambix.sharesonic.ui.player
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -11,6 +16,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -57,6 +63,7 @@ import com.tiritibambix.sharesonic.ui.components.FrostedConfirmDialog
 import com.tiritibambix.sharesonic.ui.components.FrostedPlaylistPicker
 import com.tiritibambix.sharesonic.ui.components.FrostedShareExpiryDialog
 import com.tiritibambix.sharesonic.ui.components.FrostedTextPromptDialog
+import com.tiritibambix.sharesonic.ui.theme.textPrimary
 import com.tiritibambix.sharesonic.ui.theme.textSecondary
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.TvCircleShape
@@ -1451,6 +1458,16 @@ private fun QueuePage(
             }
             tvRows.pendingKey = null
         }
+        // The "Undo" row disappears once used or expired: if it had the focus, give it to
+        // the row now at that position (the restored track, or the one that followed it).
+        var undoRow by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(state.removedTrack) {
+            val row = undoRow
+            undoRow = state.removedTrack?.index
+            if (state.removedTrack == null && row != null && tvRows.last == TV_UNDO_KEY) {
+                tvRows.pendingKey = "main_${row.coerceIn(0, state.queue.lastIndex.coerceAtLeast(0))}"
+            }
+        }
     }
 
     if (state.queue.isEmpty()) {
@@ -1515,6 +1532,7 @@ private fun QueuePage(
         }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -1537,6 +1555,19 @@ private fun QueuePage(
                 // TV: no swipe/drag — ↑/↓ to reorder, PlaylistAdd for all rows,
                 // ✕ for non-current rows.
                 val last = state.queue.lastIndex
+                // "Undo" sits where the removed track was, one press away from the row that
+                // took its place. It is part of that row's item, so positions don't shift.
+                val undo: @Composable () -> Unit = {
+                    state.removedTrack?.let {
+                        UndoRemoveBar(
+                            it.song, viewModel::undoRemove,
+                            buttonModifier = tvRows.itemModifier(TV_UNDO_KEY, orig),
+                        )
+                    }
+                }
+                val undoAt = state.removedTrack?.index
+                Column {
+                if (undoAt == orig) undo()
                 QueueSongRow(
                     index, song, isCurrent,
                     onClick         = { viewModel.jumpTo(orig) },
@@ -1564,6 +1595,8 @@ private fun QueuePage(
                     }),
                     tvFocus = tvRows,
                 )
+                if (undoAt != null && undoAt > last && orig == last) undo()
+                }
             } else {
                 val index = orig
                 val rowKey = rowKeys.getOrNull(orig) ?: "idx#$orig"
@@ -1697,6 +1730,66 @@ private fun QueuePage(
             }
             }
             HorizontalDivider(thickness = 0.5.dp)
+        }
+    }
+    if (!isTV) {
+        // Kept while the bar slides out, when there is no removed track any more.
+        var shown by remember { mutableStateOf<EntryDto?>(null) }
+        state.removedTrack?.let { shown = it.song }
+        AnimatedVisibility(
+            visible = state.removedTrack != null,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            shown?.let { UndoRemoveBar(it, viewModel::undoRemove, Modifier.navigationBarsPadding()) }
+        }
+    }
+    }
+}
+
+/** TvListFocus key of the "Undo" button. */
+private const val TV_UNDO_KEY = "undo"
+
+/** "[song] — removed from the queue", with a button to put it back. */
+@Composable
+private fun UndoRemoveBar(
+    song: EntryDto,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** TV: focus registration. */
+    buttonModifier: Modifier = Modifier,
+) {
+    val isTV = LocalIsTV.current
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+        shadowElevation = if (isTV) 0.dp else 6.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    song.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(R.string.queue_removed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.textSecondary,
+                )
+            }
+            TextButton(onClick = onUndo, modifier = buttonModifier.tvFocusRing(isTV, TvPillShape)) {
+                Text(stringResource(R.string.common_undo))
+            }
         }
     }
 }

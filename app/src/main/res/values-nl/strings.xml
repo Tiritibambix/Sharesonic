@@ -6,6 +6,7 @@
     <string name="common_menu">Menu</string>
     <string name="common_home">Start</string>
     <string name="common_cancel">Annuleren</string>
+    <string name="common_undo">Ongedaan maken</string>
     <string name="common_close">Sluiten</string>
     <string name="common_dismiss">Sluiten</string>
     <string name="common_save">Opslaan</string>
@@ -168,6 +169,7 @@
 
     <string name="queue_empty">Wachtrij is leeg</string>
     <string name="queue_remove">Uit wachtrij verwijderen</string>
+    <string name="queue_removed">Uit wachtrij verwijderd</string>
     <string name="queue_clear">Wachtrij wissen</string>
     <string name="queue_clear_message">Dit wist de wachtrij en stopt het afspelen.</string>
     <string name="queue_clear_action">Wissen</string>
