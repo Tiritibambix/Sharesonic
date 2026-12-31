@@ -367,3 +367,39 @@ fun TvListFocusEffect(
         focus.pendingKey = null
     }
 }
+
+/**
+ * OK / OK held on a TV tile that has no room for a "⋮" button: a short press calls
+ * [onClick], a held one (or the remote's Menu key) [onLongClick]. Both act on key-up, so
+ * the menu that opens doesn't receive the release of the very press that opened it.
+ */
+fun Modifier.tvPressKeys(
+    isTV: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+): Modifier = if (!isTV) this else this.composed {
+    val click by rememberUpdatedState(onClick)
+    val longClick by rememberUpdatedState(onLongClick)
+    var pressed by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
+    Modifier.onPreviewKeyEvent { event ->
+        val menu = event.key == Key.Menu
+        if (!menu && event.key != Key.DirectionCenter && event.key != Key.Enter) {
+            return@onPreviewKeyEvent false
+        }
+        when (event.type) {
+            KeyEventType.KeyDown ->
+                if (!pressed) {
+                    pressed = true
+                    held = false
+                } else {
+                    held = true // key repeat: the button is being held
+                }
+            KeyEventType.KeyUp -> if (pressed) {
+                pressed = false
+                if (menu || held) longClick() else click()
+            }
+        }
+        true
+    }
+}

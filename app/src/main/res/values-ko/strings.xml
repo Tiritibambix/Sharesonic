@@ -305,4 +305,33 @@
     <string name="crash_title">이전 크래시</string>
 
     <string name="widget_description">현재 트랙의 재생 제어, 평가 및 Auto-DJ 전환.</string>
+
+    <!-- Home screen -->
+    <string name="home_folders">폴더</string>
+    <string name="home_greeting_morning">좋은 아침이에요</string>
+    <string name="home_greeting_afternoon">좋은 오후예요</string>
+    <string name="home_greeting_evening">좋은 저녁이에요</string>
+    <string name="home_greeting_named">%1$s, %2$s님</string>
+    <plurals name="home_stat_today">
+        <item quantity="other">오늘 %1$d곡</item>
+    </plurals>
+    <string name="home_stat_week">이번 주 %1$d곡</string>
+    <plurals name="home_stat_streak">
+        <item quantity="other">%1$d일 연속</item>
+    </plurals>
+    <string name="home_vibe_off">이 분위기 그대로</string>
+    <string name="home_vibe_on">Auto-DJ가 분위기를 이어가는 중</string>
+    <string name="home_vibe_title">%1$s와(과) 비슷한 곡</string>
+    <string name="home_vibe_start">여기서 Auto-DJ 시작</string>
+    <string name="home_recently_added">최근 추가</string>
+    <string name="home_badge_new">NEW</string>
+    <string name="home_various_artists">여러 아티스트</string>
+    <string name="home_continue">이어 듣기</string>
+    <string name="home_yesterday">어제</string>
+    <string name="home_last_week">지난주 같은 요일</string>
+    <string name="home_last_month">지난달 같은 날</string>
+    <string name="home_last_year">작년 같은 날</string>
+    <string name="home_nostalgia">추억의 음악</string>
+    <string name="home_favourites">요즘 즐겨 듣는 곡</string>
+    <string name="home_most_played">많이 들은 곡</string>
 </resources>

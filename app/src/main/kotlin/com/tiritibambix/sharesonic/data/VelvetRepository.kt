@@ -6,6 +6,8 @@ import com.tiritibambix.sharesonic.data.api.VelvetApiService
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
 import com.tiritibambix.sharesonic.data.api.models.ArtistFolderSongsRequest
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
@@ -14,6 +16,7 @@ import com.tiritibambix.sharesonic.data.api.models.FileExplorerResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetFile
 import com.tiritibambix.sharesonic.data.api.models.VelvetFileMetaWrapper
 import com.tiritibambix.sharesonic.data.api.models.VelvetInnerMetadata
+import com.tiritibambix.sharesonic.data.api.models.HomeSummaryResponse
 import com.tiritibambix.sharesonic.data.api.models.MetadataRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetLoginRequest
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
@@ -41,6 +44,7 @@ import com.tiritibambix.sharesonic.data.api.models.PlayStartResponse
 import com.tiritibambix.sharesonic.data.api.models.ScrobbleFilepathRequest
 import com.tiritibambix.sharesonic.data.api.models.SessionEndRequest
 import com.tiritibambix.sharesonic.data.api.models.SearchResult3
+import com.tiritibambix.sharesonic.data.api.models.SongLimitRequest
 import com.tiritibambix.sharesonic.data.api.models.TopLevelDir
 
 /** Outcome of one cross-device pairing poll. */
@@ -52,6 +56,32 @@ sealed interface PairPoll {
     /** Approved. The server hands the session over once and forgets the pairing. */
     data class Approved(val token: String, val vpaths: List<String>, val username: String) : PairPoll
 }
+
+/**
+ * An album folder that received new files, for the Home screen.
+ * [path] opens it in the folder browser.
+ */
+data class RecentAlbum(
+    val path: String,
+    val name: String,
+    /** Null when the new songs credit several artists (see [variousArtists]) or none. */
+    val artist: String?,
+    val variousArtists: Boolean,
+    val coverArt: String?,
+    /** A song of the album, to look a cover up from when [coverArt] is missing. */
+    val sampleSong: String,
+    val newSongs: Int,
+)
+
+/** What this user played on an earlier day (see [VelvetRepository.homeSummary]). */
+data class HomeDay(val key: String, val songs: List<EntryDto>)
+
+data class HomeSummary(
+    val todayCount: Int,
+    val weekCount: Int,
+    val streak: Int,
+    val days: List<HomeDay>,
+)
 
 class VelvetRepository(private val api: VelvetApiService) {
 
@@ -67,6 +97,9 @@ class VelvetRepository(private val api: VelvetApiService) {
 
         /** Filepaths per /db/metadata/batch request, to bound each payload. */
         private const val METADATA_CHUNK = 2000
+
+        /** Sub-folder of one disc of a set ("/CD1", "/Disc 2"), dropped to get the album folder. */
+        private val DISC_FOLDER = Regex("/(CD|Disc|Disk|Side)\\s*\\d+\\s*$", RegexOption.IGNORE_CASE)
     }
 
     /** Used only by [rateSong] — see the comment there for why null serialization is needed. */
@@ -703,6 +736,68 @@ class VelvetRepository(private val api: VelvetApiService) {
         else Result.Error("No songs returned")
     }
 
+    // ── Home screen ───────────────────────────────────────────────────────────
+
+    /**
+     * Albums that received files lately, newest first, built from the [limit] latest
+     * files. Same grouping as Velvet's own Home: one album per folder, the discs of a set
+     * (CD1, Disc 2…) merged, and only the files added on the folder's latest day counted
+     * as new.
+     */
+    suspend fun recentAlbums(token: String, limit: Int): Result<List<RecentAlbum>> = loggedCall("recent/added") {
+        val zone = ZoneId.systemDefault()
+        api.recentlyAdded(token, SongLimitRequest(limit))
+            .mapNotNull { row -> fileMetaWrapperToEntryDto(row)?.let { it to row.ts } }
+            .groupBy { (song, _) -> song.id.substringBeforeLast('/', "").replace(DISC_FOLDER, "") }
+            .filterKeys { it.isNotBlank() }
+            .map { (dir, files) ->
+                val days = files.map { (_, ts) ->
+                    ts?.let { Instant.ofEpochSecond(it.toLong()).atZone(zone).toLocalDate() }
+                }
+                // Files come newest first, so the first one carries the latest day.
+                val new = files.filterIndexed { i, _ -> days[i] == days[0] }
+                    .map { (song, _) -> song }
+                    .distinctBy { it.id }
+                val artists = new.mapNotNull { it.artist?.takeIf(String::isNotBlank) }.distinct()
+                RecentAlbum(
+                    path = "/" + dir.trimStart('/'),
+                    name = dir.substringAfterLast('/'),
+                    artist = artists.singleOrNull(),
+                    variousArtists = artists.size > 1,
+                    coverArt = files.firstNotNullOfOrNull { (song, _) -> song.coverArt },
+                    sampleSong = files.first().first.id,
+                    newSongs = new.size,
+                )
+            }
+    }
+
+    /** Latest songs this user played, newest first. */
+    suspend fun recentlyPlayed(token: String, limit: Int): Result<List<EntryDto>> = loggedCall("recently-played") {
+        homeSongs(api.recentlyPlayed(token, SongLimitRequest(limit)))
+    }
+
+    /** Songs this user played the most, most played first. */
+    suspend fun mostPlayed(token: String, limit: Int): Result<List<EntryDto>> = loggedCall("most-played") {
+        homeSongs(api.mostPlayed(token, SongLimitRequest(limit)))
+    }
+
+    /** Listening counters, and the songs played yesterday / a week / a month / a year ago. */
+    suspend fun homeSummary(token: String): Result<HomeSummary> = loggedCall("home-summary") {
+        val r: HomeSummaryResponse = api.homeSummary(token)
+        HomeSummary(
+            todayCount = r.todayCount,
+            weekCount = r.weekCount,
+            streak = r.streak,
+            days = r.sections.mapNotNull { section ->
+                val songs = homeSongs(section.songs)
+                section.key?.takeIf { songs.isNotEmpty() }?.let { HomeDay(it, songs) }
+            },
+        )
+    }
+
+    private fun homeSongs(rows: List<VelvetFileMetaWrapper>): List<EntryDto> =
+        rows.mapNotNull { fileMetaWrapperToEntryDto(it) }.distinctBy { it.id }
+
     // ── Share list / revoke ───────────────────────────────────────────────────
 
     /** Fetch the authenticated user's share links. */
@@ -789,7 +884,7 @@ class VelvetRepository(private val api: VelvetApiService) {
     // Errors are returned (not swallowed like the scrobbles) so the caller knows whether
     // the server opened a play event. A refused token is renewed by VelvetClient.
 
-    private inline fun <T> playStat(what: String, block: () -> T): Result<T> = try {
+    private inline fun <T> loggedCall(what: String, block: () -> T): Result<T> = try {
         Result.Success(block())
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
@@ -802,25 +897,25 @@ class VelvetRepository(private val api: VelvetApiService) {
     }
 
     suspend fun playStart(token: String, request: PlayStartRequest): Result<PlayStartResponse> =
-        playStat("play-start") { api.playStart(token, request) }
+        loggedCall("play-start") { api.playStart(token, request) }
 
     suspend fun playEnd(token: String, eventId: Long, playedMs: Long): Result<Unit> =
-        playStat("play-end") { api.playEnd(token, PlayEventRequest(eventId, playedMs)); Unit }
+        loggedCall("play-end") { api.playEnd(token, PlayEventRequest(eventId, playedMs)); Unit }
 
     suspend fun playSkip(token: String, eventId: Long, playedMs: Long): Result<Unit> =
-        playStat("play-skip") { api.playSkip(token, PlayEventRequest(eventId, playedMs)); Unit }
+        loggedCall("play-skip") { api.playSkip(token, PlayEventRequest(eventId, playedMs)); Unit }
 
     suspend fun playStop(token: String, eventId: Long, playedMs: Long): Result<Unit> =
-        playStat("play-stop") { api.playStop(token, PlayEventRequest(eventId, playedMs)); Unit }
+        loggedCall("play-stop") { api.playStop(token, PlayEventRequest(eventId, playedMs)); Unit }
 
     suspend fun playPause(token: String, eventId: Long): Result<Unit> =
-        playStat("pause") { api.playPause(token, PlayPauseRequest(eventId)); Unit }
+        loggedCall("pause") { api.playPause(token, PlayPauseRequest(eventId)); Unit }
 
     suspend fun sessionEnd(token: String, sessionId: String): Result<Unit> =
-        playStat("session-end") { api.sessionEnd(token, SessionEndRequest(sessionId)); Unit }
+        loggedCall("session-end") { api.sessionEnd(token, SessionEndRequest(sessionId)); Unit }
 
     suspend fun logPlay(token: String, filepath: String): Result<Unit> =
-        playStat("log-play") { api.logPlay(token, ScrobbleFilepathRequest(filepath)); Unit }
+        loggedCall("log-play") { api.logPlay(token, ScrobbleFilepathRequest(filepath)); Unit }
 
     // ── Auto-DJ helpers ───────────────────────────────────────────────────────
 

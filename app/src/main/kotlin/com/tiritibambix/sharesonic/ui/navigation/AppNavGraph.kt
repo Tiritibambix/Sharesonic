@@ -26,6 +26,10 @@ import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.ui.browser.FolderBrowserScreen
 import com.tiritibambix.sharesonic.ui.browser.FolderBrowserViewModel
 import com.tiritibambix.sharesonic.ui.browser.FolderBrowserViewModelFactory
+import com.tiritibambix.sharesonic.ui.components.DrawerActions
+import com.tiritibambix.sharesonic.ui.home.HomeScreen
+import com.tiritibambix.sharesonic.ui.home.HomeViewModel
+import com.tiritibambix.sharesonic.ui.home.HomeViewModelFactory
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModel
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModelFactory
 import com.tiritibambix.sharesonic.ui.search.ArtistResultsScreen
@@ -91,15 +95,15 @@ fun AppNavGraph() {
         navController.navigate(Screen.ShareConfirm.route)
     }
 
-    // The Browser is the app's real navigation root once a server is configured:
-    // Back from browser root exits the app cleanly. The Settings hub is only the
+    // Home is the app's real navigation root once a server is configured:
+    // Back from it exits the app cleanly. The Settings hub is only the
     // start destination on first run, so the user isn't dropped into it with no
     // way back to the library (the original "stuck in Settings" bug — Back would
-    // exit the app since the hub sat below the browser). Also removes the
+    // exit the app since the hub sat below the library). Also removes the
     // Settings-flash the old LaunchedEffect caused on every configured launch.
     val startDestination = remember {
         val configured = runBlocking { settingsRepo.settings.first() }.isConfigured
-        if (configured) Screen.Browser.createRoute(Screen.Browser.ROOT, "Library")
+        if (configured) Screen.Home.route
         else Screen.Settings.route
     }
 
@@ -173,16 +177,14 @@ fun AppNavGraph() {
                     // ServerSettingsScreen invokes this only from save()'s
                     // onSaved completion hook — i.e. after the new settings have
                     // actually landed in DataStore. Clear the whole back stack
-                    // so Browser becomes the new root, whether the user reached
+                    // so Home becomes the new root, whether the user reached
                     // ServerSettings from the first-run Settings hub or from the
-                    // drawer over an existing Browser stack. popUpTo(0) works
+                    // drawer over an existing Home stack. popUpTo(0) works
                     // in both cases; popUpTo(Settings){inclusive=true} would be
                     // a silent no-op the second time (Settings no longer in the
-                    // stack), which used to leave [Browser, ServerSettings,
-                    // Browser] sandwiches.
-                    navController.navigate(
-                        Screen.Browser.createRoute(Screen.Browser.ROOT, "Library")
-                    ) {
+                    // stack), which used to leave [Home, ServerSettings,
+                    // Home] sandwiches.
+                    navController.navigate(Screen.Home.route) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
                     }
@@ -222,6 +224,43 @@ fun AppNavGraph() {
                 viewModel = eqVm,
                 onBack = { navController.popBackStack() },
                 miniPlayerVisible = playerState.currentSong != null,
+            )
+        }
+
+        composable(Screen.Home.route) { backStackEntry ->
+            val homeVm: HomeViewModel = viewModel(factory = HomeViewModelFactory(settingsRepo))
+            // The library root's browser: gives the folder row its roots, and the folder
+            // actions (play all, shuffle, share) the browser already has.
+            val foldersVm: FolderBrowserViewModel = viewModel(
+                key = "browser_${Screen.Browser.ROOT}",
+                factory = FolderBrowserViewModelFactory(settingsRepo, Screen.Browser.ROOT)
+            )
+            val drawerActions = remember(navController) {
+                DrawerActions(
+                    onOpenServerSettings = { navController.navigate(Screen.ServerSettings.route) },
+                    onOpenAutoDjSettings = { navController.navigate(Screen.AutoDjSettings.route) },
+                    onOpenEqualizer = { navController.navigate(Screen.EqualizerSettings.route) },
+                    onOpenThemeSettings = { navController.navigate(Screen.ThemeSettings.route) },
+                    onOpenLanguageSettings = { navController.navigate(Screen.LanguageSettings.route) },
+                    onOpenPublicLinks = { navController.navigate(Screen.PublicLinks.route) },
+                )
+            }
+            HomeScreen(
+                viewModel = homeVm,
+                foldersViewModel = foldersVm,
+                playerViewModel = playerVm,
+                lifecycle = backStackEntry.lifecycle,
+                drawerActions = drawerActions,
+                onOpenFolder = { path, name ->
+                    navController.navigate(Screen.Browser.createRoute(path, name))
+                },
+                onOpenLibrary = {
+                    navController.navigate(Screen.Browser.createRoute(Screen.Browser.ROOT, "Library"))
+                },
+                onOpenNowPlaying = { if (isTV) panelState.expand() },
+                onOpenSearch = { navController.navigate(Screen.Search.route) },
+                onOpenPlaylists = { navController.navigate(Screen.Playlists.route) },
+                onShareCreated = ::onShareCreated
             )
         }
 
@@ -267,16 +306,15 @@ fun AppNavGraph() {
                 onOpenNowPlaying = { if (isTV) panelState.expand() },
                 onOpenSearch = { navController.navigate(Screen.Search.route) },
                 onOpenPlaylists = { navController.navigate(Screen.Playlists.route) },
-                // Home icon in the top bar: clear the whole stack and land on
-                // a fresh root Browser so Back exits the app. popUpTo(0) works
-                // regardless of whether Settings is present in the stack
-                // (post-configuration it isn't — see startDestination above).
-                onGoRoot = {
-                    navController.navigate(
-                        Screen.Browser.createRoute(Screen.Browser.ROOT, "Library")
-                    ) {
-                        popUpTo(0) { inclusive = true; saveState = false }
-                        launchSingleTop = true
+                // Home icon in the top bar: back to the Home screen below, which keeps
+                // its content and scroll position. The navigate() is a fallback for a
+                // stack without it.
+                onGoHome = {
+                    if (!navController.popBackStack(Screen.Home.route, inclusive = false)) {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 },
                 onShareCreated = ::onShareCreated
@@ -425,8 +463,8 @@ fun AppNavGraph() {
     } // Box
 
     // No auto-navigate LaunchedEffect here: the conditional startDestination
-    // above already picks Browser vs. Settings hub on launch, and the
-    // ServerSettings save flow explicitly navigates to Browser with
+    // above already picks Home vs. Settings hub on launch, and the
+    // ServerSettings save flow explicitly navigates to Home with
     // popUpTo(0){inclusive=true} on the first-run configuration path.
     // Having a second navigation authority here caused the historical
     // "flash of Settings hub" on every configured launch.

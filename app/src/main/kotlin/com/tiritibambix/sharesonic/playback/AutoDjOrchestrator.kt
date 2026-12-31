@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -117,6 +119,9 @@ class AutoDjOrchestrator(
     /** Artist the list in [similarArtists] actually came from. Differs from the
      *  current artist when the list was kept after a miss (see [fetchNext]). */
     private var similarSource: String = ""
+    private val _similarNames = MutableStateFlow<List<String>>(emptyList())
+    /** Names of the similar artists steering the picks, closest first, for display. */
+    val similarNames: StateFlow<List<String>> = _similarNames
 
     /** Repository (and its OkHttp connection pool) reused across fetches; rebuilt
      *  only when the server URL changes, so Auto-DJ doesn't open a fresh TCP+TLS
@@ -159,6 +164,7 @@ class AutoDjOrchestrator(
         similarArtists = emptyList()
         variantRankMap = emptyMap()
         similarSource = ""
+        _similarNames.value = emptyList()
         seedFamily = null
         familyHistory.clear()
         genreHistory.clear()
@@ -265,6 +271,7 @@ class AutoDjOrchestrator(
             similarArtists = emptyList()
             variantRankMap = emptyMap()
             similarSource = ""
+            _similarNames.value = emptyList()
             return
         }
 
@@ -280,6 +287,7 @@ class AutoDjOrchestrator(
             similarArtists = data.artists
             variantRankMap = data.variantRankMap
             similarSource = artist
+            _similarNames.value = data.displayArtists.ifEmpty { data.artists }
         } else {
             // The source knows nothing about this artist (or the lookup failed).
             // Mid-session, keep steering by the last artist that DID have a list
@@ -292,6 +300,7 @@ class AutoDjOrchestrator(
                 similarArtists = emptyList()
                 variantRankMap = emptyMap()
                 similarSource = ""
+                _similarNames.value = emptyList()
             }
         }
     }

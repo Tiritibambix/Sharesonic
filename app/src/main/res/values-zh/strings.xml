@@ -305,4 +305,33 @@
     <string name="crash_title">上次崩溃</string>
 
     <string name="widget_description">当前曲目的播放控制、评分和 Auto-DJ 开关。</string>
+
+    <!-- Home screen -->
+    <string name="home_folders">文件夹</string>
+    <string name="home_greeting_morning">早上好</string>
+    <string name="home_greeting_afternoon">下午好</string>
+    <string name="home_greeting_evening">晚上好</string>
+    <string name="home_greeting_named">%1$s，%2$s</string>
+    <plurals name="home_stat_today">
+        <item quantity="other">今天 %1$d 首</item>
+    </plurals>
+    <string name="home_stat_week">本周 %1$d 首</string>
+    <plurals name="home_stat_streak">
+        <item quantity="other">连续 %1$d 天</item>
+    </plurals>
+    <string name="home_vibe_off">延续这份氛围</string>
+    <string name="home_vibe_on">Auto-DJ 正在延续氛围</string>
+    <string name="home_vibe_title">更多类似《%1$s》的歌曲</string>
+    <string name="home_vibe_start">从这里启动 Auto-DJ</string>
+    <string name="home_recently_added">最近添加</string>
+    <string name="home_badge_new">新</string>
+    <string name="home_various_artists">群星</string>
+    <string name="home_continue">继续收听</string>
+    <string name="home_yesterday">昨天</string>
+    <string name="home_last_week">上周的今天</string>
+    <string name="home_last_month">上个月的今天</string>
+    <string name="home_last_year">去年的今天</string>
+    <string name="home_nostalgia">怀旧</string>
+    <string name="home_favourites">近期最爱</string>
+    <string name="home_most_played">播放最多</string>
 </resources>

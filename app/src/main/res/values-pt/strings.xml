@@ -306,4 +306,35 @@
     <string name="crash_title">Crash anterior</string>
 
     <string name="widget_description">Controlos de reprodução, classificação e interruptor de Auto-DJ para a faixa atual.</string>
+
+    <!-- Home screen -->
+    <string name="home_folders">Pastas</string>
+    <string name="home_greeting_morning">Bom dia</string>
+    <string name="home_greeting_afternoon">Boa tarde</string>
+    <string name="home_greeting_evening">Boa noite</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
+    <plurals name="home_stat_today">
+        <item quantity="one">%1$d música hoje</item>
+        <item quantity="other">%1$d músicas hoje</item>
+    </plurals>
+    <string name="home_stat_week">%1$d esta semana</string>
+    <plurals name="home_stat_streak">
+        <item quantity="one">%1$d dia seguido</item>
+        <item quantity="other">%1$d dias seguidos</item>
+    </plurals>
+    <string name="home_vibe_off">Mantenha o ambiente</string>
+    <string name="home_vibe_on">O Auto-DJ mantém o ambiente</string>
+    <string name="home_vibe_title">Mais como %1$s</string>
+    <string name="home_vibe_start">Iniciar o Auto-DJ a partir daqui</string>
+    <string name="home_recently_added">Adicionados recentemente</string>
+    <string name="home_badge_new">NOVO</string>
+    <string name="home_various_artists">Vários artistas</string>
+    <string name="home_continue">Continuar a ouvir</string>
+    <string name="home_yesterday">Ontem</string>
+    <string name="home_last_week">Semana passada, mesmo dia</string>
+    <string name="home_last_month">Mês passado, mesmo dia</string>
+    <string name="home_last_year">Ano passado, mesmo dia</string>
+    <string name="home_nostalgia">Nostalgia</string>
+    <string name="home_favourites">Favoritos do momento</string>
+    <string name="home_most_played">Mais ouvidas</string>
 </resources>

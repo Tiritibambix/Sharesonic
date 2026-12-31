@@ -14,13 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +24,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,8 +38,12 @@ import coil.compose.AsyncImage
 import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
+import com.tiritibambix.sharesonic.ui.components.AppDrawer
+import com.tiritibambix.sharesonic.ui.components.DrawerActions
+import com.tiritibambix.sharesonic.ui.components.DrawerMenuButton
 import com.tiritibambix.sharesonic.ui.components.FrostedPlaylistPicker
 import com.tiritibambix.sharesonic.ui.components.FrostedShareExpiryDialog
+import com.tiritibambix.sharesonic.ui.components.rememberAppDrawerState
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModel
 import com.tiritibambix.sharesonic.ui.theme.textSecondary
 import com.tiritibambix.sharesonic.utils.LocalIsTV
@@ -77,7 +74,7 @@ fun FolderBrowserScreen(
     onOpenNowPlaying: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenPlaylists: () -> Unit,
-    onGoRoot: () -> Unit,
+    onGoHome: () -> Unit,
     onShareCreated: (url: String) -> Unit
 ) {
     val isTV = LocalIsTV.current
@@ -207,25 +204,8 @@ fun FolderBrowserScreen(
     }
 
     // ── Navigation drawer ─────────────────────────────────────────────────────
-    // Classic hamburger menu, top-left — replaces the old top-right gear icon.
-    // ModalNavigationDrawer natively supports the partial fold/unfold drag gesture
-    // (swipe from the edge to peek it open, or drag the open drawer to dismiss).
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val drawerScope = rememberCoroutineScope()
-    fun closeDrawer() = drawerScope.launch { drawerState.close() }
-    // TV: ModalNavigationDrawer captures focus on its drawerContent slot when open
-    // (even when that slot is empty), making our AnimatedVisibility overlay
-    // unreachable via D-pad. Use a plain Boolean instead so the phone drawer
-    // state and the TV overlay state never interfere.
-    var showTVDrawer by remember { mutableStateOf(false) }
-    val drawerOpen = if (isTV) showTVDrawer else drawerState.isOpen
-    // Back closes the drawer (it would otherwise leave the folder, or quit the app at
-    // the library root). TV: focus returns to the hamburger.
-    val tvMenuButton = remember { FocusRequester() }
-    BackHandler(enabled = drawerOpen) {
-        if (isTV) showTVDrawer = false else closeDrawer()
-    }
-    TvRefocusAfter(isTV, showTVDrawer) { runCatching { tvMenuButton.requestFocus() } }
+    // Hamburger, top-left: shared with the Home screen (see AppDrawer).
+    val drawer = rememberAppDrawerState()
     // TV: when a menu / picker / prompt closes, put focus back on the row it was
     // opened from instead of dropping it.
     TvRefocusAfter(isTV, showContextMenu || showPlaylistPicker || shareExpiryTarget != null) {
@@ -239,39 +219,23 @@ fun FolderBrowserScreen(
     val contentBlur by animateDpAsState(
         targetValue = when {
             showPlaylistPicker || showContextMenu || shareExpiryTarget != null -> 18.dp
-            drawerOpen -> 14.dp
+            drawer.isOpen -> 14.dp
             else -> 0.dp
         },
         label = "contentBlur"
     )
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = !isTV,
-        drawerContent = {
-            // Phone: render the sheet sized to 80% of the screen width.
-            // TV: intentionally empty — ModalNavigationDrawer's offset-based hide mechanism
-            // doesn't work on TV (the sheet stays at x=0 even when "closed", covering the
-            // browser). The actual drawer panel is provided by the AnimatedVisibility overlay
-            // inside the Box below, driven by the same drawerState.
-            if (!isTV) {
-                BoxWithConstraints {
-                    ModalDrawerSheet(modifier = Modifier.width(maxWidth * 0.8f)) {
-                        DrawerMenuItems(
-                            onClose = { closeDrawer() },
-                            onOpenServerSettings = onOpenServerSettings,
-                            onOpenAutoDjSettings = onOpenAutoDjSettings,
-                            onOpenThemeSettings = onOpenThemeSettings,
-                            onOpenLanguageSettings = onOpenLanguageSettings,
-                            onOpenPublicLinks = onOpenPublicLinks,
-                            onOpenEqualizer = onOpenEqualizer
-                        )
-                    }
-                }
-            }
-        }
+    AppDrawer(
+        state = drawer,
+        actions = DrawerActions(
+            onOpenServerSettings = onOpenServerSettings,
+            onOpenAutoDjSettings = onOpenAutoDjSettings,
+            onOpenEqualizer = onOpenEqualizer,
+            onOpenThemeSettings = onOpenThemeSettings,
+            onOpenLanguageSettings = onOpenLanguageSettings,
+            onOpenPublicLinks = onOpenPublicLinks,
+        ),
     ) {
-    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.blur(contentBlur),
         topBar = {
@@ -285,25 +249,10 @@ fun FolderBrowserScreen(
                     val displayName = if (folderName == "Library") stringResource(R.string.browser_library) else folderName
                     Text(displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 },
-                navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            if (isTV) showTVDrawer = true
-                            else drawerScope.launch { drawerState.open() }
-                        },
-                        modifier = Modifier
-                            .then(if (isTV) Modifier.focusRequester(tvMenuButton) else Modifier)
-                            .tvFocusRing(isTV, TvCircleShape)
-                            .size(36.dp)
-                    ) {
-                        Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.common_menu), modifier = Modifier.size(20.dp))
-                    }
-                },
+                navigationIcon = { DrawerMenuButton(drawer) },
                 actions = {
-                    if (folderName != "Library") {
-                        IconButton(onClick = onGoRoot, modifier = Modifier.tvFocusRing(isTV, TvCircleShape).size(36.dp)) {
-                            Icon(Icons.Default.Home, contentDescription = stringResource(R.string.browser_home), modifier = Modifier.size(20.dp))
-                        }
+                    IconButton(onClick = onGoHome, modifier = Modifier.tvFocusRing(isTV, TvCircleShape).size(36.dp)) {
+                        Icon(Icons.Default.Home, contentDescription = stringResource(R.string.browser_home), modifier = Modifier.size(20.dp))
                     }
                     if (isTV) {
                         if (hasTracks) {
@@ -584,44 +533,7 @@ fun FolderBrowserScreen(
             }
         }
     }
-    // ── TV overlay drawer ─────────────────────────────────────────────────────
-    // Driven by the same drawerState as the phone drawer — the hamburger icon and
-    // closeDrawer() work identically on both platforms.
-    if (isTV) {
-        AnimatedVisibility(
-            visible = showTVDrawer,
-            enter = slideInHorizontally { -it } + fadeIn(animationSpec = tween(200)),
-            exit  = slideOutHorizontally { -it } + fadeOut(animationSpec = tween(200))
-        ) {
-            // Focus goes into the drawer when it opens and can't wander out of it
-            // (arrows would otherwise reach the browser behind); Back closes it.
-            val drawerFocus = remember { FocusRequester() }
-            TvInitialFocus(true, drawerFocus)
-            Row(Modifier.fillMaxSize()) {
-                ModalDrawerSheet(Modifier.width(320.dp).tvFocusTrap(true, drawerFocus)) {
-                    DrawerMenuItems(
-                        onClose = { showTVDrawer = false },
-                        onOpenServerSettings = onOpenServerSettings,
-                        onOpenAutoDjSettings = onOpenAutoDjSettings,
-                        onOpenThemeSettings = onOpenThemeSettings,
-                        onOpenLanguageSettings = onOpenLanguageSettings,
-                        onOpenPublicLinks = onOpenPublicLinks,
-                        onOpenEqualizer = onOpenEqualizer
-                    )
-                }
-                // Scrim — tapping the dim area closes the drawer
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                        .clickable { showTVDrawer = false }
-                )
-            }
-        }
-    }
-    } // Box
-    } // ModalNavigationDrawer content
+    } // AppDrawer
 
     // ── Playlist picker (swipe-to-add) — shared frosted-glass overlay ─────────
     if (showPlaylistPicker && songToAdd != null) {
@@ -805,78 +717,6 @@ fun FolderBrowserScreen(
             confirmButton = { TextButton(onClick = { actionError = null }) { Text(stringResource(R.string.common_ok)) } }
         )
     }
-}
-
-// ── Drawer menu items ─────────────────────────────────────────────────────────
-
-/**
- * The four navigation items shown inside the hamburger drawer.
- * Shared by the phone [ModalDrawerSheet] (inside [ModalNavigationDrawer]) and
- * the TV [AnimatedVisibility] overlay, so the content is never duplicated.
- */
-@Composable
-private fun DrawerMenuItems(
-    onClose: () -> Unit,
-    onOpenServerSettings: () -> Unit,
-    onOpenAutoDjSettings: () -> Unit,
-    onOpenThemeSettings: () -> Unit,
-    onOpenLanguageSettings: () -> Unit,
-    onOpenPublicLinks: () -> Unit,
-    onOpenEqualizer: () -> Unit
-) {
-    val isTV = LocalIsTV.current
-    val itemModifier = Modifier
-        .padding(horizontal = 12.dp, vertical = 4.dp)
-        .tvFocusRing(isTV, TvPillShape, 1.02f)
-    Spacer(Modifier.height(12.dp))
-    Text(
-        stringResource(R.string.app_name),
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
-    )
-    HorizontalDivider()
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.browser_drawer_server)) },
-        icon = { Icon(Icons.Default.Dns, contentDescription = null) },
-        selected = false,
-        onClick = { onClose(); onOpenServerSettings() },
-        modifier = itemModifier
-    )
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.browser_drawer_autodj)) },
-        icon = { Icon(Icons.Default.Headphones, contentDescription = null) },
-        selected = false,
-        onClick = { onClose(); onOpenAutoDjSettings() },
-        modifier = itemModifier
-    )
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.browser_drawer_equalizer)) },
-        icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
-        selected = false,
-        onClick = { onClose(); onOpenEqualizer() },
-        modifier = itemModifier
-    )
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.browser_drawer_theme)) },
-        icon = { Icon(Icons.Default.Palette, contentDescription = null) },
-        selected = false,
-        onClick = { onClose(); onOpenThemeSettings() },
-        modifier = itemModifier
-    )
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.browser_drawer_language)) },
-        icon = { Icon(Icons.Default.Language, contentDescription = null) },
-        selected = false,
-        onClick = { onClose(); onOpenLanguageSettings() },
-        modifier = itemModifier
-    )
-    NavigationDrawerItem(
-        label = { Text(stringResource(R.string.browser_drawer_public_links)) },
-        icon = { Icon(Icons.Default.Link, contentDescription = null) },
-        selected = false,
-        onClick = { onClose(); onOpenPublicLinks() },
-        modifier = itemModifier
-    )
 }
 
 // ── Entry row ─────────────────────────────────────────────────────────────────

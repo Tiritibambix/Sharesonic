@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -301,6 +303,44 @@ fun FrostedSongContextMenu(
                 icon = Icons.Default.QueueMusic,
                 label = stringResource(R.string.browser_add_to_playlist),
                 onClick = { onDismiss(); onAddToPlaylist() },
+            )
+        }
+    }
+}
+
+/** Frosted-glass long-press menu for a folder: the folder rows of the browser's menu. */
+@Composable
+fun FrostedFolderContextMenu(
+    folder: EntryDto,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    FrostedOverlay(onDismiss = onDismiss) {
+        FrostedCard {
+            Text(
+                folder.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            ContextRow(
+                icon = Icons.Default.PlayArrow,
+                label = stringResource(R.string.browser_play_all),
+                onClick = { onDismiss(); onPlayAll() },
+            )
+            ContextRow(
+                icon = Icons.Default.Shuffle,
+                label = stringResource(R.string.browser_shuffle),
+                onClick = { onDismiss(); onShuffle() },
+            )
+            ContextRow(
+                icon = Icons.Default.Share,
+                label = stringResource(R.string.common_share),
+                onClick = { onDismiss(); onShare() },
             )
         }
     }

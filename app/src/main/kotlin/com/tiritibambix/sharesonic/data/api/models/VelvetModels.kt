@@ -132,7 +132,9 @@ data class VelvetFile(
 /** Outer wrapper returned by pullMetadata=true on each file entry. */
 data class VelvetFileMetaWrapper(
     val filepath: String? = null,
-    val metadata: VelvetInnerMetadata? = null
+    val metadata: VelvetInnerMetadata? = null,
+    /** When the file was added, in Unix seconds. Only `/db/recent/added` sends it. */
+    val ts: Double? = null
 )
 
 /** Inner metadata object (audio tags + file hash). */
@@ -538,4 +540,24 @@ data class SimilarArtistsResponse(
  */
 data class SimilarStatusResponse(
     val similarArtists: Boolean? = null
+)
+
+// ── Home screen ────────────────────────────────────────────────────────────────
+
+/** Body of the "latest songs" lists: recently added, recently played, most played. */
+data class SongLimitRequest(val limit: Int)
+
+/** Songs played on one past day. [key]: yesterday, lastWeekSameDay, lastMonthSameDay, lastYearSameDay. */
+data class HomeSummarySection(
+    val key: String? = null,
+    val songs: List<VelvetFileMetaWrapper> = emptyList()
+)
+
+/** GET /api/v1/db/home-summary. The server counts days in UTC. */
+data class HomeSummaryResponse(
+    val todayCount: Int = 0,
+    val weekCount: Int = 0,
+    /** Consecutive days with at least one play. */
+    val streak: Int = 0,
+    val sections: List<HomeSummarySection> = emptyList()
 )

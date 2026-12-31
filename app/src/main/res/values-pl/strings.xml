@@ -308,4 +308,39 @@
     <string name="crash_title">Poprzednia awaria</string>
 
     <string name="widget_description">Sterowanie odtwarzaniem, ocena i przełącznik Auto-DJ dla bieżącego utworu.</string>
+
+    <!-- Home screen -->
+    <string name="home_folders">Foldery</string>
+    <string name="home_greeting_morning">Dzień dobry</string>
+    <string name="home_greeting_afternoon">Miłego popołudnia</string>
+    <string name="home_greeting_evening">Dobry wieczór</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
+    <plurals name="home_stat_today">
+        <item quantity="one">%1$d utwór dzisiaj</item>
+        <item quantity="few">%1$d utwory dzisiaj</item>
+        <item quantity="many">%1$d utworów dzisiaj</item>
+        <item quantity="other">%1$d utworu dzisiaj</item>
+    </plurals>
+    <string name="home_stat_week">%1$d w tym tygodniu</string>
+    <plurals name="home_stat_streak">
+        <item quantity="one">%1$d dzień z rzędu</item>
+        <item quantity="few">%1$d dni z rzędu</item>
+        <item quantity="many">%1$d dni z rzędu</item>
+        <item quantity="other">%1$d dnia z rzędu</item>
+    </plurals>
+    <string name="home_vibe_off">Utrzymaj klimat</string>
+    <string name="home_vibe_on">Auto-DJ utrzymuje klimat</string>
+    <string name="home_vibe_title">Więcej w stylu %1$s</string>
+    <string name="home_vibe_start">Uruchom Auto-DJ od tego miejsca</string>
+    <string name="home_recently_added">Ostatnio dodane</string>
+    <string name="home_badge_new">NOWE</string>
+    <string name="home_various_artists">Różni wykonawcy</string>
+    <string name="home_continue">Słuchaj dalej</string>
+    <string name="home_yesterday">Wczoraj</string>
+    <string name="home_last_week">Tydzień temu, ten sam dzień</string>
+    <string name="home_last_month">Miesiąc temu, ten sam dzień</string>
+    <string name="home_last_year">Rok temu, ten sam dzień</string>
+    <string name="home_nostalgia">Nostalgia</string>
+    <string name="home_favourites">Obecne ulubione</string>
+    <string name="home_most_played">Najczęściej odtwarzane</string>
 </resources>

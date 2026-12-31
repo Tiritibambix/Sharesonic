@@ -325,4 +325,35 @@
 
     <!-- ── Home-screen widget ─────────────────────────────────────────── -->
     <string name="widget_description">Playback controls, rating and Auto-DJ toggle for the current track.</string>
+
+    <!-- Home screen -->
+    <string name="home_folders">Folders</string>
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
+    <plurals name="home_stat_today">
+        <item quantity="one">%1$d song today</item>
+        <item quantity="other">%1$d songs today</item>
+    </plurals>
+    <string name="home_stat_week">%1$d this week</string>
+    <plurals name="home_stat_streak">
+        <item quantity="one">%1$d day in a row</item>
+        <item quantity="other">%1$d days in a row</item>
+    </plurals>
+    <string name="home_vibe_off">Keep the vibe going</string>
+    <string name="home_vibe_on">Auto-DJ is keeping the vibe</string>
+    <string name="home_vibe_title">More like %1$s</string>
+    <string name="home_vibe_start">Start Auto-DJ from here</string>
+    <string name="home_recently_added">Recently added</string>
+    <string name="home_badge_new">NEW</string>
+    <string name="home_various_artists">Various artists</string>
+    <string name="home_continue">Continue listening</string>
+    <string name="home_yesterday">Yesterday</string>
+    <string name="home_last_week">Last week, same day</string>
+    <string name="home_last_month">Last month, same day</string>
+    <string name="home_last_year">Last year, same day</string>
+    <string name="home_nostalgia">Nostalgia</string>
+    <string name="home_favourites">Current favourites</string>
+    <string name="home_most_played">Most played</string>
 </resources>

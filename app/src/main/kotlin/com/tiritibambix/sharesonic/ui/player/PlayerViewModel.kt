@@ -143,6 +143,9 @@ class PlayerViewModel(
         getCachedVpaths = { cachedVpaths },
     )
 
+    /** Similar artists currently steering Auto-DJ (names to display, closest first). */
+    val similarArtists: StateFlow<List<String>> = autoDj.similarNames
+
     /** Set when the user presses next on the last track with Auto-DJ on: the next
      *  DJ pick to be enqueued is played immediately instead of just queued. */
     private var djSkipPending = false
@@ -1053,6 +1056,19 @@ class PlayerViewModel(
     fun toggleAutoDj() {
         val next = !_state.value.autoDjEnabled
         viewModelScope.launch { settingsRepo.saveAutoDjEnabled(next) }
+    }
+
+    /**
+     * Turn Auto-DJ on from the Home screen: it carries on from the current track, or from
+     * [song] when nothing is loaded. Music starts if it was not playing.
+     */
+    fun startAutoDjFrom(song: EntryDto) {
+        val s = _state.value
+        when {
+            s.currentSong == null -> playSong(song)
+            !s.isPlaying -> playPause()
+        }
+        if (!s.autoDjEnabled) toggleAutoDj()
     }
 
     // ── Share ─────────────────────────────────────────────────────────────────

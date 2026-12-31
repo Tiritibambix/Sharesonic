@@ -41,6 +41,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 
 | Feature | Details |
 |---|---|
+| **Home screen** | Your folders in a row, then recently added albums, continue listening, what you played yesterday or the same day last week, month and year, nostalgia and current favourites, with one-tap Auto-DJ |
 | **Folder browsing** | Navigate your full directory tree from root to individual tracks |
 | **Shuffle library** | Server-side random pick via native Velvet API, 30 tracks, no repeats |
 | **Shuffle folder** | Shuffle every track under any sub-directory. Gathered server-side (recursive scan + batch metadata) so it scales to huge folders; very large folders (100k+ tracks) are randomly sampled down to 5000 |
@@ -178,6 +179,10 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `POST /api/v1/auth/login` | JWT authentication |
 | `GET /api/v1/auth/refresh` | Refresh JWT on boot |
 | `POST /api/v1/file-explorer` | Folder browsing + file metadata |
+| `POST /api/v1/db/recent/added` | Recently added albums (Home) |
+| `POST /api/v1/db/stats/recently-played` | Continue listening (Home) |
+| `POST /api/v1/db/stats/most-played` | Nostalgia and current favourites (Home) |
+| `GET /api/v1/db/home-summary` | Listening counters and "same day" shelves (Home) |
 | `POST /api/v1/file-explorer/recursive` | Every filepath under a folder in one request (folder shuffle) |
 | `POST /api/v1/db/metadata/batch` | Batch metadata for a list of filepaths (folder shuffle) |
 | `POST /api/v1/db/search` | Full-text search (folders, artists, albums, songs) |

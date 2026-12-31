@@ -308,4 +308,39 @@
     <string name="crash_title">Предыдущий сбой</string>
 
     <string name="widget_description">Управление воспроизведением, оценка и переключатель Auto-DJ для текущего трека.</string>
+
+    <!-- Home screen -->
+    <string name="home_folders">Папки</string>
+    <string name="home_greeting_morning">Доброе утро</string>
+    <string name="home_greeting_afternoon">Добрый день</string>
+    <string name="home_greeting_evening">Добрый вечер</string>
+    <string name="home_greeting_named">%1$s, %2$s</string>
+    <plurals name="home_stat_today">
+        <item quantity="one">%1$d трек сегодня</item>
+        <item quantity="few">%1$d трека сегодня</item>
+        <item quantity="many">%1$d треков сегодня</item>
+        <item quantity="other">%1$d трека сегодня</item>
+    </plurals>
+    <string name="home_stat_week">%1$d за неделю</string>
+    <plurals name="home_stat_streak">
+        <item quantity="one">%1$d день подряд</item>
+        <item quantity="few">%1$d дня подряд</item>
+        <item quantity="many">%1$d дней подряд</item>
+        <item quantity="other">%1$d дня подряд</item>
+    </plurals>
+    <string name="home_vibe_off">Сохраните настроение</string>
+    <string name="home_vibe_on">Авто-DJ держит настроение</string>
+    <string name="home_vibe_title">Похоже на %1$s</string>
+    <string name="home_vibe_start">Запустить Авто-DJ отсюда</string>
+    <string name="home_recently_added">Недавно добавленные</string>
+    <string name="home_badge_new">НОВОЕ</string>
+    <string name="home_various_artists">Разные исполнители</string>
+    <string name="home_continue">Продолжить слушать</string>
+    <string name="home_yesterday">Вчера</string>
+    <string name="home_last_week">Неделю назад, в этот день</string>
+    <string name="home_last_month">Месяц назад, в этот день</string>
+    <string name="home_last_year">Год назад, в этот день</string>
+    <string name="home_nostalgia">Ностальгия</string>
+    <string name="home_favourites">Сейчас в фаворитах</string>
+    <string name="home_most_played">Чаще всего</string>
 </resources>

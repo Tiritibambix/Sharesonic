@@ -19,8 +19,10 @@ import com.tiritibambix.sharesonic.data.api.models.LyricsResponse
 import com.tiritibambix.sharesonic.data.api.models.RecursiveScanRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchResponse
+import com.tiritibambix.sharesonic.data.api.models.HomeSummaryResponse
 import com.tiritibambix.sharesonic.data.api.models.PlayEventRequest
 import com.tiritibambix.sharesonic.data.api.models.PlayPauseRequest
+import com.tiritibambix.sharesonic.data.api.models.SongLimitRequest
 import com.tiritibambix.sharesonic.data.api.models.PlayStartRequest
 import com.tiritibambix.sharesonic.data.api.models.PlayStartResponse
 import com.tiritibambix.sharesonic.data.api.models.ScrobbleFilepathRequest
@@ -108,6 +110,33 @@ interface VelvetApiService {
         @Header("x-access-token") token: String,
         @Path("playlistId") playlistId: String
     ): ResponseBody
+
+    // ── Home screen ───────────────────────────────────────────────────────────
+
+    /** Latest files added to the library, newest first, each with its `ts`. */
+    @POST("api/v1/db/recent/added")
+    suspend fun recentlyAdded(
+        @Header("x-access-token") token: String,
+        @Body request: SongLimitRequest
+    ): List<VelvetFileMetaWrapper>
+
+    /** Latest songs this user played, newest first. */
+    @POST("api/v1/db/stats/recently-played")
+    suspend fun recentlyPlayed(
+        @Header("x-access-token") token: String,
+        @Body request: SongLimitRequest
+    ): List<VelvetFileMetaWrapper>
+
+    /** Songs this user played the most. */
+    @POST("api/v1/db/stats/most-played")
+    suspend fun mostPlayed(
+        @Header("x-access-token") token: String,
+        @Body request: SongLimitRequest
+    ): List<VelvetFileMetaWrapper>
+
+    /** Listening counters and what was played yesterday / a week / a month / a year ago. */
+    @GET("api/v1/db/home-summary")
+    suspend fun homeSummary(@Header("x-access-token") token: String): HomeSummaryResponse
 
     // ── Random songs ──────────────────────────────────────────────────────────
 

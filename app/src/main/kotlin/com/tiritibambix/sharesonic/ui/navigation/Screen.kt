@@ -6,6 +6,9 @@ sealed class Screen(val route: String) {
 
     data object Settings : Screen("settings")
 
+    /** The opening screen once a server is configured: folders row + Velvet's Home shelves. */
+    data object Home : Screen("home")
+
     data object Browser : Screen("browser/{folderId}?folderName={folderName}") {
         /**
          * Velvet paths like "/Reggae/Bob Marley" contain slashes that would
