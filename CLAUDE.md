@@ -18,7 +18,8 @@ The goal is an app that does a handful of things well:
 * Sleep timer (pause after a chosen duration)
 * Lyrics viewer for the current track
 * Native Android per-band equalizer
-* Hamburger navigation drawer (Server, Auto-DJ, Equalizer, Themes, Language, Public Links) reachable from anywhere, with Search and Playlists always pinned in the top bar
+* Listening statistics: time listened, favourite artists and songs, plays by hour and by weekday
+* Hamburger navigation drawer (Statistics, Server, Auto-DJ, Equalizer, Themes, Language, Public Links) reachable from anywhere, with Search and Playlists always pinned in the top bar
 * 12-language UI (en, nl, de, fr, es, it, pt, pl, ru, zh, ja, ko) with an in-app picker + a "System default" row
 
 ## Core Requirements
@@ -31,7 +32,7 @@ The goal is an app that does a handful of things well:
 * Share link generation: tap a track → generate a `server/shared/XXXXXXXXXX` public URL via the Velvet native share API → Android share sheet opens with that URL ready to send
 * Share queue: from the queue view, generate a single public link covering every track currently queued (same native share endpoint, fed the queue's filepaths); Subsonic-search-origin tracks are skipped since they aren't shareable through it
 * Star ratings: rate the current track 0–5 stars from Now Playing (synced to Velvet's native 0–10 half-star scale); tapping the active star — or an explicit always-visible clear button — resets it back to "unrated", mirroring the Auto-DJ "minimum rating" picker's affordance
-* Settings reachable via a hamburger navigation drawer containing **Server**, **Auto-DJ**, **Equalizer**, **Themes**, **Language** and **Public Links**; the hamburger glyph stays in the top-left of every drawer destination so users can tap back out; Search and Playlists icons remain pinned top-right in the Folder Browser at all times
+* Settings reachable via a hamburger navigation drawer containing **Statistics**, **Server**, **Auto-DJ**, **Equalizer**, **Themes**, **Language** and **Public Links**; the hamburger glyph stays in the top-left of every drawer destination so users can tap back out; Search and Playlists icons remain pinned top-right in the Folder Browser at all times
 * Language picker (drawer + Settings hub) covering 12 UI languages (matches Velvet's set: en/nl/de/fr/es/it/pt/pl/ru/zh/ja/ko) plus "System default" — the selected BCP-47 tag is persisted in DataStore and applied by `MainActivity.attachBaseContext` (Configuration.setLocale + createConfigurationContext) so every `stringResource` resolves through the wrapped context; changing the language triggers `activity.recreate()`. Playback (PlaybackService) is unaffected — its media notification follows the system locale as expected. Auto-DJ, ViewModel/data-layer error messages and other strings outside `@Composable` context are still English (a known follow-up)
 * Sleep timer, lyrics and full track-info dialog reachable from the Now Playing "⋮ More" bottom sheet
 * Equalizer: native Android per-band effect attached to the ExoPlayer audio session, with persistent on/off + per-band gains
@@ -70,7 +71,7 @@ The goal is an app that does a handful of things well:
 
 ### Key Screens
 
-1. **Navigation drawer** — hamburger menu opening a frosted-glass sheet sized to ~80% of the screen width (`Modifier.width(maxWidth * 0.8f)` + `Modifier.blur()` on the content behind it via `animateDpAsState`), so a blurred sliver of the browser stays visible and tappable on the right — making the swipe-to-dismiss gesture obvious without anyone having to discover it. Lists **Server**, **Auto-DJ**, **Equalizer**, **Themes**, **Public Links**; each destination keeps the hamburger glyph as its `navigationIcon` so tapping it again exits straight back out
+1. **Navigation drawer** — hamburger menu opening a frosted-glass sheet sized to ~80% of the screen width (`Modifier.width(maxWidth * 0.8f)` + `Modifier.blur()` on the content behind it via `animateDpAsState`), so a blurred sliver of the browser stays visible and tappable on the right — making the swipe-to-dismiss gesture obvious without anyone having to discover it. Lists **Statistics**, **Server**, **Auto-DJ**, **Equalizer**, **Themes**, **Language**, **Public Links**; each destination keeps the hamburger glyph as its `navigationIcon` so tapping it again exits straight back out
 2. **Server / Auto-DJ / Equalizer / Themes / Public Links settings** — each is its own screen reachable only via the drawer; Server holds the Velvet URL, username, password and connection test. The Equalizer screen exposes an on/off toggle, per-band gain sliders and a "reset to flat" action (see [Equalizer](#equalizer) below). The Themes screen (`ThemeSettingsScreen.kt`) shows 6 tappable theme rows (colour-dot previews + radio buttons) plus an accent-color row that opens `AccentColorSheet` — 5 curated preset swatches + a "Theme default" reset chip + an HSV picker (three `GradientBar`s: hue / saturation / value). Every settings screen passes `miniPlayerVisible` so its scrollable content clears the collapsed mini bar
 3. **Folder Browser** — real filesystem tree via native API; swipe right → add to playlist (frosted-glass picker with inline "New playlist" create + existing playlists), swipe left → add to queue; long press → frosted-glass context menu (Material icons, left-aligned labels: Play, Play next, Add to queue, Add to playlist, Play all + Shuffle (folders), Share); alphabetical letter strip, in lists of folders only; Search and Playlists icons are pinned in the top-right of the `TopAppBar` at all times (not folded into the drawer); Home icon in the top bar jumps back to the Home screen in one tap (pops the whole browser stack). Play/Shuffle FABs use explicit `containerColor = primary` to stay vivid when an accent override is active. **A list of tracks** (`ui/browser/AlbumFolder.kt`, `isTrackList`: a folder with only tracks, or an album with fewer sub-folders than tracks) has a header with **Play** and **Shuffle** instead of the FABs (and of the TV top-bar icons; TV focus starts on Play), sub-folders last and no letters. When the tracks are one album (`albumOf`: one shared album tag, or no tag and no differing covers) the header also shows the cover, artist, year, song count and total length, and the rows show the track number instead of the cover (`2-5` with several discs), plus the artist when it differs. A fully numbered album is sorted by disc and track number (`inDisplayOrder`), else the server's file-name order is kept. Loose tracks keep their own covers
 4. **Now Playing** — non-scrolling full-screen player reached by dragging up the mini player (`PlayerPanel.kt`, `Animatable<Float>` 0..1, replaces the old `Screen.NowPlaying` route): an OKLCH radial ambient halo seeded from the artwork's vibrant pixels (`AmbientEngine.kt` + `AmbientColor.kt`, Crossfade 700 ms), floating firefly particles (`FloatingParticles.kt`, 22 dots, Lissajous drift), the cover art centred in a flexible (`weight(1f)`) area sized by `BoxWithConstraints` so the layout fits any screen without ever scrolling, title/artist/album, format/bitrate + star-rating row, generously spaced playback controls with a radial primary-colour glow behind the play/pause button (`drawBehind` + `Brush.radialGradient`), a 112-bar waveform seek bar (`WaveformSeekBar`, Canvas of vertical bars showing the track's real loudness, see [Waveform](#waveform); tap or drag to seek) with a blur-based glow on the played portion (sibling Canvas drawing the same bars at alpha 0.85 + `Modifier.blur(8.dp)`), a Share / Playlist action row (both open the shared frosted-glass modals — `FrostedShareExpiryDialog` and `FrostedPlaylistPicker` with inline "New playlist" create — hoisted to `NowPlayingScreen` so the whole Scaffold blurs behind them), and a "⋮ More" button opening a Material 3 `ModalBottomSheet` (`MoreActionsSheet`) with entries for **Go to album / folder** (collapses the player and opens the track's parent directory in the browser), **Sleep timer**, **Lyrics** and **Track info** (track info opens over a frosted-glass backdrop). Translucent TopAppBar (surface @ 35 % alpha) lets the ambient gradient bleed through; on the **Queue** page it fades to a near-opaque surface (92 % alpha) once the list is scrolled, so rows passing under the bar stay readable. **Dragging the cover sideways changes track** (`NowPlayingCover.kt`, phone only: left = next, right = previous, the neighbouring cover follows the finger); swiping left anywhere else opens the queue view
@@ -84,6 +85,8 @@ The goal is an app that does a handful of things well:
 12. **Sleep timer sheet** — opened from the ⋮ More sheet. Presets 15/30/45/60/90 min + custom, "cancel timer" when active. Hooked into the existing 500 ms position-polling loop in `PlayerViewModel`; the remaining time is exposed in `PlayerState.sleepRemainingMs` and the ⋮ icon is tinted with the accent colour while a timer is armed
 13. **Lyrics sheet** — opened from the ⋮ More sheet. Fetches lyrics for the current track via `/api/v1/lyrics` (server already parses synced/plain lines — no client-side LRC stripping). Timed lyrics follow the song (lit line kept in the middle, position read every 100 ms from the controller, scrolling by hand suspends it for 4 s) and tapping a line plays from it; TV: the block is one focus stop, Up / Down pick a line, OK plays from it. The sheet refetches when the track changes. Loading / plain text / "No lyrics found" / error states
 14. **Home** (`ui/home/`) — the start destination once a server is configured (`Screen.Home`); Back exits the app. Top to bottom: **folder row** (small icon + name tiles, scrolls sideways and away with the page; with a single library its sub-folders are shown instead, `HomeViewModel.setRoots`; the row's title opens the full browser), greeting + listening counters, **Auto-DJ card** ("More like *song*": the current track, else the last one played; a start button while Auto-DJ is off, `PlayerViewModel.startAutoDjFrom`), then Velvet's shelves: Recently added (album folders), Continue listening (one song per album), Yesterday, the same day last week / month / year, Nostalgia (most played, over 10 years old), Current favourites, or a single Most played when neither half has 3 songs. An empty shelf is not shown. **Tapping a song plays it, tapping an album opens its folder**; the shelves scroll sideways, so queue / playlist are in the long-press menu (hold OK or Menu on TV, `tvPressKeys`) instead of swipes. Shelves reload when the screen shows and is over a minute old. The library roots and folder actions (play all, shuffle, share) come from a root `FolderBrowserViewModel`. The drawer is `ui/components/AppDrawer.kt`, shared with the Folder Browser. The top bar also has a whole-library shuffle
+
+15. **Statistics** (`ui/stats/`) — drawer entry. Week / Month / Year chips, arrows to go back in time, then: time listened, plays, different songs, songs never played before; two single-colour bar charts (plays by hour, by weekday; tap a bar to read it, the highest one by default); the 10 most played artists and songs. Tapping an artist opens `ArtistResultsScreen` through its own route (`Screen.StatsArtist`, fed by `StatsViewModel`), tapping a song plays it. The charts come before the lists because on TV nothing after the last focusable row could be scrolled to
 
 ## Technical Stack
 
@@ -598,7 +601,7 @@ Content-Type: application/json
 → [ { "filepath": "Music/.../track.mp3", "metadata": { ... } }, ... ]   // bare array
 ```
 
-Every song whose `artist`/`album_artist` tag **exactly** matches one of `artists`. Pass a search
+Every song whose `album_artist` tag, or `artist` tag when it has no album artist, **exactly** matches one of `artists`. Pass a search
 result's normalized name **plus all its `variants`** (the match is exact-string against the raw tag,
 not the normalized name). Response shape = `VelvetFileMetaWrapper` (same as `db/random-songs`).
 Used when an artist is tapped in search: `SearchViewModel.fetchArtistSongsRaw()` →
@@ -675,6 +678,26 @@ POST /api/v1/db/stats/log-play   { filePath }            // play count + last pl
 * Requests go through one sequential queue (the closing call needs the `eventId` that
   play-start answers); failures are logged and dropped (a 401 renews the token, like every call).
   Off until the stored setting is read, so a user who disabled it never leaks a play.
+
+### Listening statistics
+
+```
+GET /api/v1/user/wrapped?period=weekly|monthly|quarterly|half-yearly|yearly&offset=0
+→ { total_plays, unique_songs, total_listening_ms, new_discoveries,
+    top_songs: [{ hash, title, artist, aaFile, play_count, total_played_ms }],
+    top_artists: [{ artist, play_count, total_played_ms }],
+    listening_by_hour: [24], listening_by_weekday: [7, Monday first], from_ms, to_ms, ... }
+```
+
+* `offset` goes from 0 (current period) to -260. Periods and hours are in the **server's** time zone.
+* It only counts plays reported to Velvet (see above), from every player.
+* Songs come with a content `hash`, no path: `VelvetRepository.findSongByHash` finds the file whose
+  `metadata.hash` is the same among the songs of that artist.
+* The artist is the **song's** tag, while `artist-folder-songs` matches the album artist when there is
+  one (so it misses songs on compilations). `songsOfArtist` / `findSongByHash` therefore use
+  `POST /api/v1/smart-playlists/run` `{ filters: { artistSearch }, limit: 1000 }`, which lists the songs
+  whose own tag contains the text (nothing is saved); the exact tag is then kept on the client.
+  `random-songs` with `returnAll` + `artists` doesn't fit: it samples 10 songs per artist.
 
 ### Home-screen widget
 

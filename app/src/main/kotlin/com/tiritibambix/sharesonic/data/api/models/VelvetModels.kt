@@ -547,6 +547,53 @@ data class SimilarStatusResponse(
     val similarArtists: Boolean? = null
 )
 
+// ── Listening statistics ──────────────────────────────────────────────────────
+
+data class StatsSong(
+    /** Content hash of the file: the server gives no path here. */
+    val hash: String = "",
+    val title: String? = null,
+    val artist: String? = null,
+    @SerializedName("aaFile") val coverArt: String? = null,
+    @SerializedName("play_count") val plays: Int = 0
+)
+
+data class StatsArtist(
+    val artist: String = "",
+    @SerializedName("play_count") val plays: Int = 0,
+    @SerializedName("total_played_ms") val listenedMs: Long = 0
+)
+
+/** GET /api/v1/user/wrapped (only the fields the statistics page shows). */
+data class StatsResponse(
+    @SerializedName("total_plays") val totalPlays: Int = 0,
+    @SerializedName("unique_songs") val uniqueSongs: Int = 0,
+    @SerializedName("total_listening_ms") val listenedMs: Long = 0,
+    /** Songs of the period never played before it. */
+    @SerializedName("new_discoveries") val newDiscoveries: Int = 0,
+    /** The 10 most played, like [topArtists]. */
+    @SerializedName("top_songs") val topSongs: List<StatsSong> = emptyList(),
+    @SerializedName("top_artists") val topArtists: List<StatsArtist> = emptyList(),
+    /** Plays per hour, from midnight, in the server's time zone. */
+    @SerializedName("listening_by_hour") val byHour: List<Int> = emptyList(),
+    /** Plays per day of the week, from Monday. */
+    @SerializedName("listening_by_weekday") val byWeekday: List<Int> = emptyList(),
+    /** Start of the period: midnight for the server. */
+    @SerializedName("from_ms") val fromMs: Long = 0
+)
+
+/** Request body for POST /api/v1/smart-playlists/run, which lists songs without saving anything. */
+data class SongFilterRequest(
+    val filters: SongFilters,
+    /** 1000 at most. */
+    val limit: Int = 1000
+)
+
+/** [artistSearch]: part of the artist tag of the song, 200 characters at most. */
+data class SongFilters(val artistSearch: String)
+
+data class SongFilterResponse(val songs: List<VelvetFileMetaWrapper> = emptyList())
+
 // ── Auto-DJ: learned from skips ───────────────────────────────────────────────
 
 /** What a learned entry is about. [apiName] is the server's name for it. */

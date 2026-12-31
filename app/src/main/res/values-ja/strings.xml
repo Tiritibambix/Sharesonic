@@ -350,4 +350,25 @@
     <string name="home_nostalgia">懐かしの曲</string>
     <string name="home_favourites">最近のお気に入り</string>
     <string name="home_most_played">よく聴く曲</string>
+
+    <string name="stats_title">統計</string>
+    <string name="stats_week">週</string>
+    <string name="stats_month">月</string>
+    <string name="stats_year">年</string>
+    <string name="stats_previous">前の期間</string>
+    <string name="stats_next">次の期間</string>
+    <string name="stats_listened">再生時間</string>
+    <string name="stats_plays">再生回数</string>
+    <string name="stats_unique">曲の種類</string>
+    <string name="stats_new">初めて聴いた曲</string>
+    <string name="stats_by_hour">時間帯別</string>
+    <string name="stats_by_day">曜日別</string>
+    <string name="stats_top_artists">よく聴くアーティスト</string>
+    <string name="stats_top_songs">よく聴く曲</string>
+    <string name="stats_empty">この期間の再生はありません</string>
+    <string name="stats_report_off">「%1$s」がオフです。Sharesonic での再生は集計されません。</string>
+    <string name="stats_open_failed">開けませんでした</string>
+    <plurals name="stats_play_count">
+        <item quantity="other">%1$d 回</item>
+    </plurals>
 </resources>

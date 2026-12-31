@@ -372,4 +372,26 @@
     <string name="home_nostalgia">Nostalgie</string>
     <string name="home_favourites">Favoris du moment</string>
     <string name="home_most_played">Les plus écoutés</string>
+
+    <string name="stats_title">Statistiques</string>
+    <string name="stats_week">Semaine</string>
+    <string name="stats_month">Mois</string>
+    <string name="stats_year">Année</string>
+    <string name="stats_previous">Période précédente</string>
+    <string name="stats_next">Période suivante</string>
+    <string name="stats_listened">Temps d\'écoute</string>
+    <string name="stats_plays">Écoutes</string>
+    <string name="stats_unique">Titres différents</string>
+    <string name="stats_new">Premières écoutes</string>
+    <string name="stats_by_hour">Selon l\'heure</string>
+    <string name="stats_by_day">Selon le jour</string>
+    <string name="stats_top_artists">Artistes préférés</string>
+    <string name="stats_top_songs">Titres préférés</string>
+    <string name="stats_empty">Rien d\'écouté sur cette période</string>
+    <string name="stats_report_off">« %1$s » est désactivé : ce que vous écoutez dans Sharesonic n\'est pas compté.</string>
+    <string name="stats_open_failed">Impossible de l\'ouvrir</string>
+    <plurals name="stats_play_count">
+        <item quantity="one">%1$d écoute</item>
+        <item quantity="other">%1$d écoutes</item>
+    </plurals>
 </resources>

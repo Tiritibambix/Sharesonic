@@ -353,4 +353,26 @@
     <string name="home_nostalgia">Nostalgie</string>
     <string name="home_favourites">Huidige favorieten</string>
     <string name="home_most_played">Meest afgespeeld</string>
+
+    <string name="stats_title">Statistieken</string>
+    <string name="stats_week">Week</string>
+    <string name="stats_month">Maand</string>
+    <string name="stats_year">Jaar</string>
+    <string name="stats_previous">Vorige periode</string>
+    <string name="stats_next">Volgende periode</string>
+    <string name="stats_listened">Luistertijd</string>
+    <string name="stats_plays">Keer afgespeeld</string>
+    <string name="stats_unique">Verschillende nummers</string>
+    <string name="stats_new">Voor het eerst gehoord</string>
+    <string name="stats_by_hour">Per uur</string>
+    <string name="stats_by_day">Per dag</string>
+    <string name="stats_top_artists">Favoriete artiesten</string>
+    <string name="stats_top_songs">Favoriete nummers</string>
+    <string name="stats_empty">Niets beluisterd in deze periode</string>
+    <string name="stats_report_off">‘%1$s’ staat uit: wat je in Sharesonic beluistert, wordt niet meegeteld.</string>
+    <string name="stats_open_failed">Kan het niet openen</string>
+    <plurals name="stats_play_count">
+        <item quantity="one">%1$d keer</item>
+        <item quantity="other">%1$d keer</item>
+    </plurals>
 </resources>

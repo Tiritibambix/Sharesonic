@@ -20,6 +20,9 @@ import com.tiritibambix.sharesonic.data.api.models.HomeSummaryResponse
 import com.tiritibambix.sharesonic.data.api.models.ForgetLearnedRequest
 import com.tiritibambix.sharesonic.data.api.models.LearnedKind
 import com.tiritibambix.sharesonic.data.api.models.LearnedSkipsResponse
+import com.tiritibambix.sharesonic.data.api.models.SongFilterRequest
+import com.tiritibambix.sharesonic.data.api.models.SongFilters
+import com.tiritibambix.sharesonic.data.api.models.StatsResponse
 import com.tiritibambix.sharesonic.data.api.models.MetadataRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetLoginRequest
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
@@ -828,6 +831,39 @@ class VelvetRepository(private val api: VelvetApiService) {
     suspend fun getShareList(token: String): Result<List<VelvetShareListItem>> = try {
         Result.Success(api.getShareList(token))
     } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+
+    // ── Listening statistics ──────────────────────────────────────────────────
+
+    suspend fun getStats(token: String, period: String, offset: Int): Result<StatsResponse> = try {
+        Result.Success(api.getStats(token, period, offset))
+    } catch (e: Exception) { callError(e) }
+
+    /**
+     * The song with this content [hash], looked up among those of [artist] (its raw tag):
+     * the statistics name a song by its hash only, and no endpoint resolves one.
+     */
+    suspend fun findSongByHash(token: String, artist: String, hash: String): Result<EntryDto?> = try {
+        val row = trackArtistRows(token, artist).firstOrNull { it.metadata?.hash == hash }
+        Result.Success(row?.let { fileMetaWrapperToEntryDto(it) })
+    } catch (e: Exception) { callError(e) }
+
+    /**
+     * Songs of an [artist] of the statistics (a raw tag), the ones on compilations included,
+     * then the rest of the albums under that name ("feat." credits).
+     */
+    suspend fun songsOfArtist(token: String, artist: String): Result<List<EntryDto>> = try {
+        val rows = trackArtistRows(token, artist) +
+            api.artistFolderSongs(token, ArtistFolderSongsRequest(artists = listOf(artist)))
+        Result.Success(rows.distinctBy { it.filepath }.mapNotNull { fileMetaWrapperToEntryDto(it) })
+    } catch (e: Exception) { callError(e) }
+
+    /**
+     * Songs whose own artist tag is [artist], the one the statistics count.
+     * [artistFolderSongs] matches the album artist first, so it misses compilations.
+     */
+    private suspend fun trackArtistRows(token: String, artist: String): List<VelvetFileMetaWrapper> =
+        api.filterSongs(token, SongFilterRequest(SongFilters(artistSearch = artist.take(200))))
+            .songs.filter { it.metadata?.artist == artist }
 
     // ── Auto-DJ: learned from skips ───────────────────────────────────────────
 

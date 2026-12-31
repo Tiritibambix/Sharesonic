@@ -67,6 +67,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Save queue as playlist** | From the queue view, save every track currently queued as a brand-new named playlist in one tap |
 | **Search** | Pill-shaped, Material You search bar with full-text search grouped into Folders, Artists, Albums and Songs. Tapping a folder navigates straight to it; tapping an artist opens a list of that artist's tracks (featuring/variant spellings included); swipe or long-press any song result to add it to the queue or a playlist |
 | **Scrobbling** | Playback reported to Velvet, forwarded to Last.fm + ListenBrainz (no API keys needed). Requires **"Scrobble from External Apps"** to be enabled in Velvet's server settings; otherwise Velvet silently ignores the scrobble calls |
+| **Listening statistics** | Per week, month or year: time listened, favourite artists and songs, and when you listen, by hour and by day. Tap an artist to list their songs, a song to play it |
 | **Play statistics** | Plays, skips and pauses reported to Velvet exactly like its web player: they feed Wrapped, the play counts and Auto-DJ skip learning, so listening here and on the web add up. One switch at the bottom of the Auto-DJ screen turns it off |
 | **Language** | 12-language UI (English, Nederlands, Deutsch, Français, Español, Italiano, Português, Polski, Русский, 中文, 日本語, 한국어) plus "System default". Pick from the drawer or Settings hub; the app relaunches instantly in the chosen language |
 | **Crash reporter** | If the app ever crashes, the full stack trace is shown in a copyable dialog on the next launch. No adb needed to diagnose |
@@ -202,6 +203,7 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `POST /api/v1/db/random-songs` | Random song for shuffle (called 30×); Auto-DJ candidate batch (`returnAll`, scored client-side) |
 | `GET /api/v1/lastfm/similar-artists` | Similar artists for Auto-DJ (source chosen server-side: ListenBrainz, TIDAL or Last.fm) |
 | `GET /api/v1/lastfm/status` | Whether that similar-artists source is available (greys out the Auto-DJ switch when it is not) |
+| `GET /api/v1/user/wrapped` | Listening statistics for a week, a month or a year |
 | `GET /api/v1/autodj/learned` | What Auto-DJ learned from your skips |
 | `POST /api/v1/autodj/learned/forget`, `reset` | Forget one entry, or everything |
 | `GET /api/v1/playlist/getall` | List playlists |

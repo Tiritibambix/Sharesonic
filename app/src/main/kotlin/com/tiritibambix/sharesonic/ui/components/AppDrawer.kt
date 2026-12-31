@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
@@ -39,6 +40,7 @@ import kotlinx.coroutines.launch
 
 /** Where each entry of the navigation drawer leads. */
 class DrawerActions(
+    val onOpenStats: () -> Unit,
     val onOpenServerSettings: () -> Unit,
     val onOpenAutoDjSettings: () -> Unit,
     val onOpenEqualizer: () -> Unit,
@@ -175,6 +177,7 @@ private fun DrawerMenuItems(actions: DrawerActions, onClose: () -> Unit) {
         modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
     )
     HorizontalDivider()
+    DrawerItem(R.string.stats_title, Icons.Default.BarChart) { onClose(); actions.onOpenStats() }
     DrawerItem(R.string.browser_drawer_server, Icons.Default.Dns) { onClose(); actions.onOpenServerSettings() }
     DrawerItem(R.string.browser_drawer_autodj, Icons.Default.Headphones) { onClose(); actions.onOpenAutoDjSettings() }
     DrawerItem(R.string.browser_drawer_equalizer, Icons.Default.GraphicEq) { onClose(); actions.onOpenEqualizer() }

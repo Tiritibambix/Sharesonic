@@ -2,6 +2,9 @@ package com.tiritibambix.sharesonic.data.api
 
 import com.tiritibambix.sharesonic.data.api.models.ForgetLearnedRequest
 import com.tiritibambix.sharesonic.data.api.models.LearnedSkipsResponse
+import com.tiritibambix.sharesonic.data.api.models.SongFilterRequest
+import com.tiritibambix.sharesonic.data.api.models.SongFilterResponse
+import com.tiritibambix.sharesonic.data.api.models.StatsResponse
 import com.tiritibambix.sharesonic.data.api.models.ArtistFolderSongsRequest
 import com.tiritibambix.sharesonic.data.api.models.FileExplorerRequest
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
@@ -113,6 +116,23 @@ interface VelvetApiService {
         @Header("x-access-token") token: String,
         @Path("playlistId") playlistId: String
     ): ResponseBody
+
+    // ── Listening statistics ──────────────────────────────────────────────────
+
+    /** [period]: weekly, monthly, yearly. [offset]: 0 = the current one, -1 = the one before… */
+    @GET("api/v1/user/wrapped")
+    suspend fun getStats(
+        @Header("x-access-token") token: String,
+        @Query("period") period: String,
+        @Query("offset") offset: Int
+    ): StatsResponse
+
+    /** Songs matching a filter, by artist, album and track number. */
+    @POST("api/v1/smart-playlists/run")
+    suspend fun filterSongs(
+        @Header("x-access-token") token: String,
+        @Body request: SongFilterRequest
+    ): SongFilterResponse
 
     // ── Auto-DJ: learned from skips ───────────────────────────────────────────
 

@@ -65,6 +65,18 @@ sealed class Screen(val route: String) {
     /** Auto-DJ configuration panel, accessible from Settings. */
     data object AutoDjSettings : Screen("autodj-settings")
 
+    /** Listening statistics, accessible from the drawer. */
+    data object Stats : Screen("stats")
+
+    /**
+     * Songs of an artist tapped in [Stats]: the [ArtistResults] page, fed by the StatsViewModel
+     * of the statistics page below it.
+     */
+    data object StatsArtist : Screen("stats-artist/{artistName}") {
+        fun createRoute(artistName: String): String = "stats-artist/${artistName.urlEncode()}"
+        const val ARG_NAME = "artistName"
+    }
+
     /** What Auto-DJ learned from the user's skips, accessible from the Auto-DJ settings. */
     data object LearnedSkips : Screen("autodj-learned")
 

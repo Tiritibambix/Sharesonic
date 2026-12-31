@@ -64,6 +64,9 @@ import com.tiritibambix.sharesonic.ui.player.PlayerPanel
 import com.tiritibambix.sharesonic.ui.player.rememberPlayerPanelState
 import com.tiritibambix.sharesonic.ui.components.FrostedConfirmDialog
 import com.tiritibambix.sharesonic.ui.share.ShareConfirmScreen
+import com.tiritibambix.sharesonic.ui.stats.StatsScreen
+import com.tiritibambix.sharesonic.ui.stats.StatsViewModel
+import com.tiritibambix.sharesonic.ui.stats.StatsViewModelFactory
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.TvSafeHorizontal
 import com.tiritibambix.sharesonic.utils.TvSafeVertical
@@ -240,6 +243,7 @@ fun AppNavGraph() {
             )
             val drawerActions = remember(navController) {
                 DrawerActions(
+                    onOpenStats = { navController.navigate(Screen.Stats.route) },
                     onOpenServerSettings = { navController.navigate(Screen.ServerSettings.route) },
                     onOpenAutoDjSettings = { navController.navigate(Screen.AutoDjSettings.route) },
                     onOpenEqualizer = { navController.navigate(Screen.EqualizerSettings.route) },
@@ -300,6 +304,7 @@ fun AppNavGraph() {
                 onOpenFolder = { path, name ->
                     navController.navigate(Screen.Browser.createRoute(path, name))
                 },
+                onOpenStats = { navController.navigate(Screen.Stats.route) },
                 onOpenServerSettings = { navController.navigate(Screen.ServerSettings.route) },
                 onOpenAutoDjSettings = { navController.navigate(Screen.AutoDjSettings.route) },
                 onOpenThemeSettings = { navController.navigate(Screen.ThemeSettings.route) },
@@ -425,6 +430,40 @@ fun AppNavGraph() {
                 onBack = { navController.popBackStack() },
                 onOpenLearned = { navController.navigate(Screen.LearnedSkips.route) },
                 miniPlayerVisible = playerState.currentSong != null
+            )
+        }
+
+        composable(Screen.Stats.route) {
+            val statsVm: StatsViewModel = viewModel(factory = StatsViewModelFactory(settingsRepo))
+            StatsScreen(
+                viewModel = statsVm,
+                playerViewModel = playerVm,
+                onBack = { navController.popBackStack() },
+                onOpenArtist = { navController.navigate(Screen.StatsArtist.createRoute(it)) },
+                onOpenNowPlaying = { if (isTV) panelState.expand() },
+                miniPlayerVisible = playerState.currentSong != null
+            )
+        }
+
+        composable(
+            route = Screen.StatsArtist.route,
+            arguments = listOf(
+                navArgument(Screen.StatsArtist.ARG_NAME) { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val statsEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.Stats.route) }
+            val statsVm: StatsViewModel = viewModel(
+                factory = StatsViewModelFactory(settingsRepo),
+                viewModelStoreOwner = statsEntry
+            )
+            val songs by statsVm.artistSongs.collectAsState()
+            ArtistResultsScreen(
+                artistName = backStackEntry.arguments?.getString(Screen.StatsArtist.ARG_NAME) ?: "",
+                songs = songs,
+                settings = settings,
+                playerViewModel = playerVm,
+                onBack = { navController.popBackStack() },
+                onOpenNowPlaying = { if (isTV) panelState.expand() }
             )
         }
 

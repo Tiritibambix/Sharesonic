@@ -359,4 +359,28 @@
     <string name="home_nostalgia">Ностальгия</string>
     <string name="home_favourites">Сейчас в фаворитах</string>
     <string name="home_most_played">Чаще всего</string>
+
+    <string name="stats_title">Статистика</string>
+    <string name="stats_week">Неделя</string>
+    <string name="stats_month">Месяц</string>
+    <string name="stats_year">Год</string>
+    <string name="stats_previous">Предыдущий период</string>
+    <string name="stats_next">Следующий период</string>
+    <string name="stats_listened">Время прослушивания</string>
+    <string name="stats_plays">Прослушивания</string>
+    <string name="stats_unique">Разные треки</string>
+    <string name="stats_new">Впервые услышано</string>
+    <string name="stats_by_hour">По времени суток</string>
+    <string name="stats_by_day">По дням недели</string>
+    <string name="stats_top_artists">Любимые исполнители</string>
+    <string name="stats_top_songs">Любимые треки</string>
+    <string name="stats_empty">За этот период ничего не прослушано</string>
+    <string name="stats_report_off">«%1$s» выключено: то, что вы слушаете в Sharesonic, не учитывается.</string>
+    <string name="stats_open_failed">Не удалось открыть</string>
+    <plurals name="stats_play_count">
+        <item quantity="one">%1$d прослушивание</item>
+        <item quantity="few">%1$d прослушивания</item>
+        <item quantity="many">%1$d прослушиваний</item>
+        <item quantity="other">%1$d прослушивания</item>
+    </plurals>
 </resources>

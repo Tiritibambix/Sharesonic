@@ -350,4 +350,25 @@
     <string name="home_nostalgia">추억의 음악</string>
     <string name="home_favourites">요즘 즐겨 듣는 곡</string>
     <string name="home_most_played">많이 들은 곡</string>
+
+    <string name="stats_title">통계</string>
+    <string name="stats_week">주</string>
+    <string name="stats_month">월</string>
+    <string name="stats_year">년</string>
+    <string name="stats_previous">이전 기간</string>
+    <string name="stats_next">다음 기간</string>
+    <string name="stats_listened">청취 시간</string>
+    <string name="stats_plays">재생 횟수</string>
+    <string name="stats_unique">서로 다른 곡</string>
+    <string name="stats_new">처음 들은 곡</string>
+    <string name="stats_by_hour">시간대별</string>
+    <string name="stats_by_day">요일별</string>
+    <string name="stats_top_artists">좋아하는 아티스트</string>
+    <string name="stats_top_songs">좋아하는 곡</string>
+    <string name="stats_empty">이 기간에 재생한 곡이 없습니다</string>
+    <string name="stats_report_off">‘%1$s’이(가) 꺼져 있습니다. Sharesonic에서 듣는 곡은 집계되지 않습니다.</string>
+    <string name="stats_open_failed">열 수 없습니다</string>
+    <plurals name="stats_play_count">
+        <item quantity="other">%1$d회</item>
+    </plurals>
 </resources>

@@ -350,4 +350,25 @@
     <string name="home_nostalgia">怀旧</string>
     <string name="home_favourites">近期最爱</string>
     <string name="home_most_played">播放最多</string>
+
+    <string name="stats_title">统计</string>
+    <string name="stats_week">周</string>
+    <string name="stats_month">月</string>
+    <string name="stats_year">年</string>
+    <string name="stats_previous">上一时段</string>
+    <string name="stats_next">下一时段</string>
+    <string name="stats_listened">收听时长</string>
+    <string name="stats_plays">播放次数</string>
+    <string name="stats_unique">不同歌曲</string>
+    <string name="stats_new">首次收听</string>
+    <string name="stats_by_hour">按时段</string>
+    <string name="stats_by_day">按星期</string>
+    <string name="stats_top_artists">最爱的艺术家</string>
+    <string name="stats_top_songs">最爱的歌曲</string>
+    <string name="stats_empty">此时段没有播放记录</string>
+    <string name="stats_report_off">“%1$s”已关闭：在 Sharesonic 中播放的内容不会计入。</string>
+    <string name="stats_open_failed">无法打开</string>
+    <plurals name="stats_play_count">
+        <item quantity="other">%1$d 次</item>
+    </plurals>
 </resources>

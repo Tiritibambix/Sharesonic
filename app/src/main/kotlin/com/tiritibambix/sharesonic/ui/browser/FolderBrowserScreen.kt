@@ -65,6 +65,7 @@ fun FolderBrowserScreen(
     viewModel: FolderBrowserViewModel,
     playerViewModel: PlayerViewModel,
     onOpenFolder: (id: String, name: String) -> Unit,
+    onOpenStats: () -> Unit,
     onOpenServerSettings: () -> Unit,
     onOpenAutoDjSettings: () -> Unit,
     onOpenThemeSettings: () -> Unit,
@@ -239,6 +240,7 @@ fun FolderBrowserScreen(
     AppDrawer(
         state = drawer,
         actions = DrawerActions(
+            onOpenStats = onOpenStats,
             onOpenServerSettings = onOpenServerSettings,
             onOpenAutoDjSettings = onOpenAutoDjSettings,
             onOpenEqualizer = onOpenEqualizer,
