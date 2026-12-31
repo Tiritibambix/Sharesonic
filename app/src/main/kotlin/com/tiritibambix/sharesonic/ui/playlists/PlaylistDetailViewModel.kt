@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tiritibambix.sharesonic.data.VelvetRepository
+import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
@@ -75,7 +76,7 @@ class PlaylistDetailViewModel(
                 _state.update { PlaylistDetailState.Error("Server not configured") }
                 return@launch
             }
-            val token = settings.jwtToken.ifEmpty {
+            val token = VelvetSession.ensureToken(settings) ?: run {
                 _state.update { PlaylistDetailState.Error("Not authenticated — open Settings") }
                 return@launch
             }
@@ -96,7 +97,7 @@ class PlaylistDetailViewModel(
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
-            val token = settings.jwtToken.ifEmpty { return@launch }
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
             repo.removeSongFromPlaylist(token, entryId, playlistName)
             load()
@@ -107,7 +108,7 @@ class PlaylistDetailViewModel(
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
-            val token = settings.jwtToken.ifEmpty { return@launch }
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
             repo.addSongToPlaylist(token, filepath, playlistName)
             load()
@@ -142,7 +143,7 @@ class PlaylistDetailViewModel(
                 ?: return@launch
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
-            val token = settings.jwtToken.ifEmpty { return@launch }
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
             repo.reorderPlaylist(token, playlistName, ordered)
             // Refresh so entryIds line up with the server's post-save row IDs
@@ -155,7 +156,7 @@ class PlaylistDetailViewModel(
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
-            val token = settings.jwtToken.ifEmpty { return@launch }
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
             repo.renamePlaylist(token, playlistName, newName)
             // After rename the playlist no longer exists under the old name —
@@ -177,7 +178,7 @@ class PlaylistDetailViewModel(
                 _addSongsState.update { AddSongsState.Error("Server not configured") }
                 return@launch
             }
-            val token = settings.jwtToken.ifEmpty {
+            val token = VelvetSession.ensureToken(settings) ?: run {
                 _addSongsState.update { AddSongsState.Error("Not authenticated") }
                 return@launch
             }

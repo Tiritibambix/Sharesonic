@@ -68,18 +68,6 @@ class VelvetRepository(private val api: VelvetApiService) {
     /** Used only by [rateSong] — see the comment there for why null serialization is needed. */
     private val rateSongGson = GsonBuilder().serializeNulls().create()
 
-    /** Authenticate and return the JWT token. */
-    suspend fun login(username: String, password: String): Result<String> {
-        return try {
-            val resp = api.login(VelvetLoginRequest(username, password))
-            val token = resp.token
-            if (!token.isNullOrEmpty()) Result.Success(token)
-            else Result.Error(resp.err ?: "Login failed")
-        } catch (e: Exception) {
-            Result.Error(friendlyNetworkErrorMessage(e))
-        }
-    }
-
     /**
      * Authenticate and return both the JWT token and the server's vpaths.
      * Used by [com.tiritibambix.sharesonic.ui.settings.SettingsViewModel.testConnection]
@@ -680,7 +668,7 @@ class VelvetRepository(private val api: VelvetApiService) {
 
     /**
      * Refresh the JWT token. Call on app boot when a stored token exists.
-     * On success, the caller should persist the new token via SettingsRepository.saveToken().
+     * On success, the caller should persist the new token via SettingsRepository.saveSession().
      */
     suspend fun refreshToken(token: String): Result<String> = try {
         val resp = api.refreshToken(token)
@@ -795,8 +783,8 @@ class VelvetRepository(private val api: VelvetApiService) {
 
     // ── Play statistics (Wrapped) ─────────────────────────────────────────────
     //
-    // Errors are returned (not swallowed like the scrobbles) so the caller can tell an
-    // expired token ("HTTP 401") from a network failure and retry once after a re-login.
+    // Errors are returned (not swallowed like the scrobbles) so the caller knows whether
+    // the server opened a play event. A refused token is renewed by VelvetClient.
 
     private inline fun <T> playStat(what: String, block: () -> T): Result<T> = try {
         Result.Success(block())

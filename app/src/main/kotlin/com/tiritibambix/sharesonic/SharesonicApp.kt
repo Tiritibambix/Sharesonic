@@ -3,6 +3,10 @@ package com.tiritibambix.sharesonic
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import com.tiritibambix.sharesonic.data.VelvetSession
+import com.tiritibambix.sharesonic.ui.common.coverImageLoader
 
 /**
  * Installs a process-wide uncaught-exception handler so a hard-to-reproduce crash
@@ -12,7 +16,7 @@ import android.util.Log
  * MainActivity). The previous default handler is still invoked so the OS shows
  * its normal "app stopped" behaviour.
  */
-class SharesonicApp : Application() {
+class SharesonicApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -29,7 +33,11 @@ class SharesonicApp : Application() {
             }
             previous?.uncaughtException(thread, throwable)
         }
+        VelvetSession.init(this)
     }
+
+    /** The loader behind every AsyncImage / `context.imageLoader`. */
+    override fun newImageLoader(): ImageLoader = coverImageLoader(this)
 
     companion object {
         const val CRASH_PREFS = "sharesonic_crash"

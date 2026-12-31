@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tiritibambix.sharesonic.data.VelvetRepository
+import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.SubsonicRepository
 import com.tiritibambix.sharesonic.data.api.VelvetClient
@@ -82,7 +83,7 @@ class FolderBrowserViewModel(
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
-            val token = ensureToken(settings) ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             VelvetRepository(VelvetClient.build(settings.serverUrl)).cleanupExpiredShares(token)
         }
     }
@@ -97,10 +98,12 @@ class FolderBrowserViewModel(
             }
             _settings = settings
 
-            val token = ensureToken(settings) ?: run {
+            val token = VelvetSession.ensureToken(settings) ?: run {
                 _state.update { BrowserState.Error("Authentication failed — open Settings to reconnect") }
                 return@launch
             }
+            // The token may be brand new: cover URLs are built from this copy.
+            _settings = settings.copy(jwtToken = token)
 
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             val path = if (folderId == Screen.Browser.ROOT) "" else folderId
@@ -143,7 +146,7 @@ class FolderBrowserViewModel(
         if (_folderArt.value.containsKey(path) || !folderArtInFlight.add(path)) return
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            val token = ensureToken(settings)
+            val token = VelvetSession.ensureToken(settings)
             val art = if (token != null) {
                 val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
                 folderArtSemaphore.withPermit { velvet.leafFolderArt(token, path) }
@@ -173,7 +176,7 @@ class FolderBrowserViewModel(
             val settings = settingsRepo.settings.first()
             if (path == Screen.Browser.ROOT) {
                 // Shuffle whole library via native Velvet random-songs endpoint
-                val token = ensureToken(settings) ?: run { onError("Authentication failed"); return@launch }
+                val token = VelvetSession.ensureToken(settings) ?: run { onError("Authentication failed"); return@launch }
                 val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
                 when (val r = velvet.getRandomSongs(token, count = 30)) {
                     is Result.Success -> {
@@ -188,7 +191,7 @@ class FolderBrowserViewModel(
                 // walk — scales to very large folders that used to hang forever.
                 // Long-timeout client: the server-side recursive walk of a huge folder
                 // can take well over the normal 60 s read timeout.
-                val token = ensureToken(settings) ?: run { onError("Authentication failed"); return@launch }
+                val token = VelvetSession.ensureToken(settings) ?: run { onError("Authentication failed"); return@launch }
                 val velvet = VelvetRepository(VelvetClient.buildLongTimeout(settings.serverUrl))
                 val songs = velvet.collectSongsFast(token, path)
                 if (songs.isEmpty()) onError("No songs found")
@@ -212,7 +215,7 @@ class FolderBrowserViewModel(
         viewModelScope.launch {
             if (path == Screen.Browser.ROOT) { onError("Not available for the whole library"); return@launch }
             val settings = settingsRepo.settings.first()
-            val token = ensureToken(settings) ?: run { onError("Authentication failed"); return@launch }
+            val token = VelvetSession.ensureToken(settings) ?: run { onError("Authentication failed"); return@launch }
             val velvet = VelvetRepository(VelvetClient.buildLongTimeout(settings.serverUrl))
             val songs = velvet.collectSongsFast(token, path, ordered = true)
             if (songs.isEmpty()) onError("No songs found")
@@ -233,7 +236,7 @@ class FolderBrowserViewModel(
             when {
                 entry.isDir -> {
                     // Folder → collect all tracks, share as a single playlist
-                    val jwt = ensureToken(settings) ?: run {
+                    val jwt = VelvetSession.ensureToken(settings) ?: run {
                         _shareState.update { ShareState.Error("Authentication failed") }
                         return@launch
                     }
@@ -258,7 +261,7 @@ class FolderBrowserViewModel(
                 }
                 else -> {
                     // Velvet native song — use filepath with native share endpoint
-                    val jwt = ensureToken(settings) ?: run {
+                    val jwt = VelvetSession.ensureToken(settings) ?: run {
                         _shareState.update { ShareState.Error("Authentication failed") }
                         return@launch
                     }
@@ -292,7 +295,7 @@ class FolderBrowserViewModel(
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
-            val token = ensureToken(settings) ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             when (val r = velvet.getPlaylists(token)) {
                 is Result.Error -> {}  // silently ignored — picker shows empty list
@@ -320,7 +323,7 @@ class FolderBrowserViewModel(
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
-            val token = ensureToken(settings) ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             VelvetRepository(VelvetClient.build(settings.serverUrl))
                 .addSongToPlaylist(token, filepath, playlistName)
         }
@@ -331,31 +334,11 @@ class FolderBrowserViewModel(
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
-            val token = ensureToken(settings) ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             velvet.createPlaylist(token, playlistName)
             velvet.addSongToPlaylist(token, filepath, playlistName)
             loadPlaylists(forceRefresh = true)
-        }
-    }
-
-    // ── Auth helpers ──────────────────────────────────────────────────────────
-
-    /**
-     * Return the stored JWT if valid, or attempt a fresh login.
-     * Persists the new token to DataStore on success.
-     */
-    private suspend fun ensureToken(settings: ServerSettings): String? {
-        if (settings.jwtToken.isNotEmpty()) return settings.jwtToken
-        return try {
-            val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            val result = velvet.login(settings.username, settings.password)
-            if (result is Result.Success) {
-                settingsRepo.saveToken(result.data)
-                result.data
-            } else null
-        } catch (e: IllegalArgumentException) {
-            null
         }
     }
 }

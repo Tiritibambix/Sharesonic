@@ -1,6 +1,7 @@
 package com.tiritibambix.sharesonic.data.settings
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -25,6 +26,11 @@ data class ServerSettings(
                     (url.startsWith("http://") || url.startsWith("https://")) &&
                     url.removePrefix("https://").removePrefix("http://").isNotBlank()
                 }
+
+    /** Same server, user and password: a token obtained for one is valid for the other. */
+    fun sameAccount(other: ServerSettings): Boolean =
+        serverUrl.trim().trimEnd('/') == other.serverUrl.trim().trimEnd('/') &&
+            username == other.username && password == other.password
 }
 
 /**
@@ -73,28 +79,45 @@ class SettingsRepository(private val context: Context) {
         val WIDGET_COMMAND = stringPreferencesKey("widget_command")
     }
 
-    val settings: Flow<ServerSettings> = context.dataStore.data.map { prefs ->
-        ServerSettings(
-            serverUrl = prefs[Keys.SERVER_URL] ?: "",
-            username  = prefs[Keys.USERNAME]   ?: "",
-            password  = prefs[Keys.PASSWORD]   ?: "",
-            jwtToken  = prefs[Keys.JWT_TOKEN]  ?: ""
-        )
-    }
+    val settings: Flow<ServerSettings> = context.dataStore.data.map { prefs -> readSettings(prefs) }
 
-    suspend fun save(settings: ServerSettings) {
+    private fun readSettings(prefs: Preferences) = ServerSettings(
+        serverUrl = prefs[Keys.SERVER_URL] ?: "",
+        username  = prefs[Keys.USERNAME]   ?: "",
+        password  = prefs[Keys.PASSWORD]   ?: "",
+        jwtToken  = prefs[Keys.JWT_TOKEN]  ?: ""
+    )
+
+    /** Store the account. [vpaths] replaces the known libraries; null keeps them. */
+    suspend fun save(settings: ServerSettings, vpaths: List<String>? = null) {
         context.dataStore.edit { prefs ->
             prefs[Keys.SERVER_URL] = settings.serverUrl
             prefs[Keys.USERNAME]   = settings.username
             prefs[Keys.PASSWORD]   = settings.password
             prefs[Keys.JWT_TOKEN]  = settings.jwtToken
+            if (vpaths != null) prefs[Keys.VPATHS] = vpaths.joinToString("|")
         }
     }
 
-    suspend fun saveToken(token: String) {
+    /**
+     * Store a token obtained for [account], and the libraries that came with it. Does
+     * nothing (returns false) when the stored account is no longer that one: an answer
+     * that arrives after the user switched servers must not overwrite the new session.
+     */
+    suspend fun saveSession(
+        account: ServerSettings,
+        token: String,
+        vpaths: List<String> = emptyList()
+    ): Boolean {
+        var saved = false
         context.dataStore.edit { prefs ->
-            prefs[Keys.JWT_TOKEN] = token
+            saved = readSettings(prefs).sameAccount(account)
+            if (saved) {
+                prefs[Keys.JWT_TOKEN] = token
+                if (vpaths.isNotEmpty()) prefs[Keys.VPATHS] = vpaths.joinToString("|")
+            }
         }
+        return saved
     }
 
     /** Library virtual paths returned by the last successful connection test. */

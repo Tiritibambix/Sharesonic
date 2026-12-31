@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tiritibambix.sharesonic.data.PairPoll
 import com.tiritibambix.sharesonic.data.VelvetRepository
+import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.settings.AppTheme
@@ -65,13 +66,13 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
 
     init {
         // On boot, refresh the stored JWT so it stays signed by the current server secret.
-        // Silently ignored on failure — ensureToken() will re-login if the token is truly expired.
+        // Silently ignored on failure — a refused token is renewed on the next call (VelvetSession).
         viewModelScope.launch {
             val s = repo.settings.first()
             if (s.isConfigured && s.jwtToken.isNotEmpty()) {
                 val mstr = VelvetRepository(VelvetClient.build(s.serverUrl))
                 val result = mstr.refreshToken(s.jwtToken)
-                if (result is Result.Success) repo.saveToken(result.data)
+                if (result is Result.Success) repo.saveSession(s, result.data)
             }
         }
     }
@@ -79,10 +80,16 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val connectionState: StateFlow<ConnectionState> = _connectionState
 
-    /** Last JWT obtained from a successful test — included when saving. */
-    private var _pendingToken: String = ""
+    /** Session of a successful test for an account that isn't saved yet: [save] uses it
+     *  only if the saved account is exactly the tested one. */
+    private class TestedSession(val account: ServerSettings, val vpaths: List<String>)
+    private var tested: TestedSession? = null
 
     /**
+     * Store the account. The current session is kept only if the account is unchanged;
+     * otherwise the old token is dropped, the libraries are forgotten and the app logs
+     * in to the new one (at once here, or from whichever screen asks first).
+     *
      * @param onSaved Invoked once [repo.save] has actually finished writing to
      * DataStore — NOT just once this function returns (it's fire-and-forget by
      * itself, since it launches a coroutine). Callers that need to navigate
@@ -95,16 +102,23 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
      */
     fun save(serverUrl: String, username: String, password: String, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
-            repo.save(
-                ServerSettings(
-                    serverUrl = serverUrl.trim(),
-                    username  = username.trim(),
-                    password  = password,
-                    jwtToken  = _pendingToken.ifEmpty { settings.value.jwtToken }
-                )
+            val account = ServerSettings(
+                serverUrl = serverUrl.trim(),
+                username  = username.trim(),
+                password  = password,
             )
+            val stored = repo.settings.first()
+            val test = tested?.takeIf { it.account.sameAccount(account) }
+            when {
+                test != null -> repo.save(account.copy(jwtToken = test.account.jwtToken), test.vpaths)
+                stored.sameAccount(account) -> repo.save(account.copy(jwtToken = stored.jwtToken))
+                else -> repo.save(account, vpaths = emptyList())
+            }
+            tested = null
+            VelvetSession.forgetRefusal()
             _connectionState.update { ConnectionState.Idle }
             onSaved()
+            VelvetSession.ensureToken(repo.settings.first())
         }
     }
 
@@ -196,12 +210,12 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
                                     // token is the credential from here on.
                                     password  = "",
                                     jwtToken  = poll.token,
-                                )
+                                ),
+                                vpaths = poll.vpaths,
                             )
-                            // A token left over from an earlier "Test" must not
+                            // A session left over from an earlier "Test" must not
                             // replace this one on the next save.
-                            _pendingToken = poll.token
-                            if (poll.vpaths.isNotEmpty()) repo.saveVpaths(poll.vpaths)
+                            tested = null
                             _pairingState.update { PairingState.Approved }
                             return@launch
                         }
@@ -232,7 +246,11 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
         super.onCleared()
     }
 
-    /** POST /api/v1/login — stores the token and vpaths on success. */
+    /**
+     * POST /api/v1/auth/login. On success the session is stored right away when this is
+     * the saved account, else kept aside for [save]: a token of the server being tried
+     * must not be sent to the one still configured.
+     */
     fun testConnection(serverUrl: String, username: String, password: String) {
         _connectionState.update { ConnectionState.Testing }
         viewModelScope.launch {
@@ -246,9 +264,9 @@ class SettingsViewModel(private val repo: SettingsRepository) : ViewModel() {
             when (val result = mstr.loginFull(username.trim(), password)) {
                 is Result.Success -> {
                     val (token, vpaths) = result.data
-                    _pendingToken = token
-                    repo.saveToken(token)
-                    if (vpaths.isNotEmpty()) repo.saveVpaths(vpaths)
+                    val account = ServerSettings(serverUrl.trim(), username.trim(), password, token)
+                    tested = if (repo.saveSession(account, token, vpaths)) null
+                             else TestedSession(account, vpaths)
                     _connectionState.update { ConnectionState.Success }
                 }
                 is Result.Error -> {

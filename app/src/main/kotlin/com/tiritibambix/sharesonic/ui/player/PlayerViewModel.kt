@@ -19,6 +19,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.tiritibambix.sharesonic.data.VelvetRepository
+import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.SubsonicRepository
 import com.tiritibambix.sharesonic.data.api.VelvetClient
@@ -484,7 +485,7 @@ class PlayerViewModel(
     private fun checkRemoteResume() {
         viewModelScope.launch {
             val settings = settings()
-            val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val remote = repoFor(settings.serverUrl).getRemoteQueue(token) ?: return@launch
             val savedAt = remote.savedAt ?: return@launch
             // Older than what this device already has: nothing to pick up.
@@ -521,7 +522,7 @@ class PlayerViewModel(
         _state.update { it.copy(resumeOffer = null) }
         viewModelScope.launch {
             val settings = settings()
-            val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             // One batched metadata call, so the handed-over queue carries artwork
             // and tags instead of bare filepaths.
             val entries = repoFor(settings.serverUrl).entriesForFilepaths(token, offer.filepaths)
@@ -565,7 +566,7 @@ class PlayerViewModel(
         lastServerSyncAt = savedAt
         viewModelScope.launch {
             val settings = settings()
-            val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             repoFor(settings.serverUrl).saveRemoteQueue(
                 token,
                 VelvetSavedQueue(
@@ -789,7 +790,7 @@ class PlayerViewModel(
         viewModelScope.launch {
             playbackStore.clear()
             val settings = settings()
-            val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             repoFor(settings.serverUrl).saveRemoteQueue(
                 token,
                 VelvetSavedQueue(queue = emptyList(), idx = 0, time = 0.0, playing = false, savedAt = stamp)
@@ -879,7 +880,7 @@ class PlayerViewModel(
         viewModelScope.launch {
             val settings = settings()
             if (!settings.isConfigured) return@launch
-            val token = settings.jwtToken.ifEmpty { return@launch }
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             when (val r = velvet.getPlaylists(token)) {
                 is Result.Error -> {}
@@ -910,7 +911,7 @@ class PlayerViewModel(
         if (song.id.isSubsonicNumericId()) return
         viewModelScope.launch {
             val settings = settings()
-            val token = settings.jwtToken.ifEmpty { return@launch }
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             VelvetRepository(VelvetClient.build(settings.serverUrl))
                 .addSongToPlaylist(token, song.id, playlistName)
         }
@@ -921,7 +922,7 @@ class PlayerViewModel(
         if (song.id.isSubsonicNumericId()) return
         viewModelScope.launch {
             val settings = settings()
-            val token = settings.jwtToken.ifEmpty { return@launch }
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             velvet.createPlaylist(token, playlistName)
             velvet.addSongToPlaylist(token, song.id, playlistName)
@@ -1037,7 +1038,7 @@ class PlayerViewModel(
                 }
             } else {
                 // Velvet native song — use filepath with native share endpoint
-                val token = ensureToken(settings) ?: run {
+                val token = VelvetSession.ensureToken(settings) ?: run {
                     _state.update { it.copy(shareLoading = false, shareError = "Authentication failed") }
                     return@launch
                 }
@@ -1068,7 +1069,7 @@ class PlayerViewModel(
         _state.update { it.copy(shareLoading = true, shareUrl = null, shareError = null) }
         viewModelScope.launch {
             val settings = settings()
-            val token = ensureToken(settings) ?: run {
+            val token = VelvetSession.ensureToken(settings) ?: run {
                 _state.update { it.copy(shareLoading = false, shareError = "Authentication failed") }
                 return@launch
             }
@@ -1094,7 +1095,7 @@ class PlayerViewModel(
         if (filepaths.isEmpty() || name.isBlank()) return
         viewModelScope.launch {
             val settings = settings()
-            val token = ensureToken(settings) ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             velvet.createPlaylistWithSongs(token, name.trim(), filepaths)
             loadPlaylists(forceRefresh = true)
@@ -1137,7 +1138,7 @@ class PlayerViewModel(
 
         viewModelScope.launch {
             val settings = settings()
-            val token = ensureToken(settings) ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             // rateSong() expects the UI 0–5 scale and doubles it internally — pass `newStars`, not the native value.
             val result = velvet.rateSong(token, song.id, newStars.takeIf { it > 0 })
@@ -1187,7 +1188,7 @@ class PlayerViewModel(
                     SubsonicClient.build(settings.serverUrl, settings.username, settings.password)
                 ).scrobble(song.id, submission = false)
             } else {
-                val token = ensureToken(settings) ?: return@launch
+                val token = VelvetSession.ensureToken(settings) ?: return@launch
                 VelvetRepository(VelvetClient.build(settings.serverUrl))
                     .listenBrainzNowPlaying(token, song.id)
             }
@@ -1209,26 +1210,11 @@ class PlayerViewModel(
                     SubsonicClient.build(settings.serverUrl, settings.username, settings.password)
                 ).scrobble(song.id, submission = true)
             } else {
-                val token = ensureToken(settings) ?: return@launch
+                val token = VelvetSession.ensureToken(settings) ?: return@launch
                 VelvetRepository(VelvetClient.build(settings.serverUrl))
                     .scrobble(token, song.id)
             }
         }
-    }
-
-    /**
-     * Return the stored JWT if present, or attempt a fresh login and persist the new token.
-     * Returns null only if login fails (server unreachable or wrong credentials).
-     */
-    private suspend fun ensureToken(settings: ServerSettings): String? {
-        if (settings.jwtToken.isNotEmpty()) return settings.jwtToken
-        val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-        val result = velvet.login(settings.username, settings.password)
-        if (result is Result.Success) {
-            settingsRepo.saveToken(result.data)
-            return result.data
-        }
-        return null
     }
 
     // ── Track metadata (for the Now Playing info dialog) ────────────────────────
@@ -1246,7 +1232,7 @@ class PlayerViewModel(
      */
     suspend fun fetchLyrics(song: EntryDto): Result<List<String>> {
         val settings = settings()
-        val token = settings.jwtToken.takeIf { it.isNotEmpty() }
+        val token = VelvetSession.ensureToken(settings)
             ?: return Result.Error("Not authenticated")
         val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
         val title = song.title?.takeIf { it.isNotBlank() }
@@ -1263,7 +1249,7 @@ class PlayerViewModel(
 
     suspend fun fetchTrackMetadata(filepath: String): VelvetInnerMetadata? {
         val settings = settings()
-        val token = settings.jwtToken.takeIf { it.isNotEmpty() } ?: return null
+        val token = VelvetSession.ensureToken(settings) ?: return null
         val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
         return (repo.getTrackMetadata(token, filepath) as? Result.Success)?.data
     }

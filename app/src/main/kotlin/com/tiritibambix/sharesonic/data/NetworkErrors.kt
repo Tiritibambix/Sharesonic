@@ -1,5 +1,6 @@
 package com.tiritibambix.sharesonic.data
 
+import retrofit2.HttpException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -60,6 +61,10 @@ fun friendlyNetworkErrorMessage(e: Throwable): String {
             "This server only accepts plain HTTP, and the connection was blocked for " +
             "security reasons. Please update Sharesonic to the latest version, which " +
             "allows plain HTTP connections to self-hosted servers."
+
+        e is HttpException && e.code() == 401 ->
+            "The server refused the sign-in — check the username and password in " +
+            "Settings, or pair this device again."
 
         else -> raw.ifBlank { "Network error" }
     }

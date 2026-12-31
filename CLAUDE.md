@@ -188,8 +188,30 @@ x-access-token: <token>
 ```
 
 Called once on app boot (in `SettingsViewModel.init`) when a stored JWT exists.
-On success the new token is persisted via `SettingsRepository.saveToken()`.
-Silently ignored on failure — `ensureToken()` will re-login if the token is truly expired.
+On success the new token is persisted via `SettingsRepository.saveSession()`.
+Silently ignored on failure.
+
+### Session and HTTP client
+
+Velvet tokens carry no expiry: the server refuses one (**401**) after a password change or
+when its secret changes. `data/VelvetSession.kt` is the only place that obtains a token:
+
+* `ensureToken(settings)` — the stored token, or a login when there is none. Every call site
+  uses it; don't read `settings.jwtToken` directly to authenticate a call.
+* `renewBlocking(url, refusedToken)` — after a 401. API calls go through `TokenAuthenticator`
+  (`VelvetClient`), audio through `playback/VelvetDataSource.kt`, because queued tracks keep
+  the token they were queued with in their URL. Both replay the request once. A token is
+  only ever sent to the configured server, and refused credentials aren't retried for 60 s.
+  A paired session has no password, so it cannot be renewed: the user pairs again.
+* `SettingsRepository.saveSession(account, token)` writes only if the stored account is still
+  that one. Saving another server, user or password drops the old token and libraries.
+
+`VelvetClient` shares one `OkHttpClient` across all calls (connection reuse). The login that
+renews a token uses a separate dispatcher: on the shared one, the calls waiting for the token
+could hold every slot and deadlock it.
+
+Covers are cached by URL **without** the token (`ui/common/CoverCache.kt`, installed by
+`SharesonicApp.newImageLoader`): the token changes at every launch.
 
 ### File Explorer
 
@@ -605,7 +627,7 @@ POST /api/v1/db/stats/log-play   { filePath }            // play count + last pl
   -> play-end, SEEK to another item -> play-skip, REMOVE -> skip (or stop when the queue is
   empty); `STATE_ENDED` -> play-end, `STATE_IDLE` -> play-stop; user pause -> `pause`.
 * Requests go through one sequential queue (the closing call needs the `eventId` that
-  play-start answers); failures are logged and dropped, a 401/403 triggers one re-login.
+  play-start answers); failures are logged and dropped (a 401 renews the token, like every call).
   Off until the stored setting is read, so a user who disabled it never leaks a play.
 
 ### Scrobbling

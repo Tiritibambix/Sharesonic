@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.VelvetRepository
+import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.api.models.PlayDjTrace
@@ -194,7 +195,8 @@ class AutoDjOrchestrator(
         scope.launch(Dispatchers.Default) {
             try {
             val serverSettings = settingsRepo.settings.first()
-            val token = serverSettings.jwtToken.ifEmpty { notifyUnavailable(onUnavailable); return@launch }
+            val token = VelvetSession.ensureToken(serverSettings)
+                ?: run { notifyUnavailable(onUnavailable); return@launch }
             val autoDj = settingsRepo.autoDjSettings.first()
             val current = getCurrentTrack()
             val velvet = repoFor(serverSettings.serverUrl)
@@ -312,7 +314,9 @@ class AutoDjOrchestrator(
     ): EntryDto? {
         // ── Hard scope only — NO bpm/key/genre (those are scored client-side) ─
         val cachedVpaths = getCachedVpaths()
-        val ignoreVPaths: List<String>? = if (autoDj.sourceFolders.isNotEmpty() && cachedVpaths.isNotEmpty()) {
+        // A selection that matches no library here comes from another server: ignore it,
+        // or every library would be excluded.
+        val ignoreVPaths: List<String>? = if (cachedVpaths.any { it in autoDj.sourceFolders }) {
             cachedVpaths.filter { it !in autoDj.sourceFolders }.takeIf { it.isNotEmpty() }
         } else null
         val cooldown = artistHistory.toList().takeLast(autoDj.artistCooldown).takeIf { it.isNotEmpty() }

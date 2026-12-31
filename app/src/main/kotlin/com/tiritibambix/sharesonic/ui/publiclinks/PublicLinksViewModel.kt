@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.tiritibambix.sharesonic.data.VelvetRepository
+import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.VelvetShareListItem
-import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,7 +42,7 @@ class PublicLinksViewModel(private val settingsRepo: SettingsRepository) : ViewM
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             serverUrl = settings.serverUrl
-            val token = ensureToken(settings) ?: run {
+            val token = VelvetSession.ensureToken(settings) ?: run {
                 _state.update { PublicLinksState.Error("Authentication failed") }
                 return@launch
             }
@@ -65,7 +65,7 @@ class PublicLinksViewModel(private val settingsRepo: SettingsRepository) : ViewM
     fun delete(playlistId: String) {
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            val token = ensureToken(settings) ?: return@launch
+            val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             if (velvet.deleteShare(token, playlistId) is Result.Success) {
                 val current = _state.value
@@ -76,21 +76,6 @@ class PublicLinksViewModel(private val settingsRepo: SettingsRepository) : ViewM
                 }
             }
         }
-    }
-
-    /**
-     * Return the stored JWT if valid, or attempt a fresh login.
-     * Persists the new token to DataStore on success.
-     */
-    private suspend fun ensureToken(settings: ServerSettings): String? {
-        if (settings.jwtToken.isNotEmpty()) return settings.jwtToken
-        val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-        val result = velvet.login(settings.username, settings.password)
-        if (result is Result.Success) {
-            settingsRepo.saveToken(result.data)
-            return result.data
-        }
-        return null
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.VelvetRepository
+import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.first
@@ -69,7 +70,7 @@ class RateCallback : ActionCallback {
         pushWidgetState(context) { it.copy(rating = newStars) }
 
         val settings = SettingsRepository(context).settings.first()
-        val token = settings.jwtToken.ifEmpty { return }
+        val token = VelvetSession.ensureToken(settings) ?: return
         val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
         val result = repo.rateSong(token, filepath, newStars.takeIf { it > 0 })
         if (result is Result.Error) {

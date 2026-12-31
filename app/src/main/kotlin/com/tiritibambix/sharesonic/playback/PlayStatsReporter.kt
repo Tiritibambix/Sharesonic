@@ -6,10 +6,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.VelvetRepository
+import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.PlayDjTrace
 import com.tiritibambix.sharesonic.data.api.models.PlayStartRequest
-import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -147,28 +147,14 @@ class PlayStatsReporter(private val settingsRepo: SettingsRepository) {
     }
 
     /**
-     * Run [block] with a valid token: the stored one, or a fresh login when there is
-     * none or the server answers 401/403 (expired JWT) — once, then give up.
-     * Null when the app is not configured.
+     * Run [block] with the session token ([VelvetClient] renews a refused one).
+     * Null when the app is not configured or cannot log in.
      */
     private suspend fun <T> authed(block: suspend (VelvetRepository, String) -> Result<T>): Result<T>? {
         val s = settingsRepo.settings.first()
         if (!s.isConfigured) return null
-        val r = repoFor(s.serverUrl)
-        var token = s.jwtToken.ifEmpty { relogin(r, s) ?: return null }
-        var res = block(r, token)
-        if (res is Result.Error && (res.message.startsWith("HTTP 401") || res.message.startsWith("HTTP 403"))) {
-            token = relogin(r, s) ?: return res
-            res = block(r, token)
-        }
-        return res
-    }
-
-    private suspend fun relogin(r: VelvetRepository, s: ServerSettings): String? {
-        val res = r.login(s.username, s.password)
-        if (res !is Result.Success) return null
-        settingsRepo.saveToken(res.data)
-        return res.data
+        val token = VelvetSession.ensureToken(s) ?: return null
+        return block(repoFor(s.serverUrl), token)
     }
 
     private fun repoFor(url: String): VelvetRepository {
