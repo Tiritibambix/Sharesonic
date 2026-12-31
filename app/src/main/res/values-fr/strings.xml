@@ -20,6 +20,7 @@
     <string name="common_set">Définir</string>
     <string name="common_reset">Réinitialiser</string>
     <string name="common_none">Aucun</string>
+    <string name="common_retry">Réessayer</string>
     <string name="common_off">Désactivé</string>
 
     <!-- Settings hub -->
@@ -98,9 +99,13 @@
     <!-- Public Links -->
     <string name="links_title">Liens publics</string>
     <string name="links_empty">Aucun lien public pour l\'instant.</string>
-    <string name="links_song_count">%1$d titres</string>
+    <plurals name="links_song_count">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
     <string name="links_expires">Expire le %1$s</string>
     <string name="links_never_expires">N\'expire jamais</string>
+    <string name="links_expired">Expiré</string>
     <string name="links_copy">Copier</string>
     <string name="links_open">Ouvrir</string>
     <string name="links_qr">Code QR</string>
@@ -240,6 +245,12 @@
     <string name="playlist_detail_move_up">Monter</string>
     <string name="playlist_detail_move_down">Descendre</string>
     <string name="playlist_detail_drag_handle">Glisser pour réordonner</string>
+    <string name="playlist_error_add">Impossible d\'ajouter à « %1$s »</string>
+    <string name="playlist_error_save_queue">Impossible d\'enregistrer la file comme liste</string>
+    <string name="playlist_error_create">Impossible de créer la liste</string>
+    <string name="playlist_error_rename">Impossible de renommer la liste</string>
+    <string name="playlist_error_update">Impossible de modifier la liste</string>
+    <string name="playlist_name_taken">Une liste nommée « %1$s » existe déjà</string>
 
     <!-- Share confirm -->
     <string name="share_confirm_title">Lien public</string>
@@ -302,6 +313,8 @@
     <string name="autodj_min_rating_value">%1$d+ étoiles</string>
     <string name="autodj_clear_rating">Effacer</string>
     <string name="autodj_section_source">Bibliothèque source</string>
+    <string name="autodj_source_desc">Dossiers de la bibliothèque où l\'Auto-DJ pioche les titres</string>
+    <string name="autodj_source_not_loaded">Dossiers pas encore chargés. Testez la connexion au serveur dans les paramètres pour remplir cette liste.</string>
     <string name="autodj_section_reporting">Rapport à Velvet</string>
     <string name="autodj_report_plays">Signaler les lectures à Velvet</string>
     <string name="autodj_report_plays_desc">Envoie les lectures et les titres passés au serveur, comme le lecteur web : statistiques Wrapped, compteurs de lectures et apprentissage des skips par l\'Auto-DJ</string>

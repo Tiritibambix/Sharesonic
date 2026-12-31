@@ -207,7 +207,7 @@ private fun hasShareTarget(context: Context): Boolean =
 
 private fun shareViaAndroid(context: Context, url: String) {
     try {
-        context.startActivity(Intent.createChooser(shareIntent(url), "Share via"))
+        context.startActivity(Intent.createChooser(shareIntent(url), context.getString(R.string.common_share)))
     } catch (_: ActivityNotFoundException) {
         // No chooser / target on this device (typical on TV): nothing to do —
         // the link is on screen and can be copied or scanned.

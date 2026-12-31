@@ -20,6 +20,16 @@ android {
     }
 
     signingConfigs {
+        // Fixed debug key, committed on purpose: without it every CI runner makes its own,
+        // and an artifact can't be installed over the previous one. Not a secret (standard
+        // Android debug credentials); releases are signed with the private key below.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             storeFile = file("release.keystore")
             storePassword = System.getenv("STORE_PASSWORD")

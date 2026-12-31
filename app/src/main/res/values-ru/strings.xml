@@ -19,6 +19,7 @@
     <string name="common_set">Установить</string>
     <string name="common_reset">Сброс</string>
     <string name="common_none">Нет</string>
+    <string name="common_retry">Повторить</string>
     <string name="common_off">Выкл.</string>
 
     <string name="settings_title">Настройки</string>
@@ -91,9 +92,15 @@
 
     <string name="links_title">Публичные ссылки</string>
     <string name="links_empty">Нет публичных ссылок.</string>
-    <string name="links_song_count">%1$d треков</string>
+    <plurals name="links_song_count">
+        <item quantity="one">%1$d трек</item>
+        <item quantity="few">%1$d трека</item>
+        <item quantity="many">%1$d треков</item>
+        <item quantity="other">%1$d трека</item>
+    </plurals>
     <string name="links_expires">Истекает %1$s</string>
     <string name="links_never_expires">Не истекает</string>
+    <string name="links_expired">Срок истёк</string>
     <string name="links_copy">Копировать</string>
     <string name="links_open">Открыть</string>
     <string name="links_qr">QR-код</string>
@@ -225,6 +232,12 @@
     <string name="playlist_detail_move_up">Переместить вверх</string>
     <string name="playlist_detail_move_down">Переместить вниз</string>
     <string name="playlist_detail_drag_handle">Перетащите, чтобы изменить порядок</string>
+    <string name="playlist_error_add">Не удалось добавить в «%1$s»</string>
+    <string name="playlist_error_save_queue">Не удалось сохранить очередь как плейлист</string>
+    <string name="playlist_error_create">Не удалось создать плейлист</string>
+    <string name="playlist_error_rename">Не удалось переименовать плейлист</string>
+    <string name="playlist_error_update">Не удалось изменить плейлист</string>
+    <string name="playlist_name_taken">Плейлист «%1$s» уже существует</string>
 
     <string name="share_confirm_title">Публичная ссылка</string>
     <string name="share_copy">Копировать</string>
@@ -285,6 +298,8 @@
     <string name="autodj_min_rating_value">%1$d+ звёзд</string>
     <string name="autodj_clear_rating">Очистить</string>
     <string name="autodj_section_source">Библиотека-источник</string>
+    <string name="autodj_source_desc">Папки библиотеки, из которых Авто-DJ берёт треки</string>
+    <string name="autodj_source_not_loaded">Папки ещё не загружены. Проверьте подключение к серверу в настройках, чтобы заполнить этот список.</string>
     <string name="autodj_section_reporting">Отчёты в Velvet</string>
     <string name="autodj_report_plays">Сообщать о прослушиваниях в Velvet</string>
     <string name="autodj_report_plays_desc">Отправляет прослушивания и пропуски на сервер, как веб-плеер: статистика Wrapped, счётчики прослушиваний и обучение Auto-DJ на пропусках</string>

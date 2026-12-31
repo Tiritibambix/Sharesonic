@@ -3,6 +3,7 @@ package com.tiritibambix.sharesonic.ui.browser
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
@@ -14,6 +15,7 @@ import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
 import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.ui.navigation.Screen
+import com.tiritibambix.sharesonic.utils.UserMessages
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -318,14 +320,16 @@ class FolderBrowserViewModel(
         }
     }
 
-    /** Append [filepath] to the named playlist. Fire-and-forget. */
+    /** Append [filepath] to the named playlist; the user is told if it fails. */
     fun addToPlaylist(filepath: String, playlistName: String) {
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            VelvetRepository(VelvetClient.build(settings.serverUrl))
-                .addSongToPlaylist(token, filepath, playlistName)
+            val token = VelvetSession.ensureToken(settings)
+            val result = token?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl))
+                    .addSongToPlaylist(it, filepath, playlistName)
+            }
+            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_add, playlistName)
         }
     }
 
@@ -333,11 +337,12 @@ class FolderBrowserViewModel(
     fun createPlaylistAndAdd(playlistName: String, filepath: String) {
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            velvet.createPlaylist(token, playlistName)
-            velvet.addSongToPlaylist(token, filepath, playlistName)
+            val token = VelvetSession.ensureToken(settings)
+            val result = token?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl))
+                    .createPlaylistAndAddSong(it, playlistName, filepath)
+            }
+            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_add, playlistName)
             loadPlaylists(forceRefresh = true)
         }
     }

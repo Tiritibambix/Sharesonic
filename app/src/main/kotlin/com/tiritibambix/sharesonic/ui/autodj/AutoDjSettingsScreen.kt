@@ -178,8 +178,10 @@ fun AutoDjSettingsContent(
         }
         item {
             AnimatedVisibility(visible = s.genreMode != "off") {
-                GenresEditor(
-                    genres = s.genres,
+                TagListEditor(
+                    label = stringResource(R.string.autodj_genres_label),
+                    placeholder = stringResource(R.string.autodj_genres_placeholder),
+                    values = s.genres,
                     onUpdate = viewModel::setGenres
                 )
             }
@@ -204,8 +206,10 @@ fun AutoDjSettingsContent(
         }
         item {
             AnimatedVisibility(visible = s.keywordFilterEnabled) {
-                KeywordsEditor(
-                    words = s.keywordFilterWords,
+                TagListEditor(
+                    label = stringResource(R.string.autodj_keywords_label),
+                    placeholder = stringResource(R.string.autodj_keywords_placeholder),
+                    values = s.keywordFilterWords,
                     onUpdate = viewModel::setKeywordFilterWords
                 )
             }
@@ -436,7 +440,7 @@ private fun SourceFoldersSelector(
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
-            "Which library folders Auto-DJ draws songs from",
+            stringResource(R.string.autodj_source_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.textSecondary
         )
@@ -444,7 +448,7 @@ private fun SourceFoldersSelector(
 
         if (vpaths.isEmpty()) {
             Text(
-                "Library folders not yet loaded — test your server connection in Settings to populate this list.",
+                stringResource(R.string.autodj_source_not_loaded),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
@@ -484,69 +488,34 @@ private fun SourceFoldersSelector(
     }
 }
 
-// ── Keyword text editor ───────────────────────────────────────────────────────
+// ── Comma-separated list editor (keywords, genres) ────────────────────────────
 
 @Composable
-private fun KeywordsEditor(
-    words: List<String>,
+private fun TagListEditor(
+    label: String,
+    placeholder: String,
+    values: List<String>,
     onUpdate: (List<String>) -> Unit
 ) {
-    var text by remember(words) {
-        mutableStateOf(words.joinToString(", "))
-    }
+    // Once the user types, the field shows exactly what they typed. Rebuilding it from the
+    // parsed list on each key turned "rock,m" into "rock, m" under the cursor, so the next
+    // letters landed in the wrong place.
+    var typed by remember { mutableStateOf<String?>(null) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            stringResource(R.string.autodj_keywords_label),
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Text(label, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(
-            value = text,
+            value = typed ?: values.joinToString(", "),
             onValueChange = { v ->
-                text = v
+                typed = v
                 onUpdate(v.split(",").map { it.trim() }.filter { it.isNotBlank() })
             },
             modifier = Modifier.fillMaxWidth().tvTextFieldKeys(LocalIsTV.current),
-            placeholder = { Text(stringResource(R.string.autodj_keywords_placeholder)) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done).tvKeyboardOptions(LocalIsTV.current),
-            singleLine = false,
-            minLines = 2
-        )
-    }
-}
-
-// ── Genre text editor ─────────────────────────────────────────────────────────
-
-@Composable
-private fun GenresEditor(
-    genres: List<String>,
-    onUpdate: (List<String>) -> Unit
-) {
-    var text by remember(genres) {
-        mutableStateOf(genres.joinToString(", "))
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            stringResource(R.string.autodj_genres_label),
-            style = MaterialTheme.typography.bodyMedium
-        )
-        OutlinedTextField(
-            value = text,
-            onValueChange = { v ->
-                text = v
-                onUpdate(v.split(",").map { it.trim() }.filter { it.isNotBlank() })
-            },
-            modifier = Modifier.fillMaxWidth().tvTextFieldKeys(LocalIsTV.current),
-            placeholder = { Text(stringResource(R.string.autodj_genres_placeholder)) },
+            placeholder = { Text(placeholder) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done).tvKeyboardOptions(LocalIsTV.current),
             singleLine = false,
             minLines = 2

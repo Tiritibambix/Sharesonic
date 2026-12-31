@@ -3,6 +3,7 @@ package com.tiritibambix.sharesonic.ui.playlists
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
@@ -10,6 +11,7 @@ import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylistEntry
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
+import com.tiritibambix.sharesonic.utils.UserMessages
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +57,11 @@ class PlaylistDetailViewModel(
     private val _addSongsState = MutableStateFlow<AddSongsState>(AddSongsState.Idle)
     val addSongsState: StateFlow<AddSongsState> = _addSongsState
 
+    /** True once the server has renamed the playlist: this screen is about a name that no
+     *  longer exists, so it closes. */
+    private val _renamed = MutableStateFlow(false)
+    val renamed: StateFlow<Boolean> = _renamed
+
     private var searchJob: Job? = null
     // Debounces the server-side save while the user is still dragging. Cancelled
     // and rescheduled on every reorderMove(); commits after the pause.
@@ -96,10 +103,10 @@ class PlaylistDetailViewModel(
     fun removeSong(entryId: Int) {
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            repo.removeSongFromPlaylist(token, entryId)
+            val result = VelvetSession.ensureToken(settings)?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl)).removeSongFromPlaylist(it, entryId)
+            }
+            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_update)
             load()
         }
     }
@@ -107,10 +114,11 @@ class PlaylistDetailViewModel(
     fun addSong(filepath: String) {
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            repo.addSongToPlaylist(token, filepath, playlistName)
+            val result = VelvetSession.ensureToken(settings)?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl))
+                    .addSongToPlaylist(it, filepath, playlistName)
+            }
+            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_add, playlistName)
             load()
         }
     }
@@ -142,10 +150,11 @@ class PlaylistDetailViewModel(
             val ordered = (_state.value as? PlaylistDetailState.Ready)?.entries?.map { it.dto.id }
                 ?: return@launch
             val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            repo.reorderPlaylist(token, playlistName, ordered)
+            val result = VelvetSession.ensureToken(settings)?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl))
+                    .reorderPlaylist(it, playlistName, ordered)
+            }
+            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_update)
             // Refresh so entryIds line up with the server's post-save row IDs
             // (savePlaylist re-inserts rows → their DB entry IDs change).
             load()
@@ -153,15 +162,19 @@ class PlaylistDetailViewModel(
     }
 
     fun rename(newName: String) {
+        if (newName == playlistName) return
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            repo.renamePlaylist(token, playlistName, newName)
-            // After rename the playlist no longer exists under the old name —
-            // pop back to the list so the user sees the updated name there.
-            _state.update { PlaylistDetailState.Error("Renamed to \"$newName\" — go back to refresh") }
+            val result = VelvetSession.ensureToken(settings)?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl))
+                    .renamePlaylist(it, playlistName, newName)
+            }
+            when {
+                result is Result.Success -> _renamed.update { true }
+                result is Result.Error && result.code == VelvetRepository.NAME_TAKEN ->
+                    UserMessages.show(R.string.playlist_name_taken, newName)
+                else -> UserMessages.show(R.string.playlist_error_rename)
+            }
         }
     }
 

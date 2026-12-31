@@ -81,6 +81,9 @@ fun PlaylistsScreen(
     // TV: first row focused on entry, the opened playlist again on return, and
     // focus back on its row after a rename / share / delete prompt closes.
     val isTV = LocalIsTV.current
+    // TV reloads visibly: its focus is placed when the list appears, and would be lost if
+    // the focused row changed name under it.
+    LaunchedEffect(Unit) { viewModel.refreshOnReturn(silent = !isTV) }
     val listState = rememberLazyListState()
     val listFocus = rememberTvListFocus(isTV)
     val playlistKeys = (state as? PlaylistsState.Ready)?.playlists?.map { it.name }.orEmpty()

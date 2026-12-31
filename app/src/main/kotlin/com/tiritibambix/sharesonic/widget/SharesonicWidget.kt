@@ -146,7 +146,7 @@ class SharesonicWidget : GlanceAppWidget() {
     private fun TrackText(snapshot: WidgetSnapshot, onClick: Action) {
         Column(modifier = GlanceModifier.fillMaxWidth().clickable(onClick)) {
             Text(
-                text = snapshot.title?.takeIf { it.isNotBlank() } ?: "Nothing playing",
+                text = snapshot.title?.takeIf { it.isNotBlank() } ?: LocalContext.current.getString(R.string.player_nothing_playing),
                 style = TextStyle(
                     color = GlanceTheme.colors.onSurface,
                     fontSize = 15.sp,
@@ -172,14 +172,16 @@ class SharesonicWidget : GlanceAppWidget() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircleButton(
                 iconRes = R.drawable.ic_widget_prev,
-                contentDescription = "Previous",
+                contentDescription = LocalContext.current.getString(R.string.player_previous),
                 onClickAction = actionRunCallback<PrevCallback>(),
                 diameter = 44,
             )
             Spacer(GlanceModifier.width(6.dp))
             CircleButton(
                 iconRes = if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                contentDescription = if (isPlaying) "Pause" else "Play",
+                contentDescription = LocalContext.current.getString(
+                    if (isPlaying) R.string.player_pause else R.string.player_play
+                ),
                 onClickAction = actionRunCallback<PlayPauseCallback>(),
                 diameter = 52,
                 accent = true,
@@ -187,7 +189,7 @@ class SharesonicWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.width(6.dp))
             CircleButton(
                 iconRes = R.drawable.ic_widget_next,
-                contentDescription = "Next",
+                contentDescription = LocalContext.current.getString(R.string.player_next),
                 onClickAction = actionRunCallback<NextCallback>(),
                 diameter = 44,
             )
@@ -213,7 +215,9 @@ class SharesonicWidget : GlanceAppWidget() {
                         provider = ImageProvider(
                             if (filled) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star_outline,
                         ),
-                        contentDescription = "$star star${if (star > 1) "s" else ""}",
+                        contentDescription = LocalContext.current.getString(
+                            if (star > 1) R.string.player_rating_stars else R.string.player_rating_star, star
+                        ),
                         modifier = GlanceModifier.size(22.dp),
                         colorFilter = ColorFilter.tint(
                             if (filled) GlanceTheme.colors.primary else GlanceTheme.colors.onSurfaceVariant,
@@ -242,7 +246,9 @@ class SharesonicWidget : GlanceAppWidget() {
         ) {
             Image(
                 provider = ImageProvider(R.drawable.ic_widget_autodj),
-                contentDescription = if (enabled) "Auto-DJ on" else "Auto-DJ off",
+                contentDescription = LocalContext.current.getString(
+                    if (enabled) R.string.player_autodj_on else R.string.player_autodj_off
+                ),
                 modifier = GlanceModifier.size(24.dp),
                 colorFilter = ColorFilter.tint(fg),
             )

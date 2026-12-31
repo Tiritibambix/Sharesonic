@@ -6,6 +6,7 @@ import com.tiritibambix.sharesonic.data.api.VelvetApiService
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
+import kotlin.coroutines.cancellation.CancellationException
 import com.tiritibambix.sharesonic.data.api.models.ArtistFolderSongsRequest
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.api.models.FileExplorerRequest
@@ -56,6 +57,9 @@ class VelvetRepository(private val api: VelvetApiService) {
 
     companion object {
         private const val TAG = "VelvetRepository"
+
+        /** HTTP status Velvet answers when a playlist name is already in use. */
+        const val NAME_TAKEN = 400
 
         /** Max tracks materialized for a folder shuffle (see [collectSongsFast]). Bigger
          *  folders are randomly sampled down to this — a 100k-track queue is infeasible. */
@@ -423,14 +427,6 @@ class VelvetRepository(private val api: VelvetApiService) {
         return try {
             val resp = api.nativeSearch(token, NativeSearchRequest(search = query, noFolders = false))
 
-            // Temporary diagnostics for the artist-tap folder resolution issue —
-            // grep logcat for "SharesonicSearch" to see what Velvet actually
-            // returns for an artist-name query.
-            android.util.Log.d(
-                "SharesonicSearch",
-                "search('$query'): title=${resp.title} albums=${resp.albums} artists=${resp.artists}"
-            )
-
             val songs = resp.title.mapNotNull { item ->
                 val fp = item.filepath?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 // name is "Artist - Title"; split on first " - " if present
@@ -584,70 +580,92 @@ class VelvetRepository(private val api: VelvetApiService) {
         Result.Success(api.loadPlaylist(token, NativePlaylistLoadRequest(name)))
     } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
 
-    /** Create a new empty playlist with the given title. Fire-and-forget on success. */
+    /** A failed playlist change. A cancelled call (screen closed) is not a failure to report. */
+    private fun playlistError(e: Exception): Result.Error {
+        if (e is CancellationException) throw e
+        return Result.Error(friendlyNetworkErrorMessage(e), (e as? HttpException)?.code())
+    }
+
+    /** Create a new empty playlist. Fails with code [NAME_TAKEN] if the name is in use. */
     suspend fun createPlaylist(token: String, title: String): Result<Unit> = try {
         api.createPlaylist(token, NativePlaylistNewRequest(title))
         Result.Success(Unit)
-    } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    } catch (e: Exception) { playlistError(e) }
+
+    /**
+     * Create playlist [name] and put one song in it. If the name is already in use, the
+     * song goes into that existing playlist.
+     */
+    suspend fun createPlaylistAndAddSong(token: String, name: String, filepath: String): Result<Unit> {
+        val created = createPlaylist(token, name)
+        if (created is Result.Error && created.code != NAME_TAKEN) return created
+        return addSongToPlaylist(token, filepath, name)
+    }
 
     /**
      * Create a new playlist [name] and set its songs to [filepaths] in a single
      * bulk save — used by "Save queue as playlist". Far cheaper than N add-song
-     * calls. The empty create
-     * first ensures the row exists before `save` overwrites its song list.
+     * calls. The empty create first refuses a name already in use ([NAME_TAKEN]),
+     * which `save` alone would silently overwrite.
      */
-    suspend fun createPlaylistWithSongs(token: String, name: String, filepaths: List<String>): Result<Unit> = try {
-        api.createPlaylist(token, NativePlaylistNewRequest(name))
-        api.savePlaylist(token, NativePlaylistSaveRequest(title = name, songs = filepaths))
-        Result.Success(Unit)
-    } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
-
-    /** Delete a playlist by name. Fire-and-forget. */
-    suspend fun deletePlaylist(token: String, name: String) {
-        try { api.deletePlaylist(token, NativePlaylistDeleteRequest(name)) } catch (_: Exception) {}
+    suspend fun createPlaylistWithSongs(token: String, name: String, filepaths: List<String>): Result<Unit> {
+        val created = createPlaylist(token, name)
+        if (created is Result.Error) return created
+        return try {
+            api.savePlaylist(token, NativePlaylistSaveRequest(title = name, songs = filepaths))
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            val error = playlistError(e)
+            // Don't leave the empty playlist behind: its name would block a second try.
+            deletePlaylist(token, name)
+            Result.Error(error.message)
+        }
     }
 
-    /** Rename a playlist. Returns an error if the new name already exists. */
+    /** Delete a playlist by name. */
+    suspend fun deletePlaylist(token: String, name: String): Result<Unit> = try {
+        api.deletePlaylist(token, NativePlaylistDeleteRequest(name))
+        Result.Success(Unit)
+    } catch (e: Exception) { playlistError(e) }
+
+    /** Rename a playlist. Fails with code [NAME_TAKEN] if the new name is in use. */
     suspend fun renamePlaylist(token: String, oldName: String, newName: String): Result<Unit> = try {
         api.renamePlaylist(token, NativePlaylistRenameRequest(oldName, newName))
         Result.Success(Unit)
-    } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    } catch (e: Exception) { playlistError(e) }
 
     /**
-     * Append a single song (by filepath) to an existing playlist. Fire-and-forget.
+     * Append a single song (by filepath) to an existing playlist.
      *
      * One atomic insert on the server. Don't follow it with a load + save: that used to
      * be done to refresh the song count, and it lost a song when two adds overlapped
      * (the first one's save rewrote the list as it was before the second). The server
      * counts the songs itself when listing the playlists.
      */
-    suspend fun addSongToPlaylist(token: String, filepath: String, playlistName: String) {
-        try {
-            api.addSongToPlaylist(token, NativePlaylistAddSongRequest(filepath, playlistName))
-        } catch (_: Exception) {}
-    }
+    suspend fun addSongToPlaylist(token: String, filepath: String, playlistName: String): Result<Unit> = try {
+        api.addSongToPlaylist(token, NativePlaylistAddSongRequest(filepath, playlistName))
+        Result.Success(Unit)
+    } catch (e: Exception) { playlistError(e) }
 
     /**
-     * Remove a song from a playlist by its database entry ID. Fire-and-forget.
+     * Remove a song from a playlist by its database entry ID.
      * The other entries keep their IDs, so several removals in a row are safe.
      */
-    suspend fun removeSongFromPlaylist(token: String, entryId: Int) {
-        try {
-            api.removeSongFromPlaylist(token, NativePlaylistRemoveSongRequest(entryId))
-        } catch (_: Exception) {}
-    }
+    suspend fun removeSongFromPlaylist(token: String, entryId: Int): Result<Unit> = try {
+        api.removeSongFromPlaylist(token, NativePlaylistRemoveSongRequest(entryId))
+        Result.Success(Unit)
+    } catch (e: Exception) { playlistError(e) }
 
     /**
      * Replace the playlist's entire song list with [filepaths] in the given
      * order. Used by drag-to-reorder in PlaylistDetailScreen: rebuilding the
      * list locally then calling savePlaylist is atomic on the server side, so
      * a failed reorder doesn't leave the playlist in a half-mutated state.
-     * Fire-and-forget on the error path (matches the other playlist mutators).
      */
     suspend fun reorderPlaylist(token: String, playlistName: String, filepaths: List<String>): Result<Unit> = try {
         api.savePlaylist(token, NativePlaylistSaveRequest(title = playlistName, songs = filepaths))
         Result.Success(Unit)
-    } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
+    } catch (e: Exception) { playlistError(e) }
 
     // ── Auth ──────────────────────────────────────────────────────────────────
 

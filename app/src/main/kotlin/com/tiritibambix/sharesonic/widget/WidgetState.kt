@@ -25,8 +25,8 @@ data class WidgetSnapshot(
     /** Native Velvet filepath — the id the rate endpoint takes. Null for
      *  Subsonic-numeric-id songs (not ratable natively). */
     val filepath: String? = null,
-    /** Cover art URL incl. the JWT query param, resolved to a bitmap in
-     *  provideGlance via Coil. */
+    /** Identifies the artwork (the bitmap itself is a cached file). Stored without its
+     *  query, which holds the session token: this state is a plain file. */
     val coverArtUrl: String? = null,
     val isPlaying: Boolean = false,
     /** UI-scale rating 0..5 (native scale is 0..10, already divided by 2). */
@@ -83,7 +83,7 @@ suspend fun pushWidgetState(context: Context, transform: (WidgetSnapshot) -> Wid
         var changed = false
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, id) { prefs ->
             val current = prefs.toWidgetSnapshot()
-            val next = transform(current)
+            val next = transform(current).let { it.copy(coverArtUrl = it.coverArtUrl?.substringBefore('?')) }
             changed = next != current
             if (!changed) {
                 prefs

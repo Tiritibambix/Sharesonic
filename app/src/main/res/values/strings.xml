@@ -20,6 +20,7 @@
     <string name="common_set">Set</string>
     <string name="common_reset">Reset</string>
     <string name="common_none">None</string>
+    <string name="common_retry">Retry</string>
     <string name="common_off">Off</string>
 
     <!-- ── Settings hub ────────────────────────────────────────────────── -->
@@ -98,9 +99,13 @@
     <!-- ── Public Links ───────────────────────────────────────────────── -->
     <string name="links_title">Public Links</string>
     <string name="links_empty">No public links yet.</string>
-    <string name="links_song_count">%1$d songs</string>
+    <plurals name="links_song_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
     <string name="links_expires">Expires %1$s</string>
     <string name="links_never_expires">Never expires</string>
+    <string name="links_expired">Expired</string>
     <string name="links_copy">Copy</string>
     <string name="links_open">Open</string>
     <string name="links_qr">QR code</string>
@@ -240,6 +245,12 @@
     <string name="playlist_detail_move_up">Move up</string>
     <string name="playlist_detail_move_down">Move down</string>
     <string name="playlist_detail_drag_handle">Drag to reorder</string>
+    <string name="playlist_error_add">Couldn\'t add to \"%1$s\"</string>
+    <string name="playlist_error_save_queue">Couldn\'t save the queue as a playlist</string>
+    <string name="playlist_error_create">Couldn\'t create the playlist</string>
+    <string name="playlist_error_rename">Couldn\'t rename the playlist</string>
+    <string name="playlist_error_update">Couldn\'t update the playlist</string>
+    <string name="playlist_name_taken">A playlist named \"%1$s\" already exists</string>
 
     <!-- ── Share confirm ──────────────────────────────────────────────── -->
     <string name="share_confirm_title">Public link</string>
@@ -302,6 +313,8 @@
     <string name="autodj_min_rating_value">%1$d+ stars</string>
     <string name="autodj_clear_rating">Clear</string>
     <string name="autodj_section_source">Source Library</string>
+    <string name="autodj_source_desc">Which library folders Auto-DJ draws songs from</string>
+    <string name="autodj_source_not_loaded">Library folders not loaded yet. Test the server connection in Settings to fill this list.</string>
     <string name="autodj_section_reporting">Reporting to Velvet</string>
     <string name="autodj_report_plays">Report plays to Velvet</string>
     <string name="autodj_report_plays_desc">Sends plays and skips to the server like the web player does: Wrapped stats, play counts and Auto-DJ skip learning</string>

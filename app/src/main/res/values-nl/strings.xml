@@ -19,6 +19,7 @@
     <string name="common_set">Instellen</string>
     <string name="common_reset">Herstellen</string>
     <string name="common_none">Geen</string>
+    <string name="common_retry">Opnieuw proberen</string>
     <string name="common_off">Uit</string>
 
     <string name="settings_title">Instellingen</string>
@@ -91,9 +92,13 @@
 
     <string name="links_title">Openbare links</string>
     <string name="links_empty">Nog geen openbare links.</string>
-    <string name="links_song_count">%1$d nummers</string>
+    <plurals name="links_song_count">
+        <item quantity="one">%1$d nummer</item>
+        <item quantity="other">%1$d nummers</item>
+    </plurals>
     <string name="links_expires">Vervalt op %1$s</string>
     <string name="links_never_expires">Vervalt nooit</string>
+    <string name="links_expired">Verlopen</string>
     <string name="links_copy">Kopiëren</string>
     <string name="links_open">Openen</string>
     <string name="links_qr">QR-code</string>
@@ -195,7 +200,7 @@
 
     <string name="search_hint">Muziek zoeken…</string>
     <string name="search_empty">Typ om te zoeken naar mappen, artiesten, albums of nummers</string>
-    <string name="search_no_results">Geen resultaten voor „%1$s"</string>
+    <string name="search_no_results">Geen resultaten voor „%1$s”</string>
     <string name="search_section_folders">Mappen</string>
     <string name="search_section_artists">Artiesten</string>
     <string name="search_section_albums">Albums</string>
@@ -225,6 +230,12 @@
     <string name="playlist_detail_move_up">Omhoog</string>
     <string name="playlist_detail_move_down">Omlaag</string>
     <string name="playlist_detail_drag_handle">Sleep om te herschikken</string>
+    <string name="playlist_error_add">Toevoegen aan „%1$s” is mislukt</string>
+    <string name="playlist_error_save_queue">Wachtrij opslaan als afspeellijst is mislukt</string>
+    <string name="playlist_error_create">Afspeellijst maken is mislukt</string>
+    <string name="playlist_error_rename">Afspeellijst hernoemen is mislukt</string>
+    <string name="playlist_error_update">Afspeellijst wijzigen is mislukt</string>
+    <string name="playlist_name_taken">Er bestaat al een afspeellijst met de naam „%1$s”</string>
 
     <string name="share_confirm_title">Openbare link</string>
     <string name="share_copy">Kopiëren</string>
@@ -285,6 +296,8 @@
     <string name="autodj_min_rating_value">%1$d+ sterren</string>
     <string name="autodj_clear_rating">Wissen</string>
     <string name="autodj_section_source">Bronbibliotheek</string>
+    <string name="autodj_source_desc">Bibliotheekmappen waaruit Auto-DJ nummers kiest</string>
+    <string name="autodj_source_not_loaded">Bibliotheekmappen nog niet geladen. Test de serververbinding in Instellingen om deze lijst te vullen.</string>
     <string name="autodj_section_reporting">Rapportage aan Velvet</string>
     <string name="autodj_report_plays">Afspeelgegevens naar Velvet sturen</string>
     <string name="autodj_report_plays_desc">Stuurt afgespeelde en overgeslagen nummers naar de server, zoals de webspeler: Wrapped-statistieken, afspeeltellers en het leren van Auto-DJ uit overgeslagen nummers</string>

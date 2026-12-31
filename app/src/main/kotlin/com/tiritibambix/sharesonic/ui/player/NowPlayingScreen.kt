@@ -1462,7 +1462,7 @@ private fun CoverZoomOverlay(url: String, onDismiss: () -> Unit) {
     ) {
         AsyncImage(
             model = url,
-            contentDescription = "Album art",
+            contentDescription = stringResource(R.string.player_album_art),
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxSize()

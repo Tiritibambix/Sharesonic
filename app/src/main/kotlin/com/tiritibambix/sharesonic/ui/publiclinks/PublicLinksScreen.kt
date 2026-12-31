@@ -103,7 +103,7 @@ fun PublicLinksScreen(
                         OutlinedButton(
                             onClick = { viewModel.load() },
                             modifier = Modifier.tvFocusRing(isTV, TvPillShape)
-                        ) { Text(stringResource(R.string.common_more)) }
+                        ) { Text(stringResource(R.string.common_retry)) }
                     }
                 }
                 is PublicLinksState.Ready -> {
@@ -241,7 +241,9 @@ private fun PublicLinkRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                "${link.songCount} ${if (link.songCount == 1) "track" else "tracks"} · ${formatExpiry(link.expires)}",
+                LocalContext.current.resources.getQuantityString(
+                    R.plurals.links_song_count, link.songCount, link.songCount
+                ) + " · " + expiryLabel(link.expires),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.textSecondary
             )
@@ -271,13 +273,16 @@ private fun PublicLinkRow(
     }
 }
 
-/** Formats a Unix-seconds expiry timestamp as Velvet does — date or "Permanent"/"Expired". */
-private fun formatExpiry(expiresEpochSeconds: Long?): String {
-    if (expiresEpochSeconds == null) return "Permanent"
+/** A Unix-seconds expiry timestamp in words: never expires, expired, or the date. */
+@Composable
+private fun expiryLabel(expiresEpochSeconds: Long?): String {
+    if (expiresEpochSeconds == null) return stringResource(R.string.links_never_expires)
     val instant = Instant.ofEpochSecond(expiresEpochSeconds)
-    if (instant.isBefore(Instant.now())) return "Expired"
+    if (instant.isBefore(Instant.now())) return stringResource(R.string.links_expired)
     val date = instant.atZone(ZoneId.systemDefault()).toLocalDate()
-    return "Expires ${date.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}"
+    return stringResource(
+        R.string.links_expires, date.format(DateTimeFormatter.ofPattern("d MMM yyyy"))
+    )
 }
 
 private fun copyToClipboard(context: Context, text: String) {

@@ -303,7 +303,7 @@ private fun SearchResults(
     if (totalCount == 0) {
         Box(modifier = Modifier.fillMaxSize()) {
             Text(
-                "No results",
+                stringResource(R.string.search_no_results, remember(result) { viewModel.query.value }),
                 modifier = Modifier.align(Alignment.Center),
                 color = MaterialTheme.colorScheme.textTertiary
             )

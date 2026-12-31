@@ -18,6 +18,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
@@ -40,6 +41,7 @@ import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.playback.PlayerUi
 import com.tiritibambix.sharesonic.playback.QueueSongs
 import com.tiritibambix.sharesonic.playback.togglePlayPause
+import com.tiritibambix.sharesonic.utils.UserMessages
 import com.tiritibambix.sharesonic.widget.WidgetSnapshot
 import com.tiritibambix.sharesonic.widget.cacheWidgetCover
 import com.tiritibambix.sharesonic.widget.deleteWidgetCover
@@ -933,7 +935,7 @@ class PlayerViewModel(
     }
 
     /**
-     * Append [song] to [playlistName]. Fire-and-forget. Used both by the Now
+     * Append [song] to [playlistName]; the user is told if it fails. Used both by the Now
      * Playing "Add to playlist" button (with the current song) and the queue's
      * swipe-right gesture (with an arbitrary queued song). Subsonic numeric-ID
      * songs (search results) are skipped — they can't be added to a native
@@ -943,9 +945,12 @@ class PlayerViewModel(
         if (song.id.isSubsonicNumericId()) return
         viewModelScope.launch {
             val settings = settings()
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            VelvetRepository(VelvetClient.build(settings.serverUrl))
-                .addSongToPlaylist(token, song.id, playlistName)
+            val token = VelvetSession.ensureToken(settings)
+            val result = token?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl))
+                    .addSongToPlaylist(it, song.id, playlistName)
+            }
+            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_add, playlistName)
         }
     }
 
@@ -954,10 +959,12 @@ class PlayerViewModel(
         if (song.id.isSubsonicNumericId()) return
         viewModelScope.launch {
             val settings = settings()
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            velvet.createPlaylist(token, playlistName)
-            velvet.addSongToPlaylist(token, song.id, playlistName)
+            val token = VelvetSession.ensureToken(settings)
+            val result = token?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl))
+                    .createPlaylistAndAddSong(it, playlistName, song.id)
+            }
+            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_add, playlistName)
             loadPlaylists(forceRefresh = true)
         }
     }
@@ -1119,17 +1126,25 @@ class PlayerViewModel(
      * Save every native (filepath-identified) song in the current queue as a new
      * playlist named [name], in a single bulk save. Subsonic numeric-ID songs
      * (search results) are skipped since the native playlist endpoint keys on
-     * filepath. Refreshes the cached playlist list on success. Fire-and-forget.
+     * filepath. Refreshes the cached playlist list on success; the user is told if it
+     * fails, including when the name is already in use.
      */
     fun saveQueueAsPlaylist(name: String) {
         val filepaths = _state.value.queue.map { it.id }.filterNot { it.isSubsonicNumericId() }
         if (filepaths.isEmpty() || name.isBlank()) return
         viewModelScope.launch {
             val settings = settings()
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            velvet.createPlaylistWithSongs(token, name.trim(), filepaths)
-            loadPlaylists(forceRefresh = true)
+            val token = VelvetSession.ensureToken(settings)
+            val result = token?.let {
+                VelvetRepository(VelvetClient.build(settings.serverUrl))
+                    .createPlaylistWithSongs(it, name.trim(), filepaths)
+            }
+            when {
+                result is Result.Success -> loadPlaylists(forceRefresh = true)
+                result is Result.Error && result.code == VelvetRepository.NAME_TAKEN ->
+                    UserMessages.show(R.string.playlist_name_taken, name.trim())
+                else -> UserMessages.show(R.string.playlist_error_save_queue)
+            }
         }
     }
 

@@ -19,6 +19,7 @@
     <string name="common_set">Definir</string>
     <string name="common_reset">Repor</string>
     <string name="common_none">Nenhum</string>
+    <string name="common_retry">Tentar novamente</string>
     <string name="common_off">Desligado</string>
 
     <string name="settings_title">Definições</string>
@@ -91,9 +92,13 @@
 
     <string name="links_title">Links públicos</string>
     <string name="links_empty">Ainda sem links públicos.</string>
-    <string name="links_song_count">%1$d músicas</string>
+    <plurals name="links_song_count">
+        <item quantity="one">%1$d música</item>
+        <item quantity="other">%1$d músicas</item>
+    </plurals>
     <string name="links_expires">Expira em %1$s</string>
     <string name="links_never_expires">Não expira</string>
+    <string name="links_expired">Expirado</string>
     <string name="links_copy">Copiar</string>
     <string name="links_open">Abrir</string>
     <string name="links_qr">Código QR</string>
@@ -225,6 +230,12 @@
     <string name="playlist_detail_move_up">Mover para cima</string>
     <string name="playlist_detail_move_down">Mover para baixo</string>
     <string name="playlist_detail_drag_handle">Arraste para reordenar</string>
+    <string name="playlist_error_add">Não foi possível adicionar a «%1$s»</string>
+    <string name="playlist_error_save_queue">Não foi possível guardar a fila como lista</string>
+    <string name="playlist_error_create">Não foi possível criar a lista</string>
+    <string name="playlist_error_rename">Não foi possível mudar o nome da lista</string>
+    <string name="playlist_error_update">Não foi possível alterar a lista</string>
+    <string name="playlist_name_taken">Já existe uma lista chamada «%1$s»</string>
 
     <string name="share_confirm_title">Link público</string>
     <string name="share_copy">Copiar</string>
@@ -285,6 +296,8 @@
     <string name="autodj_min_rating_value">%1$d+ estrelas</string>
     <string name="autodj_clear_rating">Limpar</string>
     <string name="autodj_section_source">Biblioteca origem</string>
+    <string name="autodj_source_desc">Pastas da biblioteca de onde o Auto-DJ escolhe músicas</string>
+    <string name="autodj_source_not_loaded">Pastas ainda não carregadas. Teste a ligação ao servidor nas Definições para preencher esta lista.</string>
     <string name="autodj_section_reporting">Relatórios para o Velvet</string>
     <string name="autodj_report_plays">Enviar reproduções para o Velvet</string>
     <string name="autodj_report_plays_desc">Envia reproduções e faixas puladas para o servidor, como o player web: estatísticas Wrapped, contagens de reproduções e aprendizagem de saltos do Auto-DJ</string>

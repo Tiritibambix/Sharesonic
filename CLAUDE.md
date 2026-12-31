@@ -13,6 +13,7 @@ The goal is an app that does a handful of things well:
 * Rate tracks 0–5 stars from Now Playing, with an explicit way to clear back to "unrated"
 * Manage playlists (create, rename, delete; add/remove tracks; play all / shuffle)
 * Persistent mini player during navigation
+* Home-screen widget: transport, rating and Auto-DJ, working with the app closed (see [Home-screen widget](#home-screen-widget))
 * Sleep timer (pause after a chosen duration)
 * Lyrics viewer for the current track
 * Native Android per-band equalizer
@@ -643,6 +644,21 @@ service with `startFromWidget`; the service restores the session saved by
 (`showStartingNotification`), before loading anything. While the app is closed the service
 also publishes the track title, rating and cover to the widget (`publishTrack`).
 
+### Telling the user about a failure
+
+A ViewModel action with no screen state of its own (playlist add / remove / rename / reorder,
+save queue) reports a failure with `UserMessages.show(R.string.…)`; `MainActivity` shows it as
+a toast in the app's language. Never drop a `Result.Error` from an action the user asked for.
+`Result.Error.code == VelvetRepository.NAME_TAKEN` (400) means the playlist name is in use.
+
+### Stored credentials
+
+`SettingsRepository` encrypts the password and token with an Android Keystore key
+(`SecretBox`); a DataStore migration converts what older versions stored in clear. Backups
+hold only the settings file (`xml/backup_rules.xml`, `xml/data_extraction_rules.xml`), whose
+secrets can't be decrypted on another device: the user signs in again there. Don't write a
+URL carrying `?token=` to disk (the widget state strips it).
+
 ### Player errors
 
 After a failed track ExoPlayer is `IDLE` and a seek doesn't wake it. `PlaybackService`
@@ -738,6 +754,7 @@ in-app path currently produces integer IDs.
 * Build system: Gradle
 * CI: GitHub Actions
 * On every push (any branch): build a debug APK named `sharesonic-artifact-<run>.apk` (where `<run>` is the GitHub Actions run number, passed via `-PartifactRun`) and upload it as a workflow artifact. `versionCode` is also set to `<run>` so successive debug installs upgrade cleanly. Historical note: this used to be `sharesonic-artifact+<run>.apk`, but `actions/upload-artifact@v4` rejects `+` in artifact names — the upload appeared to succeed but the file was silently invalidated server-side, producing no downloadable artifact.
+* Debug builds are signed with the fixed key `app/debug.keystore`, committed on purpose so that one artifact installs over another. It is not a secret; releases use the private key from the repository secrets, so a debug build and a release can't replace each other
 * On every git tag (`v*`): build a signed release APK named `sharesonic-v<versionName>.apk` (`versionName` derived from the tag) and publish it as a GitHub Release asset
 * **Releases page**: https://github.com/Tiritibambix/Sharesonic/releases
 * **Obtainium** (auto-update): `obtainium://add/https://github.com/Tiritibambix/Sharesonic`

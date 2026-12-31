@@ -2,6 +2,7 @@ package com.tiritibambix.sharesonic
 
 import android.content.Context
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,7 @@ import com.tiritibambix.sharesonic.ui.theme.defaultPrimary
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.TvPillShape
 import com.tiritibambix.sharesonic.utils.TvRowShape
+import com.tiritibambix.sharesonic.utils.UserMessages
 import com.tiritibambix.sharesonic.utils.isTV
 import com.tiritibambix.sharesonic.utils.tvFocusRing
 import com.tiritibambix.sharesonic.utils.tvScrollKeys
@@ -124,6 +127,14 @@ class MainActivity : ComponentActivity() {
             ) {
                 CompositionLocalProvider(LocalIsTV provides runningOnTV) {
                     AppNavGraph()
+
+                    LaunchedEffect(Unit) {
+                        UserMessages.messages.collect { m ->
+                            Toast.makeText(
+                                this@MainActivity, getString(m.textRes, *m.args), Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
 
                     // Surface the previous crash's stack trace once, copyable.
                     var showCrash by remember { mutableStateOf(lastCrash != null) }

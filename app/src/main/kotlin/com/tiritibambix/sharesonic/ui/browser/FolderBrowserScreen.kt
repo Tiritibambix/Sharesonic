@@ -388,14 +388,14 @@ fun FolderBrowserScreen(
                         Button(
                             onClick = { viewModel.refresh() },
                             modifier = Modifier.tvFocusRing(isTV, TvPillShape)
-                        ) { Text(stringResource(R.string.common_more)) }
+                        ) { Text(stringResource(R.string.common_retry)) }
                     }
                 }
 
                 is BrowserState.Ready -> {
                     if (s.entries.isEmpty()) {
                         Text(
-                            "Empty folder",
+                            stringResource(R.string.browser_no_files),
                             modifier = Modifier.align(Alignment.Center),
                             color = MaterialTheme.colorScheme.textSecondary
                         )
@@ -473,7 +473,7 @@ fun FolderBrowserScreen(
                                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                         ) {
                                                             Text(
-                                                                "Add to queue",
+                                                                stringResource(R.string.browser_add_to_queue),
                                                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                                                 style = MaterialTheme.typography.labelLarge
                                                             )
@@ -503,7 +503,7 @@ fun FolderBrowserScreen(
                                                                 tint = MaterialTheme.colorScheme.onPrimaryContainer
                                                             )
                                                             Text(
-                                                                "Add to playlist",
+                                                                stringResource(R.string.browser_add_to_playlist),
                                                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                                 style = MaterialTheme.typography.labelLarge
                                                             )

@@ -19,6 +19,7 @@
     <string name="common_set">設定</string>
     <string name="common_reset">リセット</string>
     <string name="common_none">なし</string>
+    <string name="common_retry">再試行</string>
     <string name="common_off">オフ</string>
 
     <string name="settings_title">設定</string>
@@ -91,9 +92,12 @@
 
     <string name="links_title">公開リンク</string>
     <string name="links_empty">公開リンクはまだありません。</string>
-    <string name="links_song_count">%1$d 曲</string>
+    <plurals name="links_song_count">
+        <item quantity="other">%1$d 曲</item>
+    </plurals>
     <string name="links_expires">%1$s に失効</string>
     <string name="links_never_expires">失効しない</string>
+    <string name="links_expired">期限切れ</string>
     <string name="links_copy">コピー</string>
     <string name="links_open">開く</string>
     <string name="links_qr">QRコード</string>
@@ -225,6 +229,12 @@
     <string name="playlist_detail_move_up">上へ移動</string>
     <string name="playlist_detail_move_down">下へ移動</string>
     <string name="playlist_detail_drag_handle">ドラッグして並べ替え</string>
+    <string name="playlist_error_add">「%1$s」に追加できませんでした</string>
+    <string name="playlist_error_save_queue">キューをプレイリストとして保存できませんでした</string>
+    <string name="playlist_error_create">プレイリストを作成できませんでした</string>
+    <string name="playlist_error_rename">プレイリストの名前を変更できませんでした</string>
+    <string name="playlist_error_update">プレイリストを変更できませんでした</string>
+    <string name="playlist_name_taken">「%1$s」という名前のプレイリストは既に存在します</string>
 
     <string name="share_confirm_title">公開リンク</string>
     <string name="share_copy">コピー</string>
@@ -285,6 +295,8 @@
     <string name="autodj_min_rating_value">%1$d+ 星</string>
     <string name="autodj_clear_rating">クリア</string>
     <string name="autodj_section_source">ソースライブラリ</string>
+    <string name="autodj_source_desc">Auto-DJ が曲を選ぶライブラリフォルダー</string>
+    <string name="autodj_source_not_loaded">ライブラリフォルダーがまだ読み込まれていません。設定でサーバー接続をテストすると、この一覧が表示されます。</string>
     <string name="autodj_section_reporting">Velvet への報告</string>
     <string name="autodj_report_plays">再生を Velvet に報告</string>
     <string name="autodj_report_plays_desc">Web プレーヤーと同様に、再生とスキップをサーバーへ送信します。Wrapped の統計、再生回数、Auto-DJ のスキップ学習に使われます</string>

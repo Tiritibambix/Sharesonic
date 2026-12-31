@@ -19,6 +19,7 @@
     <string name="common_set">Imposta</string>
     <string name="common_reset">Ripristina</string>
     <string name="common_none">Nessuno</string>
+    <string name="common_retry">Riprova</string>
     <string name="common_off">Disattivato</string>
 
     <string name="settings_title">Impostazioni</string>
@@ -91,9 +92,13 @@
 
     <string name="links_title">Link pubblici</string>
     <string name="links_empty">Nessun link pubblico.</string>
-    <string name="links_song_count">%1$d brani</string>
+    <plurals name="links_song_count">
+        <item quantity="one">%1$d brano</item>
+        <item quantity="other">%1$d brani</item>
+    </plurals>
     <string name="links_expires">Scade il %1$s</string>
     <string name="links_never_expires">Non scade</string>
+    <string name="links_expired">Scaduto</string>
     <string name="links_copy">Copia</string>
     <string name="links_open">Apri</string>
     <string name="links_qr">Codice QR</string>
@@ -225,6 +230,12 @@
     <string name="playlist_detail_move_up">Sposta su</string>
     <string name="playlist_detail_move_down">Sposta giù</string>
     <string name="playlist_detail_drag_handle">Trascina per riordinare</string>
+    <string name="playlist_error_add">Impossibile aggiungere a «%1$s»</string>
+    <string name="playlist_error_save_queue">Impossibile salvare la coda come playlist</string>
+    <string name="playlist_error_create">Impossibile creare la playlist</string>
+    <string name="playlist_error_rename">Impossibile rinominare la playlist</string>
+    <string name="playlist_error_update">Impossibile modificare la playlist</string>
+    <string name="playlist_name_taken">Esiste già una playlist chiamata «%1$s»</string>
 
     <string name="share_confirm_title">Link pubblico</string>
     <string name="share_copy">Copia</string>
@@ -285,6 +296,8 @@
     <string name="autodj_min_rating_value">%1$d+ stelle</string>
     <string name="autodj_clear_rating">Cancella</string>
     <string name="autodj_section_source">Libreria sorgente</string>
+    <string name="autodj_source_desc">Cartelle della libreria da cui Auto-DJ sceglie i brani</string>
+    <string name="autodj_source_not_loaded">Cartelle non ancora caricate. Prova la connessione al server nelle Impostazioni per riempire questo elenco.</string>
     <string name="autodj_section_reporting">Segnalazione a Velvet</string>
     <string name="autodj_report_plays">Segnala le riproduzioni a Velvet</string>
     <string name="autodj_report_plays_desc">Invia riproduzioni e brani saltati al server come il player web: statistiche Wrapped, conteggi delle riproduzioni e apprendimento dei salti dell\'Auto-DJ</string>

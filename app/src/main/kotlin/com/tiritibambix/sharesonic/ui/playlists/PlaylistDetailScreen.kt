@@ -55,6 +55,9 @@ fun PlaylistDetailScreen(
     val state by viewModel.state.collectAsState()
     val addSongsState by viewModel.addSongsState.collectAsState()
     val playerState by playerViewModel.state.collectAsState()
+    // Renamed: back to the list, which shows the new name.
+    val renamed by viewModel.renamed.collectAsState()
+    LaunchedEffect(renamed) { if (renamed) onBack() }
 
     // Push FABs and list bottom padding up when the mini player bar is visible
     val miniPlayerVisible = playerState.currentSong != null
@@ -204,7 +207,7 @@ fun PlaylistDetailScreen(
                 is PlaylistDetailState.Ready -> {
                     if (s.entries.isEmpty()) {
                         Text(
-                            "No songs — tap + to add some",
+                            stringResource(R.string.playlist_detail_empty),
                             modifier = Modifier.align(Alignment.Center),
                             color = MaterialTheme.colorScheme.textSecondary
                         )

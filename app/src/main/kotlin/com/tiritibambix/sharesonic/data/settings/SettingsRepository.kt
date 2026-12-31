@@ -1,16 +1,62 @@
 package com.tiritibambix.sharesonic.data.settings
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-private val Context.dataStore by preferencesDataStore(name = "server_settings")
+private val Context.dataStore by preferencesDataStore(
+    name = "server_settings", // this file is the only one backed up, see xml/backup_rules.xml
+    produceMigrations = { listOf(SealSecrets) },
+)
+
+/** A value encrypted by [SecretBox] under [sealed]. [clear] is where versions before the
+ *  encryption kept it, and the fallback on a device whose Keystore doesn't work. */
+private class SecretKeyPair(name: String) {
+    val clear = stringPreferencesKey(name)
+    val sealed = stringPreferencesKey("${name}_sealed")
+}
+
+private val PASSWORD = SecretKeyPair("password")
+private val JWT_TOKEN = SecretKeyPair("jwt_token")
+
+private fun Preferences.readSecret(key: SecretKeyPair): String =
+    this[key.sealed]?.let { SecretBox.open(it) } ?: this[key.clear] ?: ""
+
+private fun MutablePreferences.writeSecret(key: SecretKeyPair, value: String) {
+    val sealed = if (value.isEmpty()) null else SecretBox.seal(value)
+    remove(key.sealed)
+    remove(key.clear)
+    when {
+        sealed != null -> this[key.sealed] = sealed
+        value.isNotEmpty() -> this[key.clear] = value
+    }
+}
+
+/** Encrypts what an earlier version stored in clear. Runs before the first read. */
+private object SealSecrets : DataMigration<Preferences> {
+    private val keys = listOf(PASSWORD, JWT_TOKEN)
+
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        keys.any { currentData[it.clear] != null }
+
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val prefs = currentData.toMutablePreferences()
+        keys.forEach { key -> prefs[key.clear]?.let { prefs.writeSecret(key, it) } }
+        return prefs.toPreferences()
+    }
+
+    override suspend fun cleanUp() = Unit
+}
 
 data class ServerSettings(
     val serverUrl: String = "",
@@ -48,8 +94,6 @@ class SettingsRepository(private val context: Context) {
     private object Keys {
         val SERVER_URL = stringPreferencesKey("server_url")
         val USERNAME   = stringPreferencesKey("username")
-        val PASSWORD   = stringPreferencesKey("password")
-        val JWT_TOKEN  = stringPreferencesKey("jwt_token")
         /** Library vpaths stored after the last successful connection test. */
         val VPATHS     = stringPreferencesKey("vpaths")
         /** Selected visual theme — see [AppTheme]. Stored as the enum's [Enum.name]. */
@@ -79,13 +123,16 @@ class SettingsRepository(private val context: Context) {
         val WIDGET_COMMAND = stringPreferencesKey("widget_command")
     }
 
-    val settings: Flow<ServerSettings> = context.dataStore.data.map { prefs -> readSettings(prefs) }
+    // Off the main thread: the first read after a start decrypts the password and token.
+    val settings: Flow<ServerSettings> = context.dataStore.data
+        .map { prefs -> readSettings(prefs) }
+        .flowOn(Dispatchers.IO)
 
     private fun readSettings(prefs: Preferences) = ServerSettings(
         serverUrl = prefs[Keys.SERVER_URL] ?: "",
         username  = prefs[Keys.USERNAME]   ?: "",
-        password  = prefs[Keys.PASSWORD]   ?: "",
-        jwtToken  = prefs[Keys.JWT_TOKEN]  ?: ""
+        password  = prefs.readSecret(PASSWORD),
+        jwtToken  = prefs.readSecret(JWT_TOKEN)
     )
 
     /** Store the account. [vpaths] replaces the known libraries; null keeps them. */
@@ -93,8 +140,8 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.SERVER_URL] = settings.serverUrl
             prefs[Keys.USERNAME]   = settings.username
-            prefs[Keys.PASSWORD]   = settings.password
-            prefs[Keys.JWT_TOKEN]  = settings.jwtToken
+            prefs.writeSecret(PASSWORD, settings.password)
+            prefs.writeSecret(JWT_TOKEN, settings.jwtToken)
             if (vpaths != null) prefs[Keys.VPATHS] = vpaths.joinToString("|")
         }
     }
@@ -113,7 +160,7 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { prefs ->
             saved = readSettings(prefs).sameAccount(account)
             if (saved) {
-                prefs[Keys.JWT_TOKEN] = token
+                prefs.writeSecret(JWT_TOKEN, token)
                 if (vpaths.isNotEmpty()) prefs[Keys.VPATHS] = vpaths.joinToString("|")
             }
         }

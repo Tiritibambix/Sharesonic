@@ -19,6 +19,7 @@
     <string name="common_set">Ustaw</string>
     <string name="common_reset">Resetuj</string>
     <string name="common_none">Brak</string>
+    <string name="common_retry">Ponów</string>
     <string name="common_off">Wył.</string>
 
     <string name="settings_title">Ustawienia</string>
@@ -91,9 +92,15 @@
 
     <string name="links_title">Linki publiczne</string>
     <string name="links_empty">Brak linków publicznych.</string>
-    <string name="links_song_count">%1$d utworów</string>
+    <plurals name="links_song_count">
+        <item quantity="one">%1$d utwór</item>
+        <item quantity="few">%1$d utwory</item>
+        <item quantity="many">%1$d utworów</item>
+        <item quantity="other">%1$d utworu</item>
+    </plurals>
     <string name="links_expires">Wygasa %1$s</string>
     <string name="links_never_expires">Nie wygasa</string>
+    <string name="links_expired">Wygasł</string>
     <string name="links_copy">Kopiuj</string>
     <string name="links_open">Otwórz</string>
     <string name="links_qr">Kod QR</string>
@@ -195,7 +202,7 @@
 
     <string name="search_hint">Szukaj muzyki…</string>
     <string name="search_empty">Wpisz, aby wyszukać foldery, wykonawców, albumy lub utwory</string>
-    <string name="search_no_results">Brak wyników dla „%1$s"</string>
+    <string name="search_no_results">Brak wyników dla „%1$s”</string>
     <string name="search_section_folders">Foldery</string>
     <string name="search_section_artists">Wykonawcy</string>
     <string name="search_section_albums">Albumy</string>
@@ -225,6 +232,12 @@
     <string name="playlist_detail_move_up">Przenieś wyżej</string>
     <string name="playlist_detail_move_down">Przenieś niżej</string>
     <string name="playlist_detail_drag_handle">Przeciągnij, aby zmienić kolejność</string>
+    <string name="playlist_error_add">Nie udało się dodać do „%1$s”</string>
+    <string name="playlist_error_save_queue">Nie udało się zapisać kolejki jako listy</string>
+    <string name="playlist_error_create">Nie udało się utworzyć listy</string>
+    <string name="playlist_error_rename">Nie udało się zmienić nazwy listy</string>
+    <string name="playlist_error_update">Nie udało się zmienić listy</string>
+    <string name="playlist_name_taken">Lista o nazwie „%1$s” już istnieje</string>
 
     <string name="share_confirm_title">Link publiczny</string>
     <string name="share_copy">Kopiuj</string>
@@ -285,6 +298,8 @@
     <string name="autodj_min_rating_value">%1$d+ gwiazdek</string>
     <string name="autodj_clear_rating">Wyczyść</string>
     <string name="autodj_section_source">Biblioteka źródłowa</string>
+    <string name="autodj_source_desc">Foldery biblioteki, z których Auto-DJ wybiera utwory</string>
+    <string name="autodj_source_not_loaded">Foldery nie zostały jeszcze wczytane. Przetestuj połączenie z serwerem w Ustawieniach, aby wypełnić tę listę.</string>
     <string name="autodj_section_reporting">Raportowanie do Velvet</string>
     <string name="autodj_report_plays">Zgłaszaj odtworzenia do Velvet</string>
     <string name="autodj_report_plays_desc">Wysyła odtworzenia i pominięcia do serwera tak jak odtwarzacz internetowy: statystyki Wrapped, liczniki odtworzeń i uczenie się pominięć przez Auto-DJ</string>

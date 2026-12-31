@@ -1,14 +1,17 @@
 package com.tiritibambix.sharesonic.ui.playlists
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
+import com.tiritibambix.sharesonic.utils.UserMessages
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,9 +43,18 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
 
     init { load() }
 
-    fun load() {
+    /**
+     * Back from a playlist, which may have been renamed or have gained songs. [silent]
+     * keeps the current list on screen meanwhile. Does nothing on first entry: [load] is
+     * already running then.
+     */
+    fun refreshOnReturn(silent: Boolean) {
+        if (_state.value is PlaylistsState.Ready) load(silent)
+    }
+
+    fun load(silent: Boolean = false) {
         viewModelScope.launch {
-            _state.update { PlaylistsState.Loading }
+            if (!silent) _state.update { PlaylistsState.Loading }
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) {
                 _state.update { PlaylistsState.Error("Server not configured") }
@@ -54,7 +66,7 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
             }
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
             when (val r = repo.getPlaylists(token)) {
-                is Result.Error -> _state.update { PlaylistsState.Error(r.message) }
+                is Result.Error -> if (!silent) _state.update { PlaylistsState.Error(r.message) }
                 is Result.Success -> {
                     // Show list immediately with whatever getall returns
                     _state.update { PlaylistsState.Ready(r.data) }
@@ -75,35 +87,37 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
         }
     }
 
-    fun createPlaylist(title: String) {
-        viewModelScope.launch {
-            val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            repo.createPlaylist(token, title)
-            load()
-        }
+    fun createPlaylist(title: String) = change(R.string.playlist_error_create, newName = title) { repo, token ->
+        repo.createPlaylist(token, title)
     }
 
     fun renamePlaylist(oldName: String, newName: String) {
-        viewModelScope.launch {
-            val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
+        if (newName == oldName) return
+        change(R.string.playlist_error_rename, newName) { repo, token ->
             repo.renamePlaylist(token, oldName, newName)
-            load()
         }
     }
 
-    fun deletePlaylist(name: String) {
+    fun deletePlaylist(name: String) = change(R.string.playlist_error_update) { repo, token ->
+        repo.deletePlaylist(token, name)
+    }
+
+    /** Run [action], tell the user if the server refuses it ([errorRes], or that [newName]
+     *  is already in use), then reload the list. */
+    private fun change(
+        @StringRes errorRes: Int,
+        newName: String? = null,
+        action: suspend (VelvetRepository, String) -> Result<Unit>,
+    ) {
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            if (!settings.isConfigured) return@launch
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            repo.deletePlaylist(token, name)
+            val token = VelvetSession.ensureToken(settings)
+            val result = token?.let { action(VelvetRepository(VelvetClient.build(settings.serverUrl)), it) }
+            if (result is Result.Error && result.code == VelvetRepository.NAME_TAKEN && newName != null) {
+                UserMessages.show(R.string.playlist_name_taken, newName)
+            } else if (result !is Result.Success) {
+                UserMessages.show(errorRes)
+            }
             load()
         }
     }

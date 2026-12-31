@@ -19,6 +19,7 @@
     <string name="common_set">설정</string>
     <string name="common_reset">초기화</string>
     <string name="common_none">없음</string>
+    <string name="common_retry">다시 시도</string>
     <string name="common_off">끄기</string>
 
     <string name="settings_title">설정</string>
@@ -91,9 +92,12 @@
 
     <string name="links_title">공개 링크</string>
     <string name="links_empty">공개 링크가 없습니다.</string>
-    <string name="links_song_count">%1$d곡</string>
+    <plurals name="links_song_count">
+        <item quantity="other">%1$d곡</item>
+    </plurals>
     <string name="links_expires">%1$s 만료</string>
     <string name="links_never_expires">만료 없음</string>
+    <string name="links_expired">만료됨</string>
     <string name="links_copy">복사</string>
     <string name="links_open">열기</string>
     <string name="links_qr">QR 코드</string>
@@ -225,6 +229,12 @@
     <string name="playlist_detail_move_up">위로 이동</string>
     <string name="playlist_detail_move_down">아래로 이동</string>
     <string name="playlist_detail_drag_handle">드래그하여 순서 변경</string>
+    <string name="playlist_error_add">\"%1$s\"에 추가하지 못했습니다</string>
+    <string name="playlist_error_save_queue">대기열을 재생목록으로 저장하지 못했습니다</string>
+    <string name="playlist_error_create">재생목록을 만들지 못했습니다</string>
+    <string name="playlist_error_rename">재생목록 이름을 바꾸지 못했습니다</string>
+    <string name="playlist_error_update">재생목록을 수정하지 못했습니다</string>
+    <string name="playlist_name_taken">\"%1$s\" 재생목록이 이미 있습니다</string>
 
     <string name="share_confirm_title">공개 링크</string>
     <string name="share_copy">복사</string>
@@ -285,6 +295,8 @@
     <string name="autodj_min_rating_value">%1$d+ 별</string>
     <string name="autodj_clear_rating">지우기</string>
     <string name="autodj_section_source">소스 라이브러리</string>
+    <string name="autodj_source_desc">Auto-DJ가 곡을 고르는 라이브러리 폴더</string>
+    <string name="autodj_source_not_loaded">라이브러리 폴더를 아직 불러오지 않았습니다. 설정에서 서버 연결을 테스트하면 목록이 채워집니다.</string>
     <string name="autodj_section_reporting">Velvet에 보고</string>
     <string name="autodj_report_plays">재생을 Velvet에 보고</string>
     <string name="autodj_report_plays_desc">웹 플레이어처럼 재생과 건너뛰기를 서버로 보냅니다. Wrapped 통계, 재생 횟수, Auto-DJ의 건너뛰기 학습에 사용됩니다</string>

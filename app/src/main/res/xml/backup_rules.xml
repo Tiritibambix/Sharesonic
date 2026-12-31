@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Only the app settings are backed up; the password and the
+     session token inside them are encrypted with a key that stays on the device. -->
+<full-backup-content>
+    <include domain="file" path="datastore/server_settings.preferences_pb" />
+</full-backup-content>
