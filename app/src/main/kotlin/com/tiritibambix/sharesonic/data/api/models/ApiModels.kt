@@ -64,9 +64,31 @@ data class EntryDto(
      *  the score. Null/absent = nothing learned about this song. */
     val skipPenalty: Double? = null,
     /** User rating, 0–10 on Velvet's native scale (half-star precision). UI shows 0–5 stars = rating / 2. */
-    val rating: Int? = null
+    val rating: Int? = null,
+    /** Set on the songs Auto-DJ put in the queue: why it chose this one. */
+    val djPick: DjPick? = null
 ) {
     val displayName: String get() = title ?: name ?: id
+}
+
+/**
+ * Why Auto-DJ chose a song: what it has in common with what was playing, the most decisive
+ * first. Plain strings because it is saved with the queue: an app update may bring others.
+ */
+data class DjPick(
+    val reasons: List<String> = emptyList(),
+    /** The artist it is close to, with [SIMILAR]. */
+    val similarTo: String? = null
+) {
+    companion object {
+        const val SIMILAR = "similar"
+        const val TEMPO = "tempo"
+        const val GENRE = "genre"
+        const val ERA = "era"
+        const val KEY = "key"
+        /** Nothing in common, or chosen to leave a genre that had been playing for too long. */
+        const val VARIETY = "variety"
+    }
 }
 
 // ── Random songs (Subsonic getRandomSongs) ─────────────────────────────────────

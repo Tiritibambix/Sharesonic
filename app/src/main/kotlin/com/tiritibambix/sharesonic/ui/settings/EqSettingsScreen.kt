@@ -1,7 +1,6 @@
 package com.tiritibambix.sharesonic.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +37,9 @@ import com.tiritibambix.sharesonic.utils.TvPillShape
 import com.tiritibambix.sharesonic.utils.tvFocusRing
 import com.tiritibambix.sharesonic.utils.tvSliderKeys
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -49,6 +50,13 @@ class EqViewModel(private val repo: SettingsRepository) : ViewModel() {
     val levelRangeMb: Pair<Short, Short> =
         EqualizerController.levelRangeMb ?: ((-1500).toShort() to 1500.toShort())
     val centerFreqsHz: List<Int> = (0 until bandCount).map { EqualizerController.centerFreqHz(it) }
+
+    val resumeOnBluetooth: StateFlow<Boolean> =
+        repo.resumeOnBluetooth.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setResumeOnBluetooth(value: Boolean) {
+        viewModelScope.launch { repo.saveResumeOnBluetooth(value) }
+    }
 
     private val _enabled = MutableStateFlow(EqualizerController.enabled)
     val enabled: StateFlow<Boolean> = _enabled
@@ -96,9 +104,9 @@ fun EqSettingsScreen(
     miniPlayerVisible: Boolean = false,
 ) {
     val isTV = LocalIsTV.current
-    // TV: land on the on/off switch rather than the back arrow.
+    // TV: land on the first switch rather than the back arrow.
     val tvFirst = remember { FocusRequester() }
-    if (viewModel.available) TvInitialFocus(isTV, tvFirst)
+    TvInitialFocus(isTV, tvFirst)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -111,19 +119,7 @@ fun EqSettingsScreen(
             )
         }
     ) { padding ->
-        if (!viewModel.available) {
-            Box(
-                modifier = Modifier.padding(padding).fillMaxSize().padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    stringResource(R.string.eq_unavailable),
-                    color = MaterialTheme.colorScheme.textSecondary
-                )
-            }
-            return@Scaffold
-        }
-
+        val resumeOnBluetooth by viewModel.resumeOnBluetooth.collectAsState()
         val enabled by viewModel.enabled.collectAsState()
         val levels by viewModel.levelsMb.collectAsState()
         val (minMb, maxMb) = viewModel.levelRangeMb
@@ -137,6 +133,38 @@ fun EqSettingsScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.bluetooth_resume), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.bluetooth_resume_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.textSecondary
+                    )
+                }
+                Switch(
+                    checked = resumeOnBluetooth,
+                    onCheckedChange = viewModel::setResumeOnBluetooth,
+                    modifier = Modifier
+                        .then(if (isTV) Modifier.focusRequester(tvFirst) else Modifier)
+                        .tvFocusRing(isTV, TvPillShape)
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+            if (!viewModel.available) {
+                Text(
+                    stringResource(R.string.eq_unavailable),
+                    color = MaterialTheme.colorScheme.textSecondary,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                return@Column
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -144,9 +172,7 @@ fun EqSettingsScreen(
                 Switch(
                     checked = enabled,
                     onCheckedChange = viewModel::setEnabled,
-                    modifier = Modifier
-                        .then(if (isTV) Modifier.focusRequester(tvFirst) else Modifier)
-                        .tvFocusRing(isTV, TvPillShape)
+                    modifier = Modifier.tvFocusRing(isTV, TvPillShape)
                 )
             }
             TextButton(

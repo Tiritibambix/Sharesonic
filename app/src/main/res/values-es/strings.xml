@@ -28,8 +28,8 @@
     <string name="settings_server_subtitle">URL de Velvet, cuenta, prueba de conexión</string>
     <string name="settings_autodj">Auto-DJ</string>
     <string name="settings_autodj_subtitle">Continuidad de BPM, mezcla armónica, artistas similares…</string>
-    <string name="settings_equalizer">Ecualizador</string>
-    <string name="settings_equalizer_subtitle">Ganancias por banda para la reproducción</string>
+    <string name="settings_equalizer">Ecualizador y Bluetooth</string>
+    <string name="settings_equalizer_subtitle">Sonido, reanudar cuando vuelven los auriculares</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_subtitle">Velvet (predeterminado), oscuro o claro</string>
     <string name="settings_language">Idioma</string>
@@ -85,7 +85,7 @@
     <string name="language_system_default">Sistema</string>
     <string name="language_system_default_desc">Seguir el idioma del dispositivo.</string>
 
-    <string name="eq_title">Ecualizador</string>
+    <string name="eq_title">Ecualizador y Bluetooth</string>
     <string name="eq_enable">Activar ecualizador</string>
     <string name="eq_reset_flat">Restablecer plano</string>
     <string name="eq_unavailable">Ecualizador no disponible en este dispositivo.</string>
@@ -123,7 +123,7 @@
     <string name="browser_context_play_next">Reproducir siguiente</string>
     <string name="browser_drawer_server">Servidor</string>
     <string name="browser_drawer_autodj">Auto-DJ</string>
-    <string name="browser_drawer_equalizer">Ecualizador</string>
+    <string name="browser_drawer_equalizer">Ecualizador y Bluetooth</string>
     <string name="browser_drawer_theme">Tema</string>
     <string name="browser_drawer_language">Idioma</string>
     <string name="browser_drawer_public_links">Enlaces públicos</string>
@@ -410,4 +410,37 @@
         <item quantity="one">%1$d canción coincide</item>
         <item quantity="other">%1$d canciones coinciden</item>
     </plurals>
+
+    <!-- Resume when the Bluetooth headphones come back -->
+    <string name="bluetooth_resume">Reanudar cuando vuelva el Bluetooth</string>
+    <string name="bluetooth_resume_desc">Cuando los auriculares o el altavoz se desconectan, la música se pausa. Continúa si el mismo dispositivo vuelve en menos de 30 minutos.</string>
+
+    <!-- Repeat and shuffle (Now Playing) -->
+    <string name="player_shuffle_on">Aleatorio activado</string>
+    <string name="player_shuffle_off">Aleatorio desactivado</string>
+    <string name="player_repeat_off">Repetición desactivada</string>
+    <string name="player_repeat_all">Se repite la cola</string>
+    <string name="player_repeat_one">Se repite esta canción</string>
+
+    <!-- Auto-DJ quick settings -->
+    <string name="autodj_quick_settings">Ajustes rápidos de Auto-DJ</string>
+    <string name="autodj_all_settings">Todos los ajustes</string>
+    <string name="autodj_all_settings_desc">Géneros, palabras clave, duración, bibliotecas…</string>
+    <!-- Why Auto-DJ chose a song -->
+    <string name="autodj_picked">Elegida por Auto-DJ</string>
+    <string name="autodj_reason_similar">Cercano a %1$s</string>
+    <string name="autodj_reason_tempo">Tempo parecido</string>
+    <string name="autodj_reason_genre">Mismo género</string>
+    <string name="autodj_reason_era">Misma época</string>
+    <string name="autodj_reason_key">Tonalidad compatible</string>
+    <string name="autodj_reason_variety">Para variar</string>
+
+    <!-- Home: never played, and mixes -->
+    <string name="home_gems">Joyas nunca escuchadas</string>
+    <string name="home_mixes">Tus mezclas</string>
+    <string name="home_mix_hour">A esta hora</string>
+    <string name="home_mix_forgotten">Olvidadas</string>
+    <string name="home_mix_because">Porque escuchas a %1$s</string>
+    <string name="home_mix_play">Reproducir esta mezcla</string>
+    <string name="home_mix_empty">Esta mezcla ya no está disponible.</string>
 </resources>

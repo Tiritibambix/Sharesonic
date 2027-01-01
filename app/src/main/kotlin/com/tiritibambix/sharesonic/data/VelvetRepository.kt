@@ -16,6 +16,7 @@ import com.tiritibambix.sharesonic.data.api.models.FileExplorerResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetFile
 import com.tiritibambix.sharesonic.data.api.models.VelvetFileMetaWrapper
 import com.tiritibambix.sharesonic.data.api.models.VelvetInnerMetadata
+import com.tiritibambix.sharesonic.data.api.models.HistoryEvent
 import com.tiritibambix.sharesonic.data.api.models.HomeSummaryResponse
 import com.tiritibambix.sharesonic.data.api.models.ForgetLearnedRequest
 import com.tiritibambix.sharesonic.data.api.models.LearnedKind
@@ -55,6 +56,7 @@ import com.tiritibambix.sharesonic.data.api.models.ScrobbleFilepathRequest
 import com.tiritibambix.sharesonic.data.api.models.SessionEndRequest
 import com.tiritibambix.sharesonic.data.api.models.SearchResult3
 import com.tiritibambix.sharesonic.data.api.models.SongLimitRequest
+import com.tiritibambix.sharesonic.data.api.models.SongsByArtistsRequest
 import com.tiritibambix.sharesonic.data.api.models.TopLevelDir
 
 /** Outcome of one cross-device pairing poll. */
@@ -83,6 +85,9 @@ data class RecentAlbum(
     val newSongs: Int,
 )
 
+/** A song with how often, and when last, this user played it. */
+data class PlayedSong(val song: EntryDto, val plays: Int, val lastPlayedMs: Long)
+
 /** What this user played on an earlier day (see [VelvetRepository.homeSummary]). */
 data class HomeDay(val key: String, val songs: List<EntryDto>)
 
@@ -92,6 +97,12 @@ data class HomeSummary(
     val streak: Int,
     val days: List<HomeDay>,
 )
+
+/**
+ * Picture of an artist: a [file] of the server's artist pictures, or when it has none the
+ * album art of one of their songs ([isCover]).
+ */
+data class ArtistPicture(val file: String, val isCover: Boolean)
 
 /** Lyrics of a track. [synced]: every line has its time. */
 data class SongLyrics(val synced: Boolean, val lines: List<LyricsLine>)
@@ -115,6 +126,9 @@ class VelvetRepository(private val api: VelvetApiService) {
 
         /** Filepaths per /db/metadata/batch request, to bound each payload. */
         private const val METADATA_CHUNK = 2000
+
+        /** Folders looked into for the cover of a folder (see [folderArt]). */
+        private const val FOLDER_ART_LOOKUPS = 5
 
         /** Sub-folder of one disc of a set ("/CD1", "/Disc 2"), dropped to get the album folder. */
         private val DISC_FOLDER = Regex("/(CD|Disc|Disk|Side)\\s*\\d+\\s*$", RegexOption.IGNORE_CASE)
@@ -815,6 +829,31 @@ class VelvetRepository(private val api: VelvetApiService) {
         homeSongs(api.mostPlayed(token, SongLimitRequest(limit)))
     }
 
+    /** The most played songs with their play counts, most played first. */
+    suspend fun playCounts(token: String, limit: Int): Result<List<PlayedSong>> = loggedCall("play-counts") {
+        api.mostPlayed(token, SongLimitRequest(limit)).mapNotNull { row ->
+            fileMetaWrapperToEntryDto(row)?.let { song ->
+                PlayedSong(song, row.metadata?.playCount ?: 0, row.metadata?.lastPlayed?.toLong() ?: 0L)
+            }
+        }.distinctBy { it.song.id }
+    }
+
+    /** Every song this user played between two dates, the latest first. */
+    suspend fun history(token: String, fromMs: Long, toMs: Long): Result<List<HistoryEvent>> = loggedCall("history") {
+        api.getHistory(token, fromMs, toMs).events
+    }
+
+    /** Random songs of [artists] (50 at most, by their exact tags), two each at most. */
+    suspend fun songsByArtists(token: String, artists: List<String>, limit: Int): Result<List<EntryDto>> =
+        loggedCall("songs-by-artists") {
+            homeSongs(api.songsByArtists(token, SongsByArtistsRequest(artists, limit)))
+        }
+
+    /** [limit] songs this user never played, at random. */
+    suspend fun neverPlayed(token: String, limit: Int): Result<List<EntryDto>> = loggedCall("never-played") {
+        homeSongs(api.filterSongs(token, SongFilterRequest(SongFilters(playedStatus = "never"), "random", limit)).songs)
+    }
+
     /** Listening counters, and the songs played yesterday / a week / a month / a year ago. */
     suspend fun homeSummary(token: String): Result<HomeSummary> = loggedCall("home-summary") {
         val r: HomeSummaryResponse = api.homeSummary(token)
@@ -982,13 +1021,50 @@ class VelvetRepository(private val api: VelvetApiService) {
     // ── On-demand art ─────────────────────────────────────────────────────────
 
     /**
-     * Extract embedded album art from any audio file and return the cache filename.
-     * Returns null when no embedded art is found or on network error.
+     * Cache filename of a song's cover: the one embedded in the file, else a picture lying
+     * in its folder. Null when it has neither.
      * The art URL is: <serverUrl>/album-art/<aaFile>?token=<jwt>
      */
-    suspend fun getArtFilename(token: String, filepath: String): String? = try {
-        api.getArt(token, filepath).aaFile
-    } catch (_: Exception) { null }
+    suspend fun getArtFilename(token: String, filepath: String): Result<String?> = try {
+        Result.Success(api.getArt(token, filepath).aaFile)
+    } catch (e: Exception) { callError(e) }
+
+    /**
+     * Cover for the folder [path]: of one of its songs, else of the first album found below
+     * it. Null when the few folders looked into have none.
+     */
+    suspend fun folderArt(token: String, path: String): Result<String?> {
+        val pending = ArrayDeque(listOf(path))
+        repeat(FOLDER_ART_LOOKUPS) {
+            val dir = pending.removeFirstOrNull() ?: return Result.Success(null)
+            val listing = when (val r = fileExplorer(token, dir, pullMetadata = true)) {
+                is Result.Error -> return r
+                is Result.Success -> r.data
+            }
+            val songs = listing.files.filter { it.isAudio }
+            songs.firstNotNullOfOrNull { it.metadata?.metadata?.albumArt }?.let { return Result.Success(it) }
+            songs.firstOrNull()?.velvetFilepath?.let { song ->
+                val art = getArtFilename(token, song)
+                if (art is Result.Success && art.data != null) return art
+            }
+            // The first ones first, each with what it contains before the next.
+            pending.addAll(0, toEntries(listing, dir).filter { it.isDir }.take(3).map { it.id })
+        }
+        return Result.Success(null)
+    }
+
+    /** The server's picture of [artist], else the cover of their latest song. */
+    suspend fun artistPicture(token: String, artist: String): Result<ArtistPicture?> = try {
+        val image = api.getArtistImage(token, artist).imageFile
+        if (image != null) {
+            Result.Success(ArtistPicture(image, isCover = false))
+        } else {
+            val rules = SongFilters(artistSearch = artist.take(200))
+            val cover = api.filterSongs(token, SongFilterRequest(rules, "year_desc", 10)).songs
+                .firstNotNullOfOrNull { it.metadata?.albumArt }
+            Result.Success(cover?.let { ArtistPicture(it, isCover = true) })
+        }
+    } catch (e: Exception) { callError(e) }
 
     // ── Scrobble ──────────────────────────────────────────────────────────────
 

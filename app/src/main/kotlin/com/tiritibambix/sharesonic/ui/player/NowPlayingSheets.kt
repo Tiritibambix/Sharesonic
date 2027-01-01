@@ -101,6 +101,7 @@ fun TrackInfoDialog(
         sampleRateHz?.let { add(sampleRateLabel to formatSampleRate(it)) }
         channels?.let { add(channelsLabel to formatChannels(it)) }
         ratingFmt?.let { add(ratingLabel to it) }
+        song.djPick?.let { add(stringResource(R.string.autodj_picked) to djReasonText(it)) }
     }
 
     if (LocalIsTV.current) {

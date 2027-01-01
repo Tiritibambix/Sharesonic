@@ -547,7 +547,7 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun SectionDivider() {
+internal fun SectionDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         color = MaterialTheme.colorScheme.outlineVariant
@@ -555,7 +555,7 @@ private fun SectionDivider() {
 }
 
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     label: String,
     description: String? = null,
     control: @Composable () -> Unit
@@ -589,7 +589,7 @@ private fun SettingRow(
 
 /** A row that opens another screen. */
 @Composable
-private fun LinkRow(label: String, description: String, onClick: () -> Unit) {
+internal fun LinkRow(label: String, description: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -616,7 +616,7 @@ private fun LinkRow(label: String, description: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SliderSetting(
+internal fun SliderSetting(
     label: String,
     value: Float,
     onValueChange: (Float) -> Unit,

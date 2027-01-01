@@ -70,7 +70,7 @@ import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.StatsArtist
 import com.tiritibambix.sharesonic.data.api.models.StatsResponse
 import com.tiritibambix.sharesonic.data.api.models.StatsSong
-import com.tiritibambix.sharesonic.ui.home.thumbnailUrl
+import com.tiritibambix.sharesonic.ui.common.thumbnailUrl
 import com.tiritibambix.sharesonic.ui.player.NoArtworkThumb
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModel
 import com.tiritibambix.sharesonic.ui.theme.textPrimary

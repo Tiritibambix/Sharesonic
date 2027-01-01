@@ -108,6 +108,10 @@ class SettingsRepository(private val context: Context) {
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
         /** Equalizer band gains in millibels, comma-joined in band order. */
         val EQ_BANDS   = stringPreferencesKey("eq_bands")
+        /** Play again when the Bluetooth device that paused the music comes back. */
+        val RESUME_ON_BLUETOOTH = booleanPreferencesKey("resume_on_bluetooth")
+        /** Repeat mode, one of the player's `REPEAT_MODE_*` values. */
+        val REPEAT_MODE = intPreferencesKey("repeat_mode")
         /** BCP-47 language tag ("en", "fr", …). Empty string = follow the system locale. */
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         /** Auto-DJ toggle flag — persisted so the home-screen widget (and the
@@ -249,6 +253,21 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.EQ_ENABLED] = enabled
             prefs[Keys.EQ_BANDS] = bandsMb.joinToString(",")
         }
+    }
+
+    /** See [com.tiritibambix.sharesonic.playback.BluetoothResume]. */
+    val resumeOnBluetooth: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.RESUME_ON_BLUETOOTH] ?: false }
+
+    suspend fun saveResumeOnBluetooth(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[Keys.RESUME_ON_BLUETOOTH] = enabled }
+    }
+
+    /** One of `Player.REPEAT_MODE_*`. Written by the playback service, whoever changed it. */
+    val repeatMode: Flow<Int> = context.dataStore.data.map { it[Keys.REPEAT_MODE] ?: 0 }
+
+    suspend fun saveRepeatMode(mode: Int) {
+        context.dataStore.edit { prefs -> prefs[Keys.REPEAT_MODE] = mode }
     }
 
     // ── Auto-DJ settings ──────────────────────────────────────────────────────

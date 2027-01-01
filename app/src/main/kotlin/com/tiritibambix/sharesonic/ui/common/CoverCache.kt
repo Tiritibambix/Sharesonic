@@ -9,13 +9,15 @@ import coil.request.ImageResult
 import coil.request.Options
 
 /**
- * Cache key of a Velvet cover: its URL without the token (a thumbnail keeps its `compress`
+ * Cache key of a Velvet cover or artist picture: its URL without the token (a thumbnail keeps its `compress`
  * parameter, so it is never mistaken for the full-size cover). The token changes at every
  * launch, and as part of the key it made every cover a new image to download again.
  * Null for any other URL (Coil then uses its default key).
  */
 private fun coverCacheKey(url: String): String? =
-    if (url.contains("/album-art/") && TOKEN_PARAM.containsMatchIn(url)) url.replace(TOKEN_PARAM, "") else null
+    if (PICTURE_PATHS.any { it in url } && TOKEN_PARAM.containsMatchIn(url)) url.replace(TOKEN_PARAM, "") else null
+
+private val PICTURE_PATHS = listOf("/album-art/", "/api/v1/artists/images/")
 
 private val TOKEN_PARAM = Regex("[?&]token=[^&]*")
 

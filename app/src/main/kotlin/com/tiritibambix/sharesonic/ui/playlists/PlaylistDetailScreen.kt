@@ -141,7 +141,7 @@ fun PlaylistDetailScreen(
                             }
                             IconButton(
                                 onClick = {
-                                    playerViewModel.playQueue(entries.map { it.dto }.shuffled(), PlayContext.SHUFFLE)
+                                    playerViewModel.playShuffled(entries.map { it.dto })
                                     onOpenNowPlaying()
                                 },
                                 modifier = Modifier.tvFocusRing(true, TvCircleShape).size(36.dp)
@@ -170,7 +170,7 @@ fun PlaylistDetailScreen(
                     ) {
                         FloatingActionButton(
                             onClick = {
-                                playerViewModel.playQueue(entries.map { it.dto }.shuffled(), PlayContext.SHUFFLE)
+                                playerViewModel.playShuffled(entries.map { it.dto })
                                 onOpenNowPlaying()
                             },
                             containerColor = MaterialTheme.colorScheme.primary,

@@ -171,7 +171,11 @@ data class VelvetInnerMetadata(
     @SerializedName("disk") val disc: Int? = null,
     @SerializedName("album-artist") val albumArtist: String? = null,
     /** User rating, 0–10 (Velvet's native scale — half-star precision; UI shows 0–5 stars = rating / 2). */
-    val rating: Int? = null
+    val rating: Int? = null,
+    /** Times this user played it (Home lists and automatic playlists only). */
+    @SerializedName("play-count") val playCount: Int? = null,
+    /** When this user last played it, in ms. Same lists. */
+    @SerializedName("last-played") val lastPlayed: Double? = null
 )
 
 // ── Native share ───────────────────────────────────────────────────────────────
@@ -582,6 +586,9 @@ data class StatsResponse(
     @SerializedName("from_ms") val fromMs: Long = 0
 )
 
+/** GET /api/v1/artists/image. The file is served under /api/v1/artists/images/. */
+data class ArtistImageResponse(val imageFile: String? = null)
+
 // ── Automatic ("smart") playlists ─────────────────────────────────────────────
 
 /** Rules of an automatic playlist. A song must match all of them. */
@@ -669,6 +676,20 @@ data class ForgetLearnedRequest(val kind: String, val key: String)
 
 /** Body of the "latest songs" lists: recently added, recently played, most played. */
 data class SongLimitRequest(val limit: Int)
+
+/** GET /api/v1/history: what this user played, the latest first. */
+data class HistoryResponse(val events: List<HistoryEvent> = emptyList())
+
+data class HistoryEvent(
+    @SerializedName("started_at") val startedAt: Long = 0,
+    @SerializedName("played_ms") val playedMs: Long = 0,
+    /** Played to its end. */
+    val completed: Boolean = false,
+    val filepath: String? = null
+)
+
+/** Body of POST /api/v1/db/songs-by-artists: 50 artists and 50 songs at most. */
+data class SongsByArtistsRequest(val artists: List<String>, val limit: Int)
 
 /** Songs played on one past day. [key]: yesterday, lastWeekSameDay, lastMonthSameDay, lastYearSameDay. */
 data class HomeSummarySection(

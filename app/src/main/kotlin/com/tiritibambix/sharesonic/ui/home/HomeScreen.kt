@@ -42,6 +42,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -53,6 +54,7 @@ import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.ui.browser.BrowserState
 import com.tiritibambix.sharesonic.ui.browser.FolderBrowserViewModel
 import com.tiritibambix.sharesonic.ui.browser.ShareState
+import com.tiritibambix.sharesonic.ui.common.thumbnailUrl
 import com.tiritibambix.sharesonic.ui.components.AppDrawer
 import com.tiritibambix.sharesonic.ui.components.DrawerActions
 import com.tiritibambix.sharesonic.ui.components.DrawerMenuButton
@@ -92,7 +94,8 @@ private fun PlayerState.forHome() = HomePlayer(currentSong, autoDjEnabled)
 
 /**
  * The opening screen: the folders in a row, then Velvet's Home (Auto-DJ, recently added,
- * continue listening, the same day a week / month / year ago, nostalgia, favourites).
+ * continue listening, the same day a week / month / year ago, nostalgia, favourites), with
+ * mixes and never-played songs in between.
  *
  * Tapping a song plays it, like everywhere else in the app. The shelves scroll sideways, so
  * the queue / playlist swipes of the song lists are in the long-press menu here.
@@ -110,6 +113,7 @@ fun HomeScreen(
     drawerActions: DrawerActions,
     onOpenFolder: (path: String, name: String) -> Unit,
     onOpenLibrary: () -> Unit,
+    onOpenMix: (HomeMix) -> Unit,
     onOpenNowPlaying: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenPlaylists: () -> Unit,
@@ -150,8 +154,9 @@ fun HomeScreen(
     // (title string res, message) of a failed play all / shuffle.
     var actionError by remember { mutableStateOf<Pair<Int, String>?>(null) }
 
-    fun artOf(song: EntryDto): String? = song.coverArt ?: home.foundArt[song.id]
-    fun albumArtOf(album: RecentAlbum): String? = album.coverArt ?: home.foundArt[album.sampleSong]
+    val foundArt by playerViewModel.covers.found.collectAsState()
+    fun artOf(song: EntryDto): String? = song.coverArt ?: foundArt[song.id]
+    fun albumArtOf(album: RecentAlbum): String? = album.coverArt ?: foundArt[album.sampleSong]
     fun coverUrl(artFile: String?): String? = artFile?.let { session?.thumbnailUrl(it) }
 
     fun play(song: EntryDto) {
@@ -166,7 +171,7 @@ fun HomeScreen(
             path = path,
             onReady = { songs ->
                 collecting = false
-                playerViewModel.playQueue(songs, PlayContext.SHUFFLE)
+                playerViewModel.playShuffled(songs)
                 onOpenNowPlaying()
             },
             onError = { err ->
@@ -327,7 +332,7 @@ fun HomeScreen(
                             ) {
                                 items(home.recentAlbums, key = { it.path }) { album ->
                                     if (album.coverArt == null) {
-                                        LaunchedEffect(album.sampleSong) { viewModel.findArt(album.sampleSong) }
+                                        LaunchedEffect(album.sampleSong) { playerViewModel.covers.findSong(album.sampleSong) }
                                     }
                                     CoverTile(
                                         title = album.name,
@@ -354,7 +359,7 @@ fun HomeScreen(
                             Shelf(title = stringResource(titleRes)) {
                                 items(songs, key = { it.id }) { song ->
                                     if (song.coverArt == null) {
-                                        LaunchedEffect(song.id) { viewModel.findArt(song.id) }
+                                        LaunchedEffect(song.id) { playerViewModel.covers.findSong(song.id) }
                                     }
                                     CoverTile(
                                         title = song.displayName,
@@ -371,9 +376,34 @@ fun HomeScreen(
                     }
 
                     songShelf("continue", R.string.home_continue, home.continueListening)
+                    if (home.mixes.isNotEmpty()) {
+                        item(key = SHELF_MIXES) {
+                            Shelf(title = stringResource(R.string.home_mixes)) {
+                                // No key: the mixes come in one by one, and a row with keys stays on
+                                // the card it shows, leaving one added before it out of sight.
+                                items(home.mixes) { mix ->
+                                    val front = mix.songs.firstOrNull { it.coverArt != null } ?: mix.songs.first()
+                                    if (front.coverArt == null) {
+                                        LaunchedEffect(front.id) { playerViewModel.covers.findSong(front.id) }
+                                    }
+                                    MixTile(
+                                        mix = mix,
+                                        coverUrl = coverUrl(artOf(front)),
+                                        focusModifier = focus.itemModifier(focusKey(SHELF_MIXES, mix.key)),
+                                        onOpen = { onOpenMix(mix) },
+                                        onPlay = {
+                                            playerViewModel.playQueue(mix.songs, PlayContext.PLAYLIST)
+                                            onOpenNowPlaying()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                     home.days.forEach { day ->
                         dayTitle(day.key)?.let { songShelf(day.key, it, day.songs) }
                     }
+                    songShelf("gems", R.string.home_gems, home.gems)
                     songShelf("nostalgia", R.string.home_nostalgia, home.nostalgia)
                     songShelf("favourites", R.string.home_favourites, home.favourites)
                     songShelf("mostPlayed", R.string.home_most_played, home.mostPlayed)
@@ -450,6 +480,7 @@ fun HomeScreen(
 
 private const val SHELF_FOLDERS = "folders"
 private const val SHELF_ADDED = "recentlyAdded"
+private const val SHELF_MIXES = "mixes"
 
 /** The same song can sit in several shelves: a tile is identified by both. */
 private fun focusKey(shelf: String, id: String) = "$shelf|$id"
@@ -915,4 +946,116 @@ private fun CoverTile(
             )
         }
     }
+}
+
+// ── Mixes ─────────────────────────────────────────────────────────────────────
+
+private val MixWidth = 160.dp
+/** How much each card of the pile shows above the one in front of it. */
+private val MixPeek = 6.dp
+
+@Composable
+internal fun mixTitle(mix: HomeMix): String = when (mix.kind) {
+    MixKind.THIS_HOUR -> stringResource(R.string.home_mix_hour)
+    MixKind.FORGOTTEN -> stringResource(R.string.home_mix_forgotten)
+    MixKind.BECAUSE -> stringResource(R.string.home_mix_because, mix.artist.orEmpty())
+}
+
+/**
+ * A mix, as a cover on top of a pile of cards in its colour. The pill with the number of
+ * songs plays it; so does a long press, which is the way on TV (a button inside a tile
+ * can't be reached with a remote).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MixTile(
+    mix: HomeMix,
+    coverUrl: String?,
+    focusModifier: Modifier,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    val isTV = LocalIsTV.current
+    val tint = rememberAmbientColor(coverUrl, vibrant = true) ?: MaterialTheme.colorScheme.primary
+    Column(
+        modifier = focusModifier
+            .width(MixWidth)
+            .tvPressKeys(isTV, onOpen, onPlay)
+            .tvFocusRing(isTV, TileShape)
+            .clip(TileShape)
+            .combinedClickable(
+                onClick = onOpen,
+                onLongClick = onPlay,
+                onLongClickLabel = stringResource(R.string.home_mix_play),
+            )
+            .padding(bottom = 4.dp)
+    ) {
+        Box(Modifier.size(width = MixWidth, height = MixWidth + MixPeek * 2)) {
+            MixCard(tint.copy(alpha = 0.35f), inset = 20.dp, top = 0.dp)
+            MixCard(tint.copy(alpha = 0.65f), inset = 10.dp, top = MixPeek)
+            val cover = Modifier.align(Alignment.BottomCenter).size(MixWidth)
+            if (coverUrl != null) {
+                AsyncImage(
+                    model = coverUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = cover.clip(TileShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+            } else {
+                // Opaque, or the cards behind would show through.
+                Box(cover.background(MaterialTheme.colorScheme.surfaceVariant, TileShape)) {
+                    NoArtworkThumb(seedKey = mix.key, modifier = Modifier.fillMaxSize(), shape = TileShape)
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .then(
+                        if (isTV) Modifier
+                        else Modifier.clickable(
+                            onClickLabel = stringResource(R.string.home_mix_play),
+                            onClick = onPlay,
+                        )
+                    )
+                    .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Text(mix.songs.size.toString(), style = MaterialTheme.typography.labelLarge, color = Color.White)
+            }
+        }
+        Text(
+            mixTitle(mix),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp)
+        )
+        Text(
+            mix.songs.take(4).joinToString(", ") { it.displayName },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp)
+        )
+    }
+}
+
+/** One of the cards behind the cover of a mix, of which only the top edge shows. */
+@Composable
+private fun BoxScope.MixCard(color: Color, inset: Dp, top: Dp) {
+    Box(
+        Modifier
+            .align(Alignment.TopCenter)
+            .padding(start = inset, end = inset, top = top)
+            .fillMaxWidth()
+            .height(40.dp)
+            .background(color, TileShape)
+    )
 }

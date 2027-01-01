@@ -12,6 +12,7 @@ import com.tiritibambix.sharesonic.data.api.models.SongFilterRequest
 import com.tiritibambix.sharesonic.data.api.models.SongFilterResponse
 import com.tiritibambix.sharesonic.data.api.models.StatsResponse
 import com.tiritibambix.sharesonic.data.api.models.ArtistFolderSongsRequest
+import com.tiritibambix.sharesonic.data.api.models.ArtistImageResponse
 import com.tiritibambix.sharesonic.data.api.models.FileExplorerRequest
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylistAddSongRequest
@@ -31,10 +32,12 @@ import com.tiritibambix.sharesonic.data.api.models.WaveformResponse
 import com.tiritibambix.sharesonic.data.api.models.RecursiveScanRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchResponse
+import com.tiritibambix.sharesonic.data.api.models.HistoryResponse
 import com.tiritibambix.sharesonic.data.api.models.HomeSummaryResponse
 import com.tiritibambix.sharesonic.data.api.models.PlayEventRequest
 import com.tiritibambix.sharesonic.data.api.models.PlayPauseRequest
 import com.tiritibambix.sharesonic.data.api.models.SongLimitRequest
+import com.tiritibambix.sharesonic.data.api.models.SongsByArtistsRequest
 import com.tiritibambix.sharesonic.data.api.models.PlayStartRequest
 import com.tiritibambix.sharesonic.data.api.models.PlayStartResponse
 import com.tiritibambix.sharesonic.data.api.models.ScrobbleFilepathRequest
@@ -216,6 +219,21 @@ interface VelvetApiService {
         @Body request: SongLimitRequest
     ): List<VelvetFileMetaWrapper>
 
+    /** Everything this user played between two dates (Unix ms). */
+    @GET("api/v1/history")
+    suspend fun getHistory(
+        @Header("x-access-token") token: String,
+        @Query("fromMs") fromMs: Long,
+        @Query("toMs") toMs: Long
+    ): HistoryResponse
+
+    /** Random songs of these artists (exact tags), two per artist at most. */
+    @POST("api/v1/db/songs-by-artists")
+    suspend fun songsByArtists(
+        @Header("x-access-token") token: String,
+        @Body request: SongsByArtistsRequest
+    ): List<VelvetFileMetaWrapper>
+
     /** Listening counters and what was played yesterday / a week / a month / a year ago. */
     @GET("api/v1/db/home-summary")
     suspend fun homeSummary(@Header("x-access-token") token: String): HomeSummaryResponse
@@ -314,6 +332,13 @@ interface VelvetApiService {
         @Header("x-access-token") token: String,
         @Query("fp") filepath: String
     ): VelvetArtResponse
+
+    /** Picture of an artist, by name or raw tag. Empty answer when the server has none (it may fetch one for later). */
+    @GET("api/v1/artists/image")
+    suspend fun getArtistImage(
+        @Header("x-access-token") token: String,
+        @Query("artist") artist: String
+    ): ArtistImageResponse
 
     // ── Native search ─────────────────────────────────────────────────────────
 

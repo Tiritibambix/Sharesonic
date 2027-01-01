@@ -37,6 +37,7 @@ import com.tiritibambix.sharesonic.ui.components.DrawerActions
 import com.tiritibambix.sharesonic.ui.home.HomeScreen
 import com.tiritibambix.sharesonic.ui.home.HomeViewModel
 import com.tiritibambix.sharesonic.ui.home.HomeViewModelFactory
+import com.tiritibambix.sharesonic.ui.home.mixTitle
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModel
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModelFactory
 import com.tiritibambix.sharesonic.ui.search.ArtistResultsScreen
@@ -278,10 +279,36 @@ fun AppNavGraph() {
                 onOpenLibrary = {
                     navController.navigate(Screen.Browser.createRoute(Screen.Browser.ROOT, "Library"))
                 },
+                onOpenMix = { navController.navigate(Screen.HomeMix.createRoute(it.key)) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() },
                 onOpenSearch = { navController.navigate(Screen.Search.route) },
                 onOpenPlaylists = { navController.navigate(Screen.Playlists.route) },
                 onShareCreated = ::onShareCreated
+            )
+        }
+
+        composable(
+            route = Screen.HomeMix.route,
+            arguments = listOf(navArgument(Screen.HomeMix.ARG_KEY) { type = NavType.StringType })
+        ) { backStackEntry ->
+            val homeEntry = remember(backStackEntry) { navController.getBackStackEntry(Screen.Home.route) }
+            val homeVm: HomeViewModel = viewModel(
+                factory = HomeViewModelFactory(settingsRepo),
+                viewModelStoreOwner = homeEntry
+            )
+            val key = backStackEntry.arguments?.getString(Screen.HomeMix.ARG_KEY)
+            // As it was when opened: Home renews its mixes now and then.
+            val mix = remember(key) { homeVm.state.value.mixes.find { it.key == key } }
+            SongListScreen(
+                title = mix?.let { mixTitle(it) } ?: stringResource(R.string.home_mixes),
+                // Missing only if Android closed the app in the background meanwhile.
+                songs = mix?.songs.orEmpty(),
+                emptyText = stringResource(R.string.home_mix_empty),
+                settings = settings,
+                playerViewModel = playerVm,
+                onBack = { navController.popBackStack() },
+                onOpenNowPlaying = { if (isTV) panelState.expand() },
+                source = PlayContext.PLAYLIST,
             )
         }
 
@@ -568,6 +595,10 @@ fun AppNavGraph() {
             // Collapse the player so the folder isn't hidden under it.
             panelState.collapseForNavigation()
             navController.navigate(Screen.Browser.createRoute(path, name))
+        },
+        onOpenAutoDjSettings = {
+            panelState.collapseForNavigation()
+            navController.navigate(Screen.AutoDjSettings.route) { launchSingleTop = true }
         },
         viewModel = playerVm,
     )

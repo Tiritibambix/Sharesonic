@@ -14,14 +14,14 @@ import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.time.LocalDate
 
 data class HomeState(
@@ -40,8 +40,9 @@ data class HomeState(
     val favourites: List<EntryDto> = emptyList(),
     /** Shown instead of the two lists above when neither has enough songs. */
     val mostPlayed: List<EntryDto> = emptyList(),
-    /** Covers found on demand: song filepath → album-art file, or null when it has none. */
-    val foundArt: Map<String, String?> = emptyMap(),
+    /** Songs never played, one per album. */
+    val gems: List<EntryDto> = emptyList(),
+    val mixes: List<HomeMix> = emptyList(),
     /** True until the first load of the shelves is over. */
     val loading: Boolean = true,
 )
@@ -66,6 +67,9 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
     private var loadJob: Job? = null
     private var loadedAtMs = 0L
 
+    private var picksJob: Job? = null
+    private var picksAtMs = 0L
+
     /**
      * Reload the shelves unless they are recent. Called each time the screen shows, so
      * that coming back after listening to something brings "Continue listening" up to date.
@@ -89,6 +93,7 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
             }
             _session.value = settings.copy(jwtToken = token)
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
+            refreshPicks(velvet, token)
             coroutineScope {
                 launch { loadRecentAlbums(velvet, token) }
                 launch { loadContinueListening(velvet, token) }
@@ -145,6 +150,47 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
         }
     }
 
+    // ── Random picks: never played, mixes ─────────────────────────────────────
+
+    /**
+     * Renewed every hour only: picked at random, they would otherwise be replaced under the
+     * user's eyes each time the screen shows. On their own, not to hold up the other shelves
+     * (similar artists can take the server several seconds).
+     */
+    private fun refreshPicks(velvet: VelvetRepository, token: String) {
+        if (picksJob?.isActive == true) return
+        if (picksAtMs != 0L && SystemClock.elapsedRealtime() - picksAtMs < PICKS_STALE_MS) return
+        picksJob = viewModelScope.launch {
+            val mixer = HomeMixer(velvet, token)
+            val answered = listOf(
+                async { loadGems(velvet, token) },
+                async { mixer.thisHour()?.let { showMixes(MixKind.THIS_HOUR, it) } != null },
+                async { loadPlayedMixes(mixer) },
+            ).awaitAll()
+            // After a failure, try again the next time the screen shows.
+            if (answered.all { it }) picksAtMs = SystemClock.elapsedRealtime()
+        }
+    }
+
+    private suspend fun loadGems(velvet: VelvetRepository, token: String): Boolean {
+        val r = velvet.neverPlayed(token, GEMS_ASKED)
+        if (r !is Result.Success) return false
+        val songs = r.data.distinctBy { it.id.substringBeforeLast('/') }.take(SHELF_SIZE)
+        _state.update { it.copy(gems = songs) }
+        return true
+    }
+
+    private suspend fun loadPlayedMixes(mixer: HomeMixer): Boolean {
+        val played = mixer.playCounts() ?: return false
+        showMixes(MixKind.FORGOTTEN, mixer.forgotten(played))
+        mixer.because(played) { showMixes(MixKind.BECAUSE, it) }
+        return true
+    }
+
+    private fun showMixes(kind: MixKind, mixes: List<HomeMix>) {
+        _state.update { s -> s.copy(mixes = (s.mixes.filter { it.kind != kind } + mixes).sortedBy { it.kind }) }
+    }
+
     // ── Folder row ────────────────────────────────────────────────────────────
 
     private var folderJob: Job? = null
@@ -173,26 +219,6 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
         return if (r is Result.Success) velvet.toEntries(r.data, root.id).filter { it.isDir } else emptyList()
     }
 
-    // ── Covers ────────────────────────────────────────────────────────────────
-
-    private val artInFlight = mutableSetOf<String>()
-    private val artSemaphore = Semaphore(4)
-
-    /** Ask the server for the cover embedded in [filepath], for a tile that has none. */
-    fun findArt(filepath: String) {
-        if (filepath in _state.value.foundArt || !artInFlight.add(filepath)) return
-        viewModelScope.launch {
-            val settings = settingsRepo.settings.first()
-            val token = VelvetSession.ensureToken(settings)
-            val art = token?.let {
-                val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-                artSemaphore.withPermit { velvet.getArtFilename(it, filepath) }
-            }
-            _state.update { it.copy(foundArt = it.foundArt + (filepath to art)) }
-            artInFlight.remove(filepath)
-        }
-    }
-
     companion object {
         /** Longest shelf. */
         private const val SHELF_SIZE = 20
@@ -206,12 +232,11 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
         /** Below this many songs, a "most played" half is not worth a shelf. */
         private const val MIN_SPLIT = 3
         private const val STALE_MS = 60_000L
+        private const val PICKS_STALE_MS = 3_600_000L
+        /** Never-played songs asked for before keeping one per album. */
+        private const val GEMS_ASKED = 60
     }
 }
-
-/** Thumbnail URL of an album-art file (512 px at most, or the original when none exists). */
-internal fun ServerSettings.thumbnailUrl(artFile: String): String =
-    "${serverUrl.trimEnd('/')}/album-art/$artFile?compress=m&token=$jwtToken"
 
 class HomeViewModelFactory(private val repo: SettingsRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {

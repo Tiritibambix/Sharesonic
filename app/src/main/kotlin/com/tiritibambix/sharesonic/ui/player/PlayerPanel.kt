@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.tiritibambix.sharesonic.ui.autodj.AutoDjQuickSheet
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.tvBlockFocusEntry
 import kotlinx.coroutines.CoroutineScope
@@ -122,6 +124,8 @@ fun PlayerPanel(
     onToggleAutoDj: () -> Unit,
     onShareCreated: (url: String) -> Unit,
     onOpenFolder: (path: String, name: String) -> Unit,
+    /** Full Auto-DJ settings, from the quick ones. */
+    onOpenAutoDjSettings: () -> Unit,
     viewModel: PlayerViewModel,
     modifier: Modifier = Modifier,
 ) {
@@ -136,6 +140,8 @@ fun PlayerPanel(
     val miniFocusRequester = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     var tvWasExpanded by remember { mutableStateOf(false) }
+    // Quick settings, opened by a long press on either Auto-DJ button.
+    var showAutoDjSheet by rememberSaveable { mutableStateOf(false) }
 
     // TV focus hand-offs:
     // — opening: always on the Now Playing page, play/pause focused once the
@@ -223,6 +229,7 @@ fun PlayerPanel(
                 pages = pages,
                 playFocus = playFocus,
                 sheetVisible = state.isSheetVisible,
+                onAutoDjSettings = { showAutoDjSheet = true },
             )
         }
 
@@ -259,9 +266,23 @@ fun PlayerPanel(
                     onSkipNext = onSkipNext,
                     onClick = { state.expand() },
                     onToggleAutoDj = onToggleAutoDj,
+                    onAutoDjSettings = { showAutoDjSheet = true },
+                    coverUrl = viewModel::coverUrl,
                 )
             }
         }
+    }
+
+    if (showAutoDjSheet) {
+        AutoDjQuickSheet(
+            autoDjOn = playerState.autoDjEnabled,
+            onToggleAutoDj = onToggleAutoDj,
+            onOpenAll = {
+                showAutoDjSheet = false
+                onOpenAutoDjSettings()
+            },
+            onDismiss = { showAutoDjSheet = false },
+        )
     }
 
     // Hierarchical back: on the Queue page, step back to Now Playing first;

@@ -28,8 +28,8 @@
     <string name="settings_server_subtitle">URL Velvet, аккаунт, тест соединения</string>
     <string name="settings_autodj">Авто-DJ</string>
     <string name="settings_autodj_subtitle">Согласование BPM, гармоническое сведение, похожие исполнители…</string>
-    <string name="settings_equalizer">Эквалайзер</string>
-    <string name="settings_equalizer_subtitle">Усиление полос при воспроизведении</string>
+    <string name="settings_equalizer">Эквалайзер и Bluetooth</string>
+    <string name="settings_equalizer_subtitle">Звук, продолжение при возврате наушников</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_theme_subtitle">Velvet (по умолчанию), тёмная или светлая</string>
     <string name="settings_language">Язык</string>
@@ -85,7 +85,7 @@
     <string name="language_system_default">Системный</string>
     <string name="language_system_default_desc">Следовать языку устройства.</string>
 
-    <string name="eq_title">Эквалайзер</string>
+    <string name="eq_title">Эквалайзер и Bluetooth</string>
     <string name="eq_enable">Включить эквалайзер</string>
     <string name="eq_reset_flat">Сброс до плоского</string>
     <string name="eq_unavailable">Эквалайзер недоступен на этом устройстве.</string>
@@ -125,7 +125,7 @@
     <string name="browser_context_play_next">Играть следующим</string>
     <string name="browser_drawer_server">Сервер</string>
     <string name="browser_drawer_autodj">Авто-DJ</string>
-    <string name="browser_drawer_equalizer">Эквалайзер</string>
+    <string name="browser_drawer_equalizer">Эквалайзер и Bluetooth</string>
     <string name="browser_drawer_theme">Тема</string>
     <string name="browser_drawer_language">Язык</string>
     <string name="browser_drawer_public_links">Публичные ссылки</string>
@@ -420,4 +420,37 @@
         <item quantity="many">Подходят %1$d треков</item>
         <item quantity="other">Подходят %1$d трека</item>
     </plurals>
+
+    <!-- Resume when the Bluetooth headphones come back -->
+    <string name="bluetooth_resume">Продолжать при возврате Bluetooth</string>
+    <string name="bluetooth_resume_desc">Когда наушники или колонка отключаются, музыка ставится на паузу. Она продолжится, если то же устройство вернётся в течение 30 минут.</string>
+
+    <!-- Repeat and shuffle (Now Playing) -->
+    <string name="player_shuffle_on">Вперемешку: вкл.</string>
+    <string name="player_shuffle_off">Вперемешку: выкл.</string>
+    <string name="player_repeat_off">Повтор выключен</string>
+    <string name="player_repeat_all">Повтор очереди</string>
+    <string name="player_repeat_one">Повтор этого трека</string>
+
+    <!-- Auto-DJ quick settings -->
+    <string name="autodj_quick_settings">Быстрые настройки Auto-DJ</string>
+    <string name="autodj_all_settings">Все настройки</string>
+    <string name="autodj_all_settings_desc">Жанры, ключевые слова, длительность, библиотеки…</string>
+    <!-- Why Auto-DJ chose a song -->
+    <string name="autodj_picked">Выбрано Auto-DJ</string>
+    <string name="autodj_reason_similar">Похоже на %1$s</string>
+    <string name="autodj_reason_tempo">Близкий темп</string>
+    <string name="autodj_reason_genre">Тот же жанр</string>
+    <string name="autodj_reason_era">Та же эпоха</string>
+    <string name="autodj_reason_key">Подходящая тональность</string>
+    <string name="autodj_reason_variety">Для разнообразия</string>
+
+    <!-- Home: never played, and mixes -->
+    <string name="home_gems">Ни разу не игравшие находки</string>
+    <string name="home_mixes">Ваши миксы</string>
+    <string name="home_mix_hour">В это время дня</string>
+    <string name="home_mix_forgotten">Забытое</string>
+    <string name="home_mix_because">Потому что вы слушаете %1$s</string>
+    <string name="home_mix_play">Слушать этот микс</string>
+    <string name="home_mix_empty">Этот микс больше недоступен.</string>
 </resources>

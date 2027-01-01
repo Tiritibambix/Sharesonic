@@ -163,7 +163,8 @@ class FolderBrowserViewModel(
     // ── Shuffle ───────────────────────────────────────────────────────────────
 
     /**
-     * Shuffle [path] — defaults to the folder currently being browsed.
+     * The songs to shuffle under [path] — defaults to the folder currently being browsed.
+     * They are handed over in order, for [com.tiritibambix.sharesonic.ui.player.PlayerViewModel.playShuffled].
      *
      * The long-press context menu passes the *pressed* folder's id here; it used
      * to call this with no target and shuffle [folderId], i.e. the parent folder
@@ -183,7 +184,7 @@ class FolderBrowserViewModel(
                 when (val r = velvet.getRandomSongs(token, count = 30)) {
                     is Result.Success -> {
                         if (r.data.isEmpty()) onError("No songs found")
-                        else onReady(r.data.shuffled())
+                        else onReady(r.data)
                     }
                     is Result.Error -> onError(r.message)
                 }
@@ -197,7 +198,7 @@ class FolderBrowserViewModel(
                 val velvet = VelvetRepository(VelvetClient.buildLongTimeout(settings.serverUrl))
                 val songs = velvet.collectSongsFast(token, path)
                 if (songs.isEmpty()) onError("No songs found")
-                else onReady(songs.shuffled())
+                else onReady(songs.sortedBy { it.id })
             }
         }
     }

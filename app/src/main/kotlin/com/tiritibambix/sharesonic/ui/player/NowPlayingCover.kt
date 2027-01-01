@@ -1,23 +1,17 @@
 package com.tiritibambix.sharesonic.ui.player
 
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,12 +27,6 @@ import coil.request.ImageRequest
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.utils.LocalIsTV
-import kotlinx.coroutines.delay
-
-/** How far the cover must be dragged to change track, as a share of the page width. */
-private const val SWIPE_DISTANCE = 0.2f
-/** Or how fast it must be flicked. */
-private val SwipeVelocity = 400.dp
 
 /**
  * Coil request for a cover URL: the same artwork fades in rather than popping.
@@ -83,20 +71,10 @@ internal fun NowPlayingCover(
     val isTV = LocalIsTV.current
     val song = state.currentSong ?: return
     val withNeighbours = !isTV && showNeighbours
-    val previous = if (withNeighbours) state.queue.getOrNull(state.queueIndex - 1) else null
-    val next = if (withNeighbours) state.queue.getOrNull(state.queueIndex + 1) else null
+    val previous = if (withNeighbours) state.previousIndex?.let(state.queue::getOrNull) else null
+    val next = if (withNeighbours) state.nextIndex?.let(state.queue::getOrNull) else null
 
-    // A new track starts centred again: its cover has just been brought to the middle
-    // by the drag, so replacing the offset in the same frame shows no jump.
-    val offsetX = remember(state.queueIndex, song.id) { mutableFloatStateOf(0f) }
-    val settling = remember(offsetX) { mutableStateOf(false) }
-    val dragState = rememberDraggableState { delta ->
-        if (settling.value) return@rememberDraggableState
-        val x = offsetX.floatValue + delta
-        val nothingThere = (x > 0f && previous == null) || (x < 0f && !state.canSkipNext)
-        offsetX.floatValue += if (nothingThere) delta * 0.25f else delta
-    }
-    val flingPx = with(LocalDensity.current) { SwipeVelocity.toPx() }
+    val offsetX = rememberTrackOffset(state)
 
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val pagePx = with(LocalDensity.current) { maxWidth.toPx() }
@@ -104,39 +82,15 @@ internal fun NowPlayingCover(
         Box(
             modifier = Modifier
                 .size(side)
-                // On the fixed square, not on the moving covers: a pointer position is
-                // relative to its node, which must not move under the finger.
-                .draggable(
-                    state = dragState,
-                    orientation = Orientation.Horizontal,
+                // On the fixed square, not on the moving covers.
+                .trackSwipe(
+                    state = state,
+                    offsetX = offsetX,
+                    widthPx = { pagePx },
+                    nextKnown = next != null,
                     enabled = !isTV,
-                    onDragStopped = { velocity ->
-                        val x = offsetX.floatValue
-                        val step = when {
-                            x < 0f && state.canSkipNext && velocity < flingPx &&
-                                (x < -pagePx * SWIPE_DISTANCE || velocity < -flingPx) -> 1
-                            x > 0f && previous != null && velocity > -flingPx &&
-                                (x > pagePx * SWIPE_DISTANCE || velocity > flingPx) -> -1
-                            else -> 0
-                        }
-                        settling.value = true
-                        try {
-                            if (step == 0 || (step == 1 && next == null)) {
-                                // Not far enough, or a next track Auto-DJ has yet to pick.
-                                if (step == 1) onSkipNext()
-                                animate(x, 0f, animationSpec = tween(200)) { v, _ -> offsetX.floatValue = v }
-                            } else {
-                                animate(x, -step * pagePx, animationSpec = tween(180)) { v, _ -> offsetX.floatValue = v }
-                                if (step == 1) onSkipNext() else onSkipPrev()
-                                // The track change replaces this offset. Should it never
-                                // come, put the cover back.
-                                delay(1_000)
-                                offsetX.floatValue = 0f
-                            }
-                        } finally {
-                            settling.value = false
-                        }
-                    }
+                    onSkipNext = onSkipNext,
+                    onSkipPrev = onSkipPrev,
                 )
                 // Tap → full-screen zoomable viewer (only meaningful when artwork
                 // exists). indication = null keeps it silent over the album art.
@@ -195,5 +149,6 @@ private fun CoverTile(song: EntryDto, url: String?, description: String?, modifi
         } else {
             NoArtworkThumb(seedKey = song.id, modifier = Modifier.fillMaxSize(), shape = shape)
         }
+        song.djPick?.let { DjCoverBadge(it, Modifier.align(Alignment.BottomStart).padding(12.dp)) }
     }
 }

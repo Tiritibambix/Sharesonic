@@ -26,6 +26,8 @@ data class SavedPlayback(
     /** Unix ms of this write. Compared against the server's own `savedAt` to tell
      *  a queue handed over by another device from our own write coming back. */
     val savedAt: Long = 0L,
+    /** Ids in the order the queue had before it was shuffled, null when it isn't. */
+    val unshuffledIds: List<String>? = null,
 )
 
 class PlaybackStateStore(private val context: Context) {
@@ -73,8 +75,11 @@ class PlaybackStateStore(private val context: Context) {
         val half = MAX_QUEUE / 2
         val start = (state.index - half).coerceIn(0, (state.queue.size - MAX_QUEUE).coerceAtLeast(0))
         val end = (start + MAX_QUEUE).coerceAtMost(state.queue.size)
+        val kept = state.queue.subList(start, end).toList()
+        val keptIds = kept.mapTo(HashSet()) { it.id }
         return state.copy(
-            queue = state.queue.subList(start, end).toList(),
+            queue = kept,
+            unshuffledIds = state.unshuffledIds?.filter { it in keptIds },
             index = (state.index - start).coerceIn(0, (end - start - 1).coerceAtLeast(0)),
         )
     }

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -56,9 +58,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
+import com.tiritibambix.sharesonic.ui.autodj.AutoDjButton
 import com.tiritibambix.sharesonic.ui.components.FrostedConfirmDialog
 import com.tiritibambix.sharesonic.ui.components.FrostedPlaylistPicker
 import com.tiritibambix.sharesonic.ui.components.FrostedShareExpiryDialog
@@ -77,6 +81,7 @@ import com.tiritibambix.sharesonic.utils.TvSafeVertical
 import com.tiritibambix.sharesonic.utils.rememberTvListFocus
 import com.tiritibambix.sharesonic.utils.tvFocusRing
 import com.tiritibambix.sharesonic.utils.tvFocusTrap
+import com.tiritibambix.sharesonic.utils.tvPressKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -145,6 +150,8 @@ fun NowPlayingScreen(
     playFocus: FocusRequester,
     /** False while the panel is collapsed: this screen stays composed but can't be seen. */
     sheetVisible: Boolean,
+    /** Long press on the Auto-DJ button. */
+    onAutoDjSettings: () -> Unit,
 ) {
     val isTV = LocalIsTV.current
     val state by viewModel.state.collectAsState()
@@ -336,21 +343,13 @@ fun NowPlayingScreen(
                     }
                 },
                 actions = {
-                    IconToggleButton(
-                        checked = state.autoDjEnabled,
-                        onCheckedChange = { viewModel.toggleAutoDj() },
-                        modifier = Modifier.tvFocusRing(isTV, TvCircleShape).size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Headphones,
-                            contentDescription = stringResource(if (state.autoDjEnabled) R.string.player_autodj_on else R.string.player_autodj_off),
-                            modifier = Modifier.size(20.dp),
-                            tint = if (state.autoDjEnabled)
-                                       MaterialTheme.colorScheme.primary
-                                   else
-                                       MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.5f)
-                        )
-                    }
+                    AutoDjButton(
+                        on = state.autoDjEnabled,
+                        onToggle = viewModel::toggleAutoDj,
+                        onSettings = onAutoDjSettings,
+                        size = 36.dp,
+                        iconSize = 20.dp,
+                    )
                     when {
                         pages.current == PAGE_QUEUE && state.queue.isNotEmpty() -> {
                             // Empty the queue and stop playback (confirmed first:
@@ -464,6 +463,7 @@ fun NowPlayingScreen(
                 onShare = { showShareExpiryDialog = true },
                 onAddToPlaylist = { playlistTargetSong = state.currentSong; viewModel.loadPlaylists() },
                 onMoreActions = { showMoreSheet = true },
+                onAutoDjSettings = onAutoDjSettings,
                 topPadding = topPadding,
                 tvFocus = tvFocus,
                 animate = sheetVisible,
@@ -726,6 +726,8 @@ private fun NowPlayingPage(
     onAddToPlaylist: () -> Unit,
     /** TV only: opens the MoreActionsSheet from inside the page. */
     onMoreActions: () -> Unit = {},
+    /** TV only: opens the Auto-DJ quick settings from inside the page. */
+    onAutoDjSettings: () -> Unit = {},
     topPadding: androidx.compose.ui.unit.Dp = 0.dp,
     tvFocus: NowPlayingTvFocus,
     animate: Boolean,
@@ -805,7 +807,7 @@ private fun NowPlayingPage(
                     NowPlayingControls(state, viewModel, tvFocus)
                     NowPlayingSeekBar(state, viewModel)
                     Spacer(Modifier.height(12.dp))
-                    NowPlayingTvButtons(state, viewModel, onMoreActions, tvFocus)
+                    NowPlayingTvButtons(state, viewModel, onMoreActions, onAutoDjSettings, tvFocus)
                     Spacer(Modifier.height(10.dp))
                     NowPlayingActions(state, viewModel, onShare, onAddToPlaylist, tvFocus)
                 }
@@ -949,11 +951,19 @@ private fun NowPlayingControls(state: PlayerState, viewModel: PlayerViewModel, t
     val isTV = LocalIsTV.current
     // TV: prev / next stay enabled (and do nothing past the ends, dimmed) —
     // a button that disables itself while focused drops the D-pad focus.
-    val canPrev = state.queueIndex > 0
+    val canPrev = state.previousIndex != null
         Row(
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            PlayModeButton(
+                icon = Icons.Default.Shuffle,
+                label = stringResource(if (state.isShuffled) R.string.player_shuffle_on else R.string.player_shuffle_off),
+                active = state.isShuffled,
+                enabled = state.canShuffle,
+                onClick = viewModel::toggleShuffle,
+            )
             IconButton(
                 onClick = { viewModel.skipPrev() },
                 enabled = isTV || canPrev,
@@ -973,6 +983,8 @@ private fun NowPlayingControls(state: PlayerState, viewModel: PlayerViewModel, t
             val playGlow = MaterialTheme.colorScheme.primary
             Box(
                 modifier = Modifier
+                    // Narrower on a very small screen, so that the five buttons fit.
+                    .weight(1f, fill = false)
                     .size(128.dp)
                     .drawBehind {
                         val r = size.minDimension / 2f
@@ -1019,7 +1031,46 @@ private fun NowPlayingControls(state: PlayerState, viewModel: PlayerViewModel, t
                         .size(36.dp)
                         .then(if (isTV && !state.canSkipNext) Modifier.graphicsLayer { alpha = 0.38f } else Modifier))
             }
+            PlayModeButton(
+                icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne
+                       else Icons.Default.Repeat,
+                label = stringResource(
+                    when (state.repeatMode) {
+                        Player.REPEAT_MODE_ONE -> R.string.player_repeat_one
+                        Player.REPEAT_MODE_ALL -> R.string.player_repeat_all
+                        else -> R.string.player_repeat_off
+                    }
+                ),
+                active = state.repeatMode != Player.REPEAT_MODE_OFF,
+                onClick = viewModel::cycleRepeat,
+            )
         }
+}
+
+/** Shuffle / repeat, at either end of the playback controls. Accent-coloured while on. */
+@Composable
+private fun PlayModeButton(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val isTV = LocalIsTV.current
+    val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.textSecondary
+    IconButton(
+        onClick = onClick,
+        // TV: never disabled, like the other controls (the click does nothing then).
+        enabled = isTV || enabled,
+        modifier = Modifier.tvFocusRing(isTV, TvCircleShape).size(44.dp)
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            modifier = Modifier.size(22.dp),
+            tint = if (enabled) tint else tint.copy(alpha = 0.3f)
+        )
+    }
 }
 
 /** Seek bar — waveform, tap or drag to seek. */
@@ -1063,7 +1114,7 @@ private fun NowPlayingSeekBar(state: PlayerState, viewModel: PlayerViewModel) {
         }
         // The server decodes a track the first time its shape is asked for: have the
         // next one ready.
-        val next = state.queue.getOrNull(state.queueIndex + 1)
+        val next = state.nextIndex?.let(state.queue::getOrNull)
         LaunchedEffect(next?.id, levels != null) {
             if (next != null && levels != null) viewModel.waveform(next, prefetch = true)
         }
@@ -1138,6 +1189,7 @@ private fun NowPlayingTvButtons(
     state: PlayerState,
     viewModel: PlayerViewModel,
     onMoreActions: () -> Unit,
+    onAutoDjSettings: () -> Unit,
     tvFocus: NowPlayingTvFocus,
 ) {
             Row(
@@ -1148,7 +1200,10 @@ private fun NowPlayingTvButtons(
             ) {
                 OutlinedButton(
                     onClick = { viewModel.toggleAutoDj() },
-                    modifier = Modifier.weight(1f).tvFocusRing(true, TvPillShape)
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvPressKeys(true, viewModel::toggleAutoDj, onAutoDjSettings)
+                        .tvFocusRing(true, TvPillShape)
                 ) {
                     Icon(
                         Icons.Default.Headphones,
@@ -1963,6 +2018,7 @@ private fun RowScope.QueueRowContent(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            song.djPick?.let { DjReasonLine(it) }
         }
 
         song.duration?.let {
@@ -2005,10 +2061,15 @@ fun MiniPlayerBar(
     onSkipPrev: () -> Unit,
     onSkipNext: () -> Unit,
     onClick: () -> Unit,
-    onToggleAutoDj: () -> Unit = {}
+    onToggleAutoDj: () -> Unit,
+    onAutoDjSettings: () -> Unit,
+    /** Cover of any queued song: the neighbours show while the bar is dragged sideways. */
+    coverUrl: (EntryDto) -> String?,
 ) {
     val song = state.currentSong ?: return
     val isTV = LocalIsTV.current
+    val offsetX = rememberTrackOffset(state)
+    var trackWidthPx by remember { mutableIntStateOf(0) }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -2043,7 +2104,22 @@ fun MiniPlayerBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .then(if (isTV) Modifier else Modifier.clickable(onClick = onClick))
+                    // The drag works from anywhere on the bar, buttons included; only the
+                    // cover and the titles move.
+                    .then(
+                        if (isTV) Modifier
+                        else Modifier
+                            .trackSwipe(
+                                state = state,
+                                offsetX = offsetX,
+                                widthPx = { trackWidthPx.toFloat() },
+                                nextKnown = state.nextIndex != null,
+                                enabled = true,
+                                onSkipNext = onSkipNext,
+                                onSkipPrev = onSkipPrev,
+                            )
+                            .clickable(onClick = onClick)
+                    )
                     .padding(
                         start = if (isTV) TvSafeHorizontal - 8.dp else 8.dp,
                         end = if (isTV) TvSafeHorizontal - 8.dp else 4.dp
@@ -2060,10 +2136,36 @@ fun MiniPlayerBar(
                             .padding(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MiniBarTrack(state, song)
+                        MiniBarTrack(song, state.coverArtUrl)
                     }
                 } else {
-                    MiniBarTrack(state, song)
+                    val dragged by remember(offsetX) { derivedStateOf { offsetX.floatValue != 0f } }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clipToBounds()
+                            .onSizeChanged { trackWidthPx = it.width }
+                    ) {
+                        for (place in if (dragged) -1..1 else 0..0) {
+                            val track = when (place) {
+                                -1 -> state.previousIndex?.let(state.queue::getOrNull)
+                                1 -> state.nextIndex?.let(state.queue::getOrNull)
+                                else -> song
+                            }
+                            key(place) {
+                                if (track != null) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .graphicsLayer { translationX = place * trackWidthPx + offsetX.floatValue },
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        MiniBarTrack(track, if (place == 0) state.coverArtUrl else coverUrl(track))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // Controls
@@ -2071,13 +2173,13 @@ fun MiniPlayerBar(
                 // button that disables itself while focused drops the D-pad focus.
                 IconButton(
                     onClick = onSkipPrev,
-                    enabled = isTV || state.queueIndex > 0,
+                    enabled = isTV || state.previousIndex != null,
                     modifier = Modifier.tvFocusRing(isTV, TvCircleShape)
                 ) {
                     Icon(
                         Icons.Default.SkipPrevious,
                         contentDescription = stringResource(R.string.player_previous),
-                        tint = if (state.queueIndex > 0)
+                        tint = if (state.previousIndex != null)
                             MaterialTheme.colorScheme.textSecondary
                         else
                             MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.38f)
@@ -2107,21 +2209,13 @@ fun MiniPlayerBar(
                             MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.38f)
                     )
                 }
-                // Auto-DJ toggle — headphones icon
-                IconToggleButton(
-                    checked = state.autoDjEnabled,
-                    onCheckedChange = { onToggleAutoDj() },
-                    modifier = Modifier.tvFocusRing(isTV, TvCircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Headphones,
-                        contentDescription = stringResource(if (state.autoDjEnabled) R.string.player_autodj_on else R.string.player_autodj_off),
-                        tint = if (state.autoDjEnabled)
-                                   MaterialTheme.colorScheme.primary
-                               else
-                                   MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.4f)
-                    )
-                }
+                AutoDjButton(
+                    on = state.autoDjEnabled,
+                    onToggle = onToggleAutoDj,
+                    onSettings = onAutoDjSettings,
+                    size = 48.dp,
+                    iconSize = 24.dp,
+                )
             }
             // Reserve space for system navigation bar below the content row
             Spacer(modifier = Modifier.navigationBarsPadding())
@@ -2131,11 +2225,11 @@ fun MiniPlayerBar(
 
 /** Art thumbnail + title / artist of the mini bar. */
 @Composable
-private fun RowScope.MiniBarTrack(state: PlayerState, song: EntryDto) {
+private fun RowScope.MiniBarTrack(song: EntryDto, coverUrl: String?) {
                 // Album art thumbnail
-                if (state.coverArtUrl != null) {
+                if (coverUrl != null) {
                     AsyncImage(
-                        model = rememberCoverRequest(state.coverArtUrl),
+                        model = rememberCoverRequest(coverUrl),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

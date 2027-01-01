@@ -28,8 +28,8 @@
     <string name="settings_server_subtitle">Velvet URL、账号、连接测试</string>
     <string name="settings_autodj">Auto-DJ</string>
     <string name="settings_autodj_subtitle">BPM 连续、和声混音、相似艺术家…</string>
-    <string name="settings_equalizer">均衡器</string>
-    <string name="settings_equalizer_subtitle">播放时的各频段增益</string>
+    <string name="settings_equalizer">均衡器和蓝牙</string>
+    <string name="settings_equalizer_subtitle">音效调整、耳机重连后继续播放</string>
     <string name="settings_theme">主题</string>
     <string name="settings_theme_subtitle">Velvet（默认）、深色或浅色</string>
     <string name="settings_language">语言</string>
@@ -85,7 +85,7 @@
     <string name="language_system_default">系统</string>
     <string name="language_system_default_desc">跟随设备语言。</string>
 
-    <string name="eq_title">均衡器</string>
+    <string name="eq_title">均衡器和蓝牙</string>
     <string name="eq_enable">启用均衡器</string>
     <string name="eq_reset_flat">恢复平坦</string>
     <string name="eq_unavailable">此设备不支持均衡器。</string>
@@ -122,7 +122,7 @@
     <string name="browser_context_play_next">下一首播放</string>
     <string name="browser_drawer_server">服务器</string>
     <string name="browser_drawer_autodj">Auto-DJ</string>
-    <string name="browser_drawer_equalizer">均衡器</string>
+    <string name="browser_drawer_equalizer">均衡器和蓝牙</string>
     <string name="browser_drawer_theme">主题</string>
     <string name="browser_drawer_language">语言</string>
     <string name="browser_drawer_public_links">公开链接</string>
@@ -405,4 +405,37 @@
     <plurals name="smart_matches">
         <item quantity="other">%1$d 首歌曲符合</item>
     </plurals>
+
+    <!-- Resume when the Bluetooth headphones come back -->
+    <string name="bluetooth_resume">蓝牙重新连接后继续播放</string>
+    <string name="bluetooth_resume_desc">耳机或音箱断开时，音乐会暂停。同一设备在 30 分钟内重新连接后，音乐会继续播放。</string>
+
+    <!-- Repeat and shuffle (Now Playing) -->
+    <string name="player_shuffle_on">随机播放：开</string>
+    <string name="player_shuffle_off">随机播放：关</string>
+    <string name="player_repeat_off">循环播放：关</string>
+    <string name="player_repeat_all">循环播放队列</string>
+    <string name="player_repeat_one">单曲循环</string>
+
+    <!-- Auto-DJ quick settings -->
+    <string name="autodj_quick_settings">Auto-DJ 快捷设置</string>
+    <string name="autodj_all_settings">全部设置</string>
+    <string name="autodj_all_settings_desc">流派、关键词、曲目时长、曲库…</string>
+    <!-- Why Auto-DJ chose a song -->
+    <string name="autodj_picked">由 Auto-DJ 选择</string>
+    <string name="autodj_reason_similar">与 %1$s 相近</string>
+    <string name="autodj_reason_tempo">速度相近</string>
+    <string name="autodj_reason_genre">同一流派</string>
+    <string name="autodj_reason_era">同一年代</string>
+    <string name="autodj_reason_key">调性相合</string>
+    <string name="autodj_reason_variety">换换口味</string>
+
+    <!-- Home: never played, and mixes -->
+    <string name="home_gems">从未播放的珍藏</string>
+    <string name="home_mixes">你的混音</string>
+    <string name="home_mix_hour">每到此时</string>
+    <string name="home_mix_forgotten">被遗忘的歌</string>
+    <string name="home_mix_because">因为你在听 %1$s</string>
+    <string name="home_mix_play">播放此混音</string>
+    <string name="home_mix_empty">此混音已不可用。</string>
 </resources>

@@ -25,6 +25,7 @@ import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.settings.ServerSettings
+import com.tiritibambix.sharesonic.ui.common.withFoundCover
 import com.tiritibambix.sharesonic.ui.components.FrostedPlaylistPicker
 import com.tiritibambix.sharesonic.ui.components.FrostedSongContextMenu
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModel
@@ -120,7 +121,7 @@ fun SongListScreen(
                         }
                         IconButton(
                             onClick = {
-                                playerViewModel.playQueue(list.shuffled(), PlayContext.SHUFFLE)
+                                playerViewModel.playShuffled(list)
                                 onOpenNowPlaying()
                             },
                             modifier = Modifier.tvFocusRing(true, TvCircleShape).size(36.dp)
@@ -139,7 +140,7 @@ fun SongListScreen(
                 ) {
                     FloatingActionButton(
                         onClick = {
-                            playerViewModel.playQueue(list.shuffled(), PlayContext.SHUFFLE)
+                            playerViewModel.playShuffled(list)
                             onOpenNowPlaying()
                         },
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -189,7 +190,10 @@ fun SongListScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = listBottomPadding)
                 ) {
-                    itemsIndexed(list, key = { idx, _ -> "song_$idx" }) { idx, song ->
+                    itemsIndexed(list, key = { idx, _ -> "song_$idx" }) { idx, entry ->
+                        val song = withFoundCover(entry, playerViewModel.covers)
+                        // The swipe keeps the lambda it was created with.
+                        val swiped by rememberUpdatedState(song)
                         val play = {
                             playerViewModel.playSong(song)
                             onOpenNowPlaying()
@@ -210,8 +214,8 @@ fun SongListScreen(
                             val dismissState = rememberSwipeToDismissBoxState(
                                 confirmValueChange = { value ->
                                     when (value) {
-                                        SwipeToDismissBoxValue.StartToEnd -> { contextEntry = song }
-                                        SwipeToDismissBoxValue.EndToStart -> playerViewModel.addToQueue(song)
+                                        SwipeToDismissBoxValue.StartToEnd -> { contextEntry = swiped }
+                                        SwipeToDismissBoxValue.EndToStart -> playerViewModel.addToQueue(swiped)
                                         else -> {}
                                     }
                                     false

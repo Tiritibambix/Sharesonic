@@ -78,6 +78,12 @@ sealed class Screen(val route: String) {
     /** Auto-DJ configuration panel, accessible from Settings. */
     data object AutoDjSettings : Screen("autodj-settings")
 
+    /** Songs of a mix of the Home screen, held by its HomeViewModel. */
+    data object HomeMix : Screen("home-mix/{key}") {
+        fun createRoute(key: String): String = "home-mix/${key.urlEncode()}"
+        const val ARG_KEY = "key"
+    }
+
     /** Listening statistics, accessible from the drawer. */
     data object Stats : Screen("stats")
 

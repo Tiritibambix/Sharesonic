@@ -28,8 +28,8 @@
     <string name="settings_server_subtitle">Velvet-URL, account, verbindingstest</string>
     <string name="settings_autodj">Auto-DJ</string>
     <string name="settings_autodj_subtitle">BPM-continuïteit, harmonisch mixen, vergelijkbare artiesten…</string>
-    <string name="settings_equalizer">Equalizer</string>
-    <string name="settings_equalizer_subtitle">Bandversterkingen voor weergave</string>
+    <string name="settings_equalizer">Equalizer en Bluetooth</string>
+    <string name="settings_equalizer_subtitle">Geluid, hervatten als de koptelefoon terug is</string>
     <string name="settings_theme">Thema</string>
     <string name="settings_theme_subtitle">Velvet (standaard), donker of licht</string>
     <string name="settings_language">Taal</string>
@@ -85,7 +85,7 @@
     <string name="language_system_default">Systeem</string>
     <string name="language_system_default_desc">Volg de apparaattaal.</string>
 
-    <string name="eq_title">Equalizer</string>
+    <string name="eq_title">Equalizer en Bluetooth</string>
     <string name="eq_enable">Equalizer inschakelen</string>
     <string name="eq_reset_flat">Herstellen naar vlak</string>
     <string name="eq_unavailable">Equalizer niet beschikbaar op dit apparaat.</string>
@@ -123,7 +123,7 @@
     <string name="browser_context_play_next">Als volgende afspelen</string>
     <string name="browser_drawer_server">Server</string>
     <string name="browser_drawer_autodj">Auto-DJ</string>
-    <string name="browser_drawer_equalizer">Equalizer</string>
+    <string name="browser_drawer_equalizer">Equalizer en Bluetooth</string>
     <string name="browser_drawer_theme">Thema</string>
     <string name="browser_drawer_language">Taal</string>
     <string name="browser_drawer_public_links">Openbare links</string>
@@ -410,4 +410,37 @@
         <item quantity="one">%1$d nummer past</item>
         <item quantity="other">%1$d nummers passen</item>
     </plurals>
+
+    <!-- Resume when the Bluetooth headphones come back -->
+    <string name="bluetooth_resume">Hervatten wanneer Bluetooth terug is</string>
+    <string name="bluetooth_resume_desc">Als je koptelefoon of speaker de verbinding verliest, pauzeert de muziek. Ze gaat verder als hetzelfde apparaat binnen 30 minuten terugkomt.</string>
+
+    <!-- Repeat and shuffle (Now Playing) -->
+    <string name="player_shuffle_on">Shuffle aan</string>
+    <string name="player_shuffle_off">Shuffle uit</string>
+    <string name="player_repeat_off">Herhalen uit</string>
+    <string name="player_repeat_all">Wachtrij wordt herhaald</string>
+    <string name="player_repeat_one">Dit nummer wordt herhaald</string>
+
+    <!-- Auto-DJ quick settings -->
+    <string name="autodj_quick_settings">Snelle Auto-DJ-instellingen</string>
+    <string name="autodj_all_settings">Alle instellingen</string>
+    <string name="autodj_all_settings_desc">Genres, trefwoorden, lengte, bibliotheken…</string>
+    <!-- Why Auto-DJ chose a song -->
+    <string name="autodj_picked">Gekozen door Auto-DJ</string>
+    <string name="autodj_reason_similar">Verwant aan %1$s</string>
+    <string name="autodj_reason_tempo">Vergelijkbaar tempo</string>
+    <string name="autodj_reason_genre">Zelfde genre</string>
+    <string name="autodj_reason_era">Zelfde periode</string>
+    <string name="autodj_reason_key">Passende toonsoort</string>
+    <string name="autodj_reason_variety">Ter afwisseling</string>
+
+    <!-- Home: never played, and mixes -->
+    <string name="home_gems">Nooit gespeelde parels</string>
+    <string name="home_mixes">Jouw mixen</string>
+    <string name="home_mix_hour">Rond dit tijdstip</string>
+    <string name="home_mix_forgotten">Vergeten</string>
+    <string name="home_mix_because">Omdat je naar %1$s luistert</string>
+    <string name="home_mix_play">Deze mix afspelen</string>
+    <string name="home_mix_empty">Deze mix is niet meer beschikbaar.</string>
 </resources>

@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.ui.components.AppDrawer
@@ -123,7 +122,7 @@ fun FolderBrowserScreen(
         shuffleLoading = true
         val onReady: (List<EntryDto>) -> Unit = { songs ->
             shuffleLoading = false
-            playerViewModel.playQueue(songs, PlayContext.SHUFFLE)
+            playerViewModel.playShuffled(songs)
             onOpenNowPlaying()
         }
         val onError: (String) -> Unit = { err ->
@@ -385,7 +384,7 @@ fun FolderBrowserScreen(
                                         onShuffle = {
                                             if (isLeafFolder) {
                                                 // The tracks are all here: no need to ask the server.
-                                                playerViewModel.playQueue(tracks.shuffled(), PlayContext.SHUFFLE)
+                                                playerViewModel.playShuffled(tracks)
                                                 onOpenNowPlaying()
                                             } else {
                                                 triggerShuffle()

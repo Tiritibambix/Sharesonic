@@ -73,6 +73,8 @@ class PlaybackService : MediaSessionService() {
     private var prefetchedFor: String? = null
     private var prefetchBackstopFor: String? = null
 
+    private lateinit var bluetoothResume: BluetoothResume
+
     /** Widget text + cover refresh in progress (see [publishTrack]). */
     private var widgetTrackJob: Job? = null
 
@@ -148,10 +150,32 @@ class PlaybackService : MediaSessionService() {
         playStats = PlayStatsReporter(settingsRepo)
         playStatsListener = PlayStatsListener(player, playStats) { autoDjOn }.also { player.addListener(it) }
         serviceScope.launch {
-            settingsRepo.autoDjEnabled.collect { autoDjOn = it }
+            settingsRepo.autoDjEnabled.collect {
+                autoDjOn = it
+                // A queue that repeats never runs out, so Auto-DJ would never add to it.
+                if (it && player.repeatMode == Player.REPEAT_MODE_ALL) {
+                    player.repeatMode = Player.REPEAT_MODE_OFF
+                }
+            }
+        }
+        serviceScope.launch {
+            val saved = settingsRepo.repeatMode.first()
+            if (saved != Player.REPEAT_MODE_ALL || !settingsRepo.autoDjEnabled.first()) {
+                player.repeatMode = saved
+            }
         }
         serviceScope.launch {
             settingsRepo.autoDjSettings.collect { playStats.enabled = it.reportPlays }
+        }
+
+        // Before the session exists, so that it hears of a pause before Media3's own
+        // notification update (see onUpdateNotification).
+        bluetoothResume = BluetoothResume(this, player, serviceScope) {
+            mediaSession?.let { onUpdateNotification(it, false) }
+        }
+        bluetoothResume.register()
+        serviceScope.launch {
+            settingsRepo.resumeOnBluetooth.collect { bluetoothResume.enabled = it }
         }
 
         // Keep vpaths in sync for Auto-DJ source-folder filtering.
@@ -195,10 +219,15 @@ class PlaybackService : MediaSessionService() {
                 prefetchBackstopFor = null
                 currentTrack = mediaItem?.let { QueueSongs.resolve(it) }
                 currentTrack?.let {
-                    autoDj.onTrackChanged(it, cooldownSize = 0)
+                    if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                        autoDj.onTrackChanged(it, cooldownSize = 0)
+                    }
                     publishTrack(it)
                 }
                 publishSnapshot(player)
+            }
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                serviceScope.launch { settingsRepo.saveRepeatMode(repeatMode) }
             }
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo,
@@ -289,6 +318,12 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
+
+    /** Paused by a Bluetooth disconnection: stay in the foreground until the device is back
+     *  or the wait is over, see [BluetoothResume]. */
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        super.onUpdateNotification(session, startInForegroundRequired || bluetoothResume.isWaiting)
+    }
 
     // ── Widget ────────────────────────────────────────────────────────────────
 
@@ -499,6 +534,7 @@ class PlaybackService : MediaSessionService() {
         hasQueue = false
         // Close the play that is open and the listening session before the player goes.
         playStatsListener?.release()
+        bluetoothResume.release()
         EqualizerController.release()
         serviceScope.cancel()
         mediaSession?.run {

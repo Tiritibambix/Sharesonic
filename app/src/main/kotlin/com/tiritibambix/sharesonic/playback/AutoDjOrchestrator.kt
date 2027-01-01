@@ -6,6 +6,7 @@ import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.api.VelvetClient
+import com.tiritibambix.sharesonic.data.api.models.DjPick
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.api.models.PlayDjTrace
 import com.tiritibambix.sharesonic.data.api.models.SimilarArtistsResponse
@@ -470,7 +471,37 @@ class AutoDjOrchestrator(
                 bestScore = s; best = c
             }
         }
-        return best?.let { Outcome.Picked(it, bestScore, candidates.size) } ?: Outcome.Empty
+        return best?.let {
+            val song = it.copy(djPick = reasonsFor(it, ref, autoDj, escapeGenre))
+            Outcome.Picked(song, bestScore, candidates.size)
+        } ?: Outcome.Empty
+    }
+
+    /**
+     * What [song] has in common with what is playing, for display. Same references as
+     * [scoreSong], in the order of its weights; only what counts for a good part of the
+     * score is worth naming.
+     */
+    private fun reasonsFor(song: EntryDto, ref: ScoringRef, autoDj: AutoDjSettings, escapeGenre: String?): DjPick {
+        val similar = autoDj.useSimilarArtists && similarSource.isNotBlank() && song.artist in variantRankMap
+        val bpm = song.bpm?.roundToInt()
+        val genres = genreNames(song.genres)
+        val reasons = buildList {
+            if (escapeGenre != null && genreKey(song) != escapeGenre) add(DjPick.VARIETY)
+            if (similar) add(DjPick.SIMILAR)
+            if (autoDj.useBpm && bpm != null && ref.bpmBlend != null &&
+                abs(bpm - ref.bpmBlend) <= autoDj.bpmTightRange
+            ) add(DjPick.TEMPO)
+            if (genres.any { it in ref.genreNames }) add(DjPick.GENRE)
+            if (song.year != null && ref.yearBlend != null && abs(song.year - ref.yearBlend) <= SAME_ERA_YEARS) {
+                add(DjPick.ERA)
+            }
+            val key = CamelotWheel.toCamelot(song.musicalKey)
+            if (autoDj.useHarmonicMixing && key != null && (key == ref.camelot || key in ref.neighbours)) {
+                add(DjPick.KEY)
+            }
+        }
+        return DjPick(reasons.ifEmpty { listOf(DjPick.VARIETY) }, similarSource.takeIf { similar })
     }
 
     /** Immutable per-fetch reference values derived from the current track. */
@@ -480,6 +511,8 @@ class AutoDjOrchestrator(
         val camelot: String?,
         val neighbours: Set<String>,
         val genreRaw: String?,
+        /** Each genre of the current track (see [genreNames]). */
+        val genreNames: Set<String>,
         /** Genre family of the current track, or null when it has no genre at all. */
         val genreFamily: String?,
         /** Dominant family of the session, or null before anything is known. */
@@ -511,6 +544,7 @@ class AutoDjOrchestrator(
                     camelot = camelot,
                     neighbours = CamelotWheel.neighbours(camelot),
                     genreRaw = current?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                    genreNames = genreNames(current?.genres),
                     genreFamily = genreFamilyOf(current),
                     genreAnchor = genreAnchor,
                 )
@@ -770,6 +804,13 @@ class AutoDjOrchestrator(
         private const val TAG = "AutoDj"
         /** Weight of the server-learned skip penalty in the score (scoring.js). */
         private const val SKIP_PENALTY_WEIGHT = 0.15
+        /** Years apart within which two songs are said to be of the same era. */
+        private const val SAME_ERA_YEARS = 5
+
+        /** The genres of a song one by one, lower-cased: a tag can hold several. */
+        private fun genreNames(genres: List<String>?): Set<String> =
+            genres.orEmpty().flatMap { it.split(',', ';', '/') }
+                .mapNotNullTo(HashSet()) { it.trim().lowercase().takeIf(String::isNotEmpty) }
 
         // ── Collaboration-aware artist identity (webapp `_djArtistKeys`) ───────
         // A credit like "Eric Prydz & Steve Angello" or "Mel & Kim vs. Frantique"

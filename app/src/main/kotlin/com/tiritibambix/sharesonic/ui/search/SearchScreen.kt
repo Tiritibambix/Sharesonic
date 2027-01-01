@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -24,16 +25,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.api.models.SearchResult3
-import com.tiritibambix.sharesonic.data.api.models.TopLevelDir
 import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.ui.common.AlbumCardGrid
+import com.tiritibambix.sharesonic.ui.common.artistPictureUrl
+import com.tiritibambix.sharesonic.ui.common.thumbnailUrl
+import com.tiritibambix.sharesonic.ui.common.withFoundCover
 import com.tiritibambix.sharesonic.ui.components.FrostedPlaylistPicker
 import com.tiritibambix.sharesonic.ui.components.FrostedSongContextMenu
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModel
@@ -297,6 +302,9 @@ private fun SearchResults(
     val isTV = LocalIsTV.current
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val covers = playerViewModel.covers
+    val foundCovers by covers.found.collectAsState()
+    val artistPictures by covers.artists.collectAsState()
     // TV: ignore repeated OK presses while an artist's tracks are loading (each
     // press would otherwise open the artist screen once more).
     var artistLoading by remember { mutableStateOf(false) }
@@ -395,8 +403,12 @@ private fun SearchResults(
         if (result.folder.isNotEmpty() && shows(SearchTab.FOLDERS)) {
             item { SectionHeader(stringResource(R.string.search_section_folders)) }
             itemsIndexed(result.folder, key = { idx, _ -> "folder_$idx" }) { idx, folder ->
-                FolderRow(
+                LaunchedEffect(folder.id) { covers.findFolder(folder.id) }
+                PictureRow(
                     name = folder.displayName,
+                    pictureUrl = foundCovers[folder.id]?.let { settings.thumbnailUrl(it) },
+                    icon = Icons.Default.Folder,
+                    shape = RoundedCornerShape(4.dp),
                     onClick = { onOpenFolder(folder.id, folder.displayName) },
                     tvFocusModifier = listFocus.itemModifier("folder_$idx")
                 )
@@ -410,8 +422,12 @@ private fun SearchResults(
                 SectionHeader(stringResource(R.string.search_section_artists))
             }
             itemsIndexed(result.artist, key = { idx, _ -> "artist_$idx" }) { idx, artist ->
-                ArtistRow(
-                    artist = artist,
+                LaunchedEffect(artist.name) { covers.findArtist(artist.name) }
+                PictureRow(
+                    name = artist.name,
+                    pictureUrl = artistPictures[artist.name]?.let { settings.artistPictureUrl(it) },
+                    icon = Icons.Default.Person,
+                    shape = CircleShape,
                     tvFocusModifier = listFocus.itemModifier("artist_$idx"),
                     onClick = click@{
                         if (isTV && artistLoading) return@click
@@ -446,12 +462,15 @@ private fun SearchResults(
         if (result.album.isNotEmpty() && shows(SearchTab.ALBUMS)) {
             item { SectionHeader(stringResource(R.string.search_section_albums)) }
             item {
+                LaunchedEffect(result) {
+                    result.album.forEach { if (it.coverArt == null) covers.findFolder(it.id) }
+                }
                 AlbumCardGrid(
                     items = result.album,
                     key = { it.id },
                     title = { it.displayName },
                     subtitle = { it.artist },
-                    coverArtUrl = { it.coverArt?.let { c -> nativeCoverArtUrl(settings, c) } },
+                    coverArtUrl = { (it.coverArt ?: foundCovers[it.id])?.let { c -> nativeCoverArtUrl(settings, c) } },
                     onClick = { onOpenFolder(it.id, it.displayName) },
                 )
             }
@@ -463,7 +482,10 @@ private fun SearchResults(
         // TV:    ⋮ button → context menu with Play / Add to queue / Add to playlist.
         if (result.song.isNotEmpty() && shows(SearchTab.TRACKS)) {
             item { SectionHeader(stringResource(R.string.search_section_songs)) }
-            itemsIndexed(result.song, key = { idx, _ -> "song_$idx" }) { idx, song ->
+            itemsIndexed(result.song, key = { idx, _ -> "song_$idx" }) { idx, match ->
+                val song = withFoundCover(match, covers)
+                // The swipe keeps the lambda it was created with.
+                val swiped by rememberUpdatedState(song)
                 val play = {
                     playerViewModel.playSong(song)
                     onOpenNowPlaying()
@@ -484,8 +506,8 @@ private fun SearchResults(
                     val dismissState = rememberSwipeToDismissBoxState(
                         confirmValueChange = { value ->
                             when (value) {
-                                SwipeToDismissBoxValue.StartToEnd -> onShowContextMenu(song)
-                                SwipeToDismissBoxValue.EndToStart -> playerViewModel.addToQueue(song)
+                                SwipeToDismissBoxValue.StartToEnd -> onShowContextMenu(swiped)
+                                SwipeToDismissBoxValue.EndToStart -> playerViewModel.addToQueue(swiped)
                                 else -> {}
                             }
                             false // bounce back — trigger only
@@ -580,8 +602,16 @@ private fun SectionHeader(title: String) {
     )
 }
 
+/** A folder or an artist: its picture once found, [icon] until then, and its name. */
 @Composable
-private fun FolderRow(name: String, onClick: () -> Unit, tvFocusModifier: Modifier = Modifier) {
+private fun PictureRow(
+    name: String,
+    pictureUrl: String?,
+    icon: ImageVector,
+    shape: Shape,
+    onClick: () -> Unit,
+    tvFocusModifier: Modifier = Modifier
+) {
     val isTV = LocalIsTV.current
     Row(
         modifier = Modifier
@@ -589,46 +619,29 @@ private fun FolderRow(name: String, onClick: () -> Unit, tvFocusModifier: Modifi
             .then(tvFocusModifier)
             .tvFocusRing(isTV, TvRowShape, 1.02f)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(
-            Icons.Default.Folder,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(40.dp).padding(4.dp)
-        )
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            if (pictureUrl == null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+            } else {
+                AsyncImage(
+                    model = pictureUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(shape)
+                )
+            }
+        }
         Text(
             name,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun ArtistRow(artist: TopLevelDir, onClick: () -> Unit, tvFocusModifier: Modifier = Modifier) {
-    val isTV = LocalIsTV.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(tvFocusModifier)
-            .tvFocusRing(isTV, TvRowShape, 1.02f)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            Icons.Default.Person,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(40.dp).padding(4.dp)
-        )
-        Text(
-            artist.name,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

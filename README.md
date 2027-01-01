@@ -42,21 +42,24 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | Feature | Details |
 |---|---|
 | **Home screen** | Your folders in a row, then recently added albums, continue listening, what you played yesterday or the same day last week, month and year, nostalgia and current favourites, with one-tap Auto-DJ |
+| **Mixes** | On the Home screen: what you usually play around this time, songs you forgot, artists close to the ones you love, and gems you never played |
 | **Folder browsing** | Navigate your full directory tree from root to individual tracks |
 | **Shuffle library** | Server-side random pick via native Velvet API, 30 tracks, no repeats |
 | **Album view** | An album folder opens on its cover, artist, year and length, with Play and Shuffle, then its tracks by number |
 | **Shuffle folder** | Shuffle every track under any sub-directory. Gathered server-side (recursive scan + batch metadata) so it scales to huge folders; very large folders (100k+ tracks) are randomly sampled down to 5000 |
 | **Play folder** | Play everything under a folder in order, in one tap, from the folder's play button or its long-press menu |
 | **Auto-DJ** | Continuous smart queue that scores a batch of candidates and always plays the best fit: similar artists (ListenBrainz, TIDAL or Last.fm, whichever the Velvet server uses), BPM continuity, harmonic mixing (Camelot wheel), genre, year/era, artist cooldown, a track-length window, keyword filter (skip songs whose title / artist / album / filename contains any of these words), crossfade. It learns from the picks you skip early (Velvet 0.10.13+); the Auto-DJ screen lists what it learned and lets you make it forget a song, an artist, a genre or everything. Toggle the headphones icon in the mini player or Now Playing |
+| **Auto-DJ at hand** | Hold the Auto-DJ button for its main settings. Each song it picks says why: close to an artist, similar tempo, same genre, same years, matching key |
+| **Repeat and shuffle** | Repeat the queue or the track; shuffle what is left to play, and get the original order back |
 | **Share link on track** | Native Velvet share API → public `server/shared/XXXXXXXXXX` URL → Android share sheet |
 | **Share link on folder** | Long-press any folder → recursively collects every track inside it (including subfolders) and generates a single public link for the whole folder |
 | **Share queue** | Generate one public link for the *entire current queue* in a single tap, straight from the queue view |
 | **Manage shared links** | "Public Links" screen (drawer) lists every link you've created with its song count and expiry: copy, open, or revoke each one |
 | **Star ratings** | Rate the current track 0-5 stars from Now Playing, synced live to Velvet's native rating, with an explicit one-tap way back to "unrated" |
-| **Now Playing** | Non-scrolling full-screen player: cover art with an ambient gradient tinted by the artwork's dominant colour, waveform seek bar drawn from the track's real loudness (tap or drag to seek), swipe the cover to change track, title/artist/album, format/bitrate, star rating, generously spaced controls, and Share / Playlist actions |
+| **Now Playing** | Non-scrolling full-screen player: cover art with an ambient gradient tinted by the artwork's dominant colour, waveform seek bar drawn from the track's real loudness (tap or drag to seek), swipe the cover (or the mini player) to change track, title/artist/album, format/bitrate, star rating, generously spaced controls, and Share / Playlist actions |
 | **Themes & accent** | Six built-in themes plus a runtime accent colour: presets, a full HSV picker, or a **Dynamic** mode that re-tints the whole app from the current track's artwork, the same colour as the Now Playing glow |
 | **Track info dialog** | Full metadata for the current track: title, artist, album, year, track, genres, BPM, key, duration, format, bitrate, sample rate, channels, rating, and the selectable file path. Missing fields are fetched fresh from the server on open |
-| **Calls and headphones** | Music pauses during a call and resumes after it, pauses when headphones are unplugged, and keeps playing with the screen off |
+| **Calls and headphones** | Music pauses during a call and resumes after it, pauses when headphones are unplugged, and keeps playing with the screen off. Optionally, it starts again when your Bluetooth headset or car comes back |
 | **Sleep timer** | Set a countdown (15 / 30 / 45 / 60 / 90 min presets or a custom value) from the Now Playing "More" sheet. Playback pauses when it fires; the remaining time shows live |
 | **Lyrics** | Fetch and display lyrics for the current track from the Now Playing "More" sheet (synced or plain, whichever the server has). Synced lyrics follow the song; tap a line to play from it. Loading / found / "none" / error states handled |
 | **Equalizer** | Native Android per-band equalizer reachable from the drawer or Settings: on/off switch, per-band gain sliders, "reset to flat" |
@@ -66,7 +69,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Playlist management** | Create, rename, delete, share; add/remove tracks; **drag-to-reorder** tracks with long-press; play all or shuffle |
 | **Automatic playlists** | Set rules (genres, years, minimum rating, artist, already played or not) and the playlist fills itself, always up to date: "70s reggae, 4 stars and up". They are Velvet's smart playlists, so they are shared with its web player |
 | **Save queue as playlist** | From the queue view, save every track currently queued as a brand-new named playlist in one tap |
-| **Search** | Pill-shaped, Material You search bar with full-text search grouped into Folders, Artists, Albums and Songs. Tapping a folder navigates straight to it; tapping an artist opens a list of that artist's tracks (featuring/variant spellings included); swipe or long-press any song result to add it to the queue or a playlist |
+| **Search** | Pill-shaped, Material You search bar with full-text search grouped into Folders, Artists, Albums and Songs. Tapping a folder navigates straight to it; tapping an artist opens a list of that artist's tracks (featuring/variant spellings included); swipe or long-press any song result to add it to the queue or a playlist. Folders, artists and albums show their picture |
 | **Scrobbling** | Playback reported to Velvet, forwarded to Last.fm + ListenBrainz (no API keys needed). Requires **"Scrobble from External Apps"** to be enabled in Velvet's server settings; otherwise Velvet silently ignores the scrobble calls |
 | **Listening statistics** | Per week, month or year: time listened, favourite artists and songs, and when you listen, by hour and by day. Tap an artist to list their songs, a song to play it |
 | **Play statistics** | Plays, skips and pauses reported to Velvet exactly like its web player: they feed Wrapped, the play counts and Auto-DJ skip learning, so listening here and on the web add up. One switch at the bottom of the Auto-DJ screen turns it off |
@@ -197,6 +200,8 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `GET /api/v1/lyrics` | Lyrics for a track (server-parsed synced or plain, for the Lyrics sheet) |
 | `GET /media/<filepath>?token=<jwt>` | Audio streaming (each path segment percent-encoded) |
 | `GET /album-art/<file>?token=<jwt>` | Cover art |
+| `GET /api/v1/files/art` | Cover of a song that came without one |
+| `GET /api/v1/artists/image` | Picture of an artist |
 | `POST /api/v1/share` | Generate public share link for a track or the whole queue (`time` = days) |
 | `POST /api/v1/db/rate-song` | Rate / clear the rating of a track (native 0–10 half-star scale) |
 | `GET /api/v1/share/list` | List own share links |
@@ -204,6 +209,8 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `POST /api/v1/db/random-songs` | Random song for shuffle (called 30×); Auto-DJ candidate batch (`returnAll`, scored client-side) |
 | `GET /api/v1/lastfm/similar-artists` | Similar artists for Auto-DJ (source chosen server-side: ListenBrainz, TIDAL or Last.fm) |
 | `GET /api/v1/lastfm/status` | Whether that similar-artists source is available (greys out the Auto-DJ switch when it is not) |
+| `GET /api/v1/history` | What you played and when, for the "around this time" mix |
+| `POST /api/v1/db/songs-by-artists` | Songs of artists similar to a favourite one, for the mixes |
 | `GET /api/v1/user/wrapped` | Listening statistics for a week, a month or a year |
 | `GET /api/v1/autodj/learned` | What Auto-DJ learned from your skips |
 | `POST /api/v1/autodj/learned/forget`, `reset` | Forget one entry, or everything |

@@ -43,6 +43,7 @@ import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.playback.PlayerUi
 import com.tiritibambix.sharesonic.playback.QueueSongs
 import com.tiritibambix.sharesonic.playback.togglePlayPause
+import com.tiritibambix.sharesonic.ui.common.CoverFinder
 import com.tiritibambix.sharesonic.utils.UserMessages
 import com.tiritibambix.sharesonic.widget.WidgetSnapshot
 import com.tiritibambix.sharesonic.widget.cacheWidgetCover
@@ -101,8 +102,35 @@ data class PlayerState(
     /** A newer queue this user left on another device, waiting to be accepted. */
     val resumeOffer: ResumeOffer? = null,
     /** The last track removed from the queue, for the few seconds it can be put back. */
-    val removedTrack: RemovedTrack? = null
+    val removedTrack: RemovedTrack? = null,
+    /** One of `Player.REPEAT_MODE_*`. */
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    /** Ids in the order the queue had before it was shuffled, null when it isn't. */
+    val unshuffledIds: List<String>? = null,
 ) {
+    val isShuffled: Boolean get() = unshuffledIds != null
+
+    /** The queue starts over after its last track. */
+    val wraps: Boolean get() = repeatMode == Player.REPEAT_MODE_ALL && queue.size > 1
+
+    /** Place of the track after / before the current one, null when there is none. */
+    val nextIndex: Int?
+        get() = when {
+            queueIndex < queue.lastIndex -> queueIndex + 1
+            wraps -> 0
+            else -> null
+        }
+    val previousIndex: Int?
+        get() = when {
+            queueIndex > 0 -> queueIndex - 1
+            wraps -> queue.lastIndex
+            else -> null
+        }
+
+    /** False when fewer than two tracks are left to put in another order. */
+    val canShuffle: Boolean
+        get() = isShuffled || (if (wraps) queue.size - 1 else queue.lastIndex - queueIndex) >= 2
+
     /**
      * True when the next button should act: a track is already queued, or Auto-DJ
      * can generate one on demand for the current (native) track.
@@ -112,7 +140,7 @@ data class PlayerState(
      * on-demand Auto-DJ skip was supposed to kick in, making it unreachable.
      */
     val canSkipNext: Boolean
-        get() = queueIndex < queue.lastIndex ||
+        get() = nextIndex != null ||
             (autoDjEnabled && currentSong?.id?.isSubsonicNumericId() == false)
 }
 
@@ -130,6 +158,9 @@ class PlayerViewModel(
     private val controllerDeferred = CompletableDeferred<MediaController>()
 
     private var cachedSettings: ServerSettings? = null
+
+    /** Covers looked up for what came without one. Here because every screen has this model. */
+    val covers = CoverFinder(viewModelScope, settingsRepo)
 
     // ── Playlist state (for "Add to playlist" in NowPlaying) ─────────────────
     private val _playlists = MutableStateFlow<List<NativePlaylist>>(emptyList())
@@ -229,6 +260,9 @@ class PlayerViewModel(
                     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                         syncQueueFromPlayer(ctrl)
                     }
+                    override fun onRepeatModeChanged(repeatMode: Int) {
+                        _state.update { it.copy(repeatMode = repeatMode) }
+                    }
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         ctrl.volume = 1f   // restore from any crossfade fade-out
                         syncQueueFromPlayer(ctrl)
@@ -245,6 +279,9 @@ class PlayerViewModel(
                             _state.update { it.copy(queueIndex = idx, currentSong = song, coverArtUrl = coverUrl) }
                             // Reset 50% threshold for new track and fire "now playing"
                             scrobbleFiredFor = null
+                            // Repeated, the same track counts as a new listen.
+                            val repeated = reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+                            if (repeated) scrobbleNowPlayingFiredFor = null
                             announceNowPlaying(ctrl)
                             // New track = new resume point.
                             savePlayback()
@@ -258,7 +295,7 @@ class PlayerViewModel(
                             // playback start. The polling loop issues it a couple of
                             // seconds in instead (see startPositionPolling), which is
                             // Velvet's own timing.
-                            autoDj.onTrackChanged(song, autoDjSettings.artistCooldown)
+                            if (!repeated) autoDj.onTrackChanged(song, autoDjSettings.artistCooldown)
                         }
                     }
                     override fun onTracksChanged(tracks: Tracks) = updateAudioFormat(tracks)
@@ -273,6 +310,7 @@ class PlayerViewModel(
                         _state.update { it.copy(playbackError = msg, isPlaying = false) }
                     }
                 })
+                _state.update { it.copy(repeatMode = ctrl.repeatMode) }
                 controllerDeferred.complete(ctrl)
             }
         }, MoreExecutors.directExecutor())
@@ -420,8 +458,9 @@ class PlayerViewModel(
      * controller only reports *changes*, so everything already true when we connect
      * (queue, position, playing or not, stream format) has to be read once here.
      */
-    private suspend fun adoptLiveSession(ctrl: MediaController) {
+    private suspend fun adoptLiveSession(ctrl: MediaController, unshuffledIds: List<String>?) {
         val settings = settings()
+        _state.update { it.copy(unshuffledIds = unshuffledIds) }
         syncQueueFromPlayer(ctrl)
         val song = _state.value.currentSong ?: return
         val pos = ctrl.currentPosition.coerceAtLeast(0L)
@@ -461,7 +500,7 @@ class PlayerViewModel(
             val ctrl = controllerDeferred.await()
             lastLocalSaveAt = saved?.savedAt ?: 0L
             if (ctrl.mediaItemCount > 0) {
-                adoptLiveSession(ctrl)
+                adoptLiveSession(ctrl, saved?.unshuffledIds)
                 restoreDone = true
                 savePlayback()
                 return@launch
@@ -482,6 +521,7 @@ class PlayerViewModel(
                     currentSong = song,
                     coverArtUrl = coverArtUrl(settings, song),
                     currentPositionMs = saved.positionMs,
+                    unshuffledIds = saved.unshuffledIds,
                 )
             }
             resumedSongId = song.id
@@ -639,6 +679,7 @@ class PlayerViewModel(
                     index = s.queueIndex,
                     positionMs = s.currentPositionMs,
                     savedAt = lastLocalSaveAt,
+                    unshuffledIds = s.unshuffledIds,
                 )
             )
         }
@@ -695,7 +736,9 @@ class PlayerViewModel(
                 // Auto-DJ crossfade: fade the current track out in the last N seconds
                 if (_state.value.autoDjEnabled) {
                     val crossSec = autoDjSettings.crossfadeDurationSec
-                    if (crossSec > 0 && dur > crossSec * 1000L) {
+                    // No fade into the same track again.
+                    val repeatsTrack = _state.value.repeatMode == Player.REPEAT_MODE_ONE
+                    if (crossSec > 0 && dur > crossSec * 1000L && !repeatsTrack) {
                         val fadeStartMs = dur - crossSec * 1000L
                         if (pos >= fadeStartMs) {
                             val fadeProgress = ((dur - pos).toFloat() / (crossSec * 1000f))
@@ -754,7 +797,15 @@ class PlayerViewModel(
      * Replace the queue with [songs] and play from the first. [source] says where the
      * list came from (a [PlayContext] value) and is reported to Velvet with each play.
      */
-    fun playQueue(songs: List<EntryDto>, source: String = PlayContext.MANUAL) {
+    fun playQueue(songs: List<EntryDto>, source: String = PlayContext.MANUAL) =
+        startQueue(songs, source, unshuffledIds = null)
+
+    /** Replace the queue with [songs] in a random order. Shuffle shows as on, and switching
+     *  it off puts what is left back in the order given here. */
+    fun playShuffled(songs: List<EntryDto>) =
+        startQueue(songs.shuffled(), PlayContext.SHUFFLE, unshuffledIds = songs.map { it.id })
+
+    private fun startQueue(songs: List<EntryDto>, source: String, unshuffledIds: List<String>?) {
         if (songs.isEmpty()) return
         PlayContext.source = source
         forgetOldQueue()
@@ -763,7 +814,13 @@ class PlayerViewModel(
             val first = songs[0]
             val coverUrl = coverArtUrl(settings, first)
             _state.update {
-                it.copy(queue = songs, queueIndex = 0, currentSong = first, coverArtUrl = coverUrl)
+                it.copy(
+                    queue = songs,
+                    queueIndex = 0,
+                    currentSong = first,
+                    coverArtUrl = coverUrl,
+                    unshuffledIds = unshuffledIds,
+                )
             }
             val items = songs.map { mediaItem(settings, it) }
             val ctrl = controllerDeferred.await()
@@ -955,11 +1012,11 @@ class PlayerViewModel(
 
     /**
      * The queue is being emptied or replaced: forget the Auto-DJ search made for the old
-     * one, a skip waiting for it, the per-track prefetch guards, and the track that could
-     * be put back into it.
+     * one, a skip waiting for it, the per-track prefetch guards, the track that could be
+     * put back into it, and the order it had before being shuffled.
      */
     private fun forgetOldQueue() {
-        _state.update { it.copy(removedTrack = null) }
+        _state.update { it.copy(removedTrack = null, unshuffledIds = null) }
         autoDj.cancelFetch()
         djSkipPending = false
         prefetchedFor = null
@@ -1055,7 +1112,7 @@ class PlayerViewModel(
         // A track is already queued (normal queue, or the Auto-DJ prefetch) — jump
         // straight to it. This is the common path now that the prefetch fires a
         // couple of seconds into the track rather than near its end.
-        if (q.queueIndex < q.queue.lastIndex) { jumpTo(q.queueIndex + 1); return }
+        q.nextIndex?.let { jumpTo(it); return }
         // Last track with Auto-DJ on and nothing queued: the prefetch hasn't run yet
         // or came back empty, so generate the next pick on demand and advance to it
         // when it lands — mirrors Velvet's next() → autoDJFetch(). Native music
@@ -1078,8 +1135,59 @@ class PlayerViewModel(
     }
 
     fun skipPrev() {
-        val q = _state.value
-        if (q.queueIndex > 0) jumpTo(q.queueIndex - 1)
+        _state.value.previousIndex?.let { jumpTo(it) }
+    }
+
+    // ── Repeat and shuffle ────────────────────────────────────────────────────
+
+    /**
+     * Off → whole queue → this track → off. With Auto-DJ on, the whole queue is left out:
+     * that queue has no end to start over from. Turning Auto-DJ on ends such a repeat (see
+     * PlaybackService).
+     */
+    fun cycleRepeat() {
+        viewModelScope.launch {
+            val ctrl = controllerDeferred.await()
+            ctrl.repeatMode = when (ctrl.repeatMode) {
+                Player.REPEAT_MODE_OFF ->
+                    if (_state.value.autoDjEnabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+
+    /**
+     * Put the tracks still to play in a random order, or back in the one they had. The queue
+     * itself is reordered rather than the player's own shuffle mode used: the queue page then
+     * shows what really comes next, and everything here counts places in that queue.
+     */
+    fun toggleShuffle() {
+        viewModelScope.launch {
+            val settings = settings()
+            val ctrl = controllerDeferred.await()
+            val q = _state.value
+            if (!q.canShuffle || q.queueIndex !in q.queue.indices) return@launch
+            val current = q.queueIndex
+            val original = q.unshuffledIds
+            val queue = if (original == null) shuffledQueue(q.queue, current, q.wraps)
+                        else unshuffledQueue(q.queue, current, original, q.wraps)
+            _state.update {
+                it.copy(
+                    queue = queue,
+                    unshuffledIds = if (original == null) q.queue.map { song -> song.id } else null,
+                    removedTrack = null,
+                )
+            }
+            // Around the current track, which goes on playing.
+            for ((from, to) in listOf(current + 1 to queue.size, 0 to current)) {
+                val part = queue.subList(from, to)
+                if (part != q.queue.subList(from, to)) {
+                    ctrl.replaceMediaItems(from, to, part.map { mediaItem(settings, it) })
+                }
+            }
+            savePlayback()
+        }
     }
 
     /** Playback position right now; [PlayerState.currentPositionMs] is up to half a second old. */
