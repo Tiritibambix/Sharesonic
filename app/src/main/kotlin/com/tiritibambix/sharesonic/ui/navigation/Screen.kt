@@ -62,6 +62,19 @@ sealed class Screen(val route: String) {
         const val ARG_NAME = "playlistName"
     }
 
+    /** Songs matching an automatic playlist. */
+    data object SmartPlaylist : Screen("smart-playlist/{id}") {
+        fun createRoute(id: Int): String = "smart-playlist/$id"
+        const val ARG_ID = "id"
+    }
+
+    /** Rules of an automatic playlist, [NEW] for one to create. */
+    data object SmartPlaylistEdit : Screen("smart-playlist-edit/{id}") {
+        fun createRoute(id: Int?): String = "smart-playlist-edit/${id ?: NEW}"
+        const val ARG_ID = "id"
+        const val NEW = 0
+    }
+
     /** Auto-DJ configuration panel, accessible from Settings. */
     data object AutoDjSettings : Screen("autodj-settings")
 

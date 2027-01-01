@@ -2,6 +2,12 @@ package com.tiritibambix.sharesonic.data.api
 
 import com.tiritibambix.sharesonic.data.api.models.ForgetLearnedRequest
 import com.tiritibambix.sharesonic.data.api.models.LearnedSkipsResponse
+import com.tiritibambix.sharesonic.data.api.models.GenresResponse
+import com.tiritibambix.sharesonic.data.api.models.SmartPlaylistSaveRequest
+import com.tiritibambix.sharesonic.data.api.models.SmartPlaylistSaved
+import com.tiritibambix.sharesonic.data.api.models.SmartPlaylistsResponse
+import com.tiritibambix.sharesonic.data.api.models.SongCountRequest
+import com.tiritibambix.sharesonic.data.api.models.SongCountResponse
 import com.tiritibambix.sharesonic.data.api.models.SongFilterRequest
 import com.tiritibambix.sharesonic.data.api.models.SongFilterResponse
 import com.tiritibambix.sharesonic.data.api.models.StatsResponse
@@ -55,6 +61,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Path
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Query
 
 interface VelvetApiService {
@@ -127,7 +134,42 @@ interface VelvetApiService {
         @Query("offset") offset: Int
     ): StatsResponse
 
-    /** Songs matching a filter, by artist, album and track number. */
+    // ── Automatic playlists ───────────────────────────────────────────────────
+
+    @GET("api/v1/smart-playlists")
+    suspend fun getSmartPlaylists(@Header("x-access-token") token: String): SmartPlaylistsResponse
+
+    /** 409 when the name is in use, like [updateSmartPlaylist]. */
+    @POST("api/v1/smart-playlists")
+    suspend fun createSmartPlaylist(
+        @Header("x-access-token") token: String,
+        @Body request: SmartPlaylistSaveRequest
+    ): SmartPlaylistSaved
+
+    @PUT("api/v1/smart-playlists/{id}")
+    suspend fun updateSmartPlaylist(
+        @Header("x-access-token") token: String,
+        @Path("id") id: Int,
+        @Body request: SmartPlaylistSaveRequest
+    ): ResponseBody
+
+    @DELETE("api/v1/smart-playlists/{id}")
+    suspend fun deleteSmartPlaylist(
+        @Header("x-access-token") token: String,
+        @Path("id") id: Int
+    ): ResponseBody
+
+    @POST("api/v1/smart-playlists/count")
+    suspend fun countSongs(
+        @Header("x-access-token") token: String,
+        @Body request: SongCountRequest
+    ): SongCountResponse
+
+    /** Genres of the library, the most frequent first. */
+    @GET("api/v1/db/genres")
+    suspend fun getGenres(@Header("x-access-token") token: String): GenresResponse
+
+    /** Songs matching a filter. */
     @POST("api/v1/smart-playlists/run")
     suspend fun filterSongs(
         @Header("x-access-token") token: String,

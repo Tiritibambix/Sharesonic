@@ -375,4 +375,39 @@
         <item quantity="one">%1$d keer</item>
         <item quantity="other">%1$d keer</item>
     </plurals>
+
+    <string name="smart_new">Nieuwe automatische playlist</string>
+    <string name="smart_edit_title">Automatische playlist bewerken</string>
+    <string name="smart_edit">Regels bewerken</string>
+    <string name="smart_intro">Kies regels: elk nummer dat aan alle regels voldoet staat in de playlist, nu en later.</string>
+    <string name="smart_genres_any">Alle genres</string>
+    <string name="smart_genres_search">Zoek een genre</string>
+    <string name="smart_select_all">Alles selecteren</string>
+    <string name="smart_years">Jaren</string>
+    <string name="smart_years_any">Alle</string>
+    <string name="smart_year_from">Van</string>
+    <string name="smart_year_to">Tot en met</string>
+    <string name="smart_artist">Artiest bevat</string>
+    <string name="smart_listened">Al beluisterd?</string>
+    <string name="smart_listened_any">Maakt niet uit</string>
+    <string name="smart_listened_never">Nooit beluisterd</string>
+    <string name="smart_listened_played">Al beluisterd</string>
+    <string name="smart_sort">Volgorde</string>
+    <string name="smart_sort_artist">Artiest</string>
+    <string name="smart_sort_album">Album</string>
+    <string name="smart_sort_oldest">Oudste eerst</string>
+    <string name="smart_sort_newest">Nieuwste eerst</string>
+    <string name="smart_sort_rating">Best beoordeeld</string>
+    <string name="smart_sort_played">Meest afgespeeld</string>
+    <string name="smart_sort_recent">Onlangs beluisterd</string>
+    <string name="smart_sort_random">Willekeurig, elke keer anders</string>
+    <string name="smart_max">Maximaal aantal nummers</string>
+    <string name="smart_other_rules">Andere regels uit de webspeler van Velvet blijven behouden.</string>
+    <string name="smart_name_needed">Geef eerst een naam</string>
+    <string name="smart_everything">Hele bibliotheek</string>
+    <string name="smart_empty">Nog geen enkel nummer voldoet aan deze regels.</string>
+    <plurals name="smart_matches">
+        <item quantity="one">%1$d nummer past</item>
+        <item quantity="other">%1$d nummers passen</item>
+    </plurals>
 </resources>

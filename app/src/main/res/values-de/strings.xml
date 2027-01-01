@@ -375,4 +375,39 @@
         <item quantity="one">%1$d Wiedergabe</item>
         <item quantity="other">%1$d Wiedergaben</item>
     </plurals>
+
+    <string name="smart_new">Neue automatische Playlist</string>
+    <string name="smart_edit_title">Automatische Playlist bearbeiten</string>
+    <string name="smart_edit">Regeln bearbeiten</string>
+    <string name="smart_intro">Lege Regeln fest: Jeder Titel, der alle erfüllt, ist in der Playlist, heute und später.</string>
+    <string name="smart_genres_any">Alle Genres</string>
+    <string name="smart_genres_search">Genre suchen</string>
+    <string name="smart_select_all">Alle auswählen</string>
+    <string name="smart_years">Jahre</string>
+    <string name="smart_years_any">Alle</string>
+    <string name="smart_year_from">Von</string>
+    <string name="smart_year_to">Bis</string>
+    <string name="smart_artist">Künstler enthält</string>
+    <string name="smart_listened">Schon gehört?</string>
+    <string name="smart_listened_any">Egal</string>
+    <string name="smart_listened_never">Nie gehört</string>
+    <string name="smart_listened_played">Schon gehört</string>
+    <string name="smart_sort">Reihenfolge</string>
+    <string name="smart_sort_artist">Künstler</string>
+    <string name="smart_sort_album">Album</string>
+    <string name="smart_sort_oldest">Älteste zuerst</string>
+    <string name="smart_sort_newest">Neueste zuerst</string>
+    <string name="smart_sort_rating">Bestbewertet</string>
+    <string name="smart_sort_played">Meistgespielt</string>
+    <string name="smart_sort_recent">Zuletzt gehört</string>
+    <string name="smart_sort_random">Zufällig, jedes Mal neu</string>
+    <string name="smart_max">Höchstzahl an Titeln</string>
+    <string name="smart_other_rules">Weitere Regeln aus Velvets Webplayer bleiben erhalten.</string>
+    <string name="smart_name_needed">Gib ihr zuerst einen Namen</string>
+    <string name="smart_everything">Gesamte Bibliothek</string>
+    <string name="smart_empty">Noch kein Titel erfüllt diese Regeln.</string>
+    <plurals name="smart_matches">
+        <item quantity="one">%1$d Titel passt</item>
+        <item quantity="other">%1$d Titel passen</item>
+    </plurals>
 </resources>

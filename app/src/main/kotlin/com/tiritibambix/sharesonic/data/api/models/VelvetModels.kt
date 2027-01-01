@@ -582,17 +582,65 @@ data class StatsResponse(
     @SerializedName("from_ms") val fromMs: Long = 0
 )
 
+// ── Automatic ("smart") playlists ─────────────────────────────────────────────
+
+/** Rules of an automatic playlist. A song must match all of them. */
+data class SongFilters(
+    /** Any of these, by the names of GET /db/genres. Empty = all. */
+    val genres: List<String> = emptyList(),
+    val yearFrom: Int? = null,
+    val yearTo: Int? = null,
+    /** 0 = any, else 2 per star. */
+    val minRating: Int = 0,
+    /** any, never, played. */
+    val playedStatus: String = "any",
+    val minPlayCount: Int = 0,
+    val starred: Boolean = false,
+    /** Part of the artist tag of the song, 200 characters at most. */
+    val artistSearch: String = "",
+    /** Libraries to look in. Empty = all. */
+    val selectedVpaths: List<String> = emptyList(),
+    /** Set by the web player: a random order on each opening, whatever the sort. */
+    val freshPicks: Boolean = false
+)
+
+/** One item of GET /api/v1/smart-playlists. */
+data class SmartPlaylist(
+    /** 0 = not saved yet. */
+    val id: Int = 0,
+    val name: String = "",
+    val filters: SongFilters = SongFilters(),
+    /** artist, album, year_asc, year_desc, rating, play_count, last_played, random. */
+    val sort: String = "artist",
+    @SerializedName("limit_n") val limit: Int = 100
+) {
+    val effectiveSort: String get() = if (filters.freshPicks) "random" else sort
+}
+
+data class SmartPlaylistsResponse(val playlists: List<SmartPlaylist> = emptyList())
+
+data class SmartPlaylistSaveRequest(val name: String, val filters: SongFilters, val sort: String, val limit: Int)
+
+/** The id is only in the answer to a creation. */
+data class SmartPlaylistSaved(val id: Int = 0)
+
 /** Request body for POST /api/v1/smart-playlists/run, which lists songs without saving anything. */
 data class SongFilterRequest(
     val filters: SongFilters,
+    val sort: String = "artist",
     /** 1000 at most. */
     val limit: Int = 1000
 )
 
-/** [artistSearch]: part of the artist tag of the song, 200 characters at most. */
-data class SongFilters(val artistSearch: String)
-
 data class SongFilterResponse(val songs: List<VelvetFileMetaWrapper> = emptyList())
+
+data class SongCountRequest(val filters: SongFilters)
+
+data class SongCountResponse(val count: Int = 0)
+
+data class GenreCount(val genre: String = "", @SerializedName("cnt") val count: Int = 0)
+
+data class GenresResponse(val genres: List<GenreCount> = emptyList())
 
 // ── Auto-DJ: learned from skips ───────────────────────────────────────────────
 

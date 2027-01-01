@@ -368,7 +368,7 @@ fun AutoDjSettingsScreen(
  * instead of relying on users guessing they must re-tap the lit star.
  */
 @Composable
-private fun StarRatingPicker(
+internal fun StarRatingPicker(
     rating: Int,
     onRatingChange: (Int) -> Unit
 ) {

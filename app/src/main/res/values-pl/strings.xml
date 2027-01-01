@@ -383,4 +383,41 @@
         <item quantity="many">%1$d odtworzeń</item>
         <item quantity="other">%1$d odtworzenia</item>
     </plurals>
+
+    <string name="smart_new">Nowa automatyczna playlista</string>
+    <string name="smart_edit_title">Edytuj automatyczną playlistę</string>
+    <string name="smart_edit">Edytuj reguły</string>
+    <string name="smart_intro">Wybierz reguły: każdy utwór, który spełnia wszystkie, jest na playliście, dziś i później.</string>
+    <string name="smart_genres_any">Wszystkie gatunki</string>
+    <string name="smart_genres_search">Szukaj gatunku</string>
+    <string name="smart_select_all">Zaznacz wszystko</string>
+    <string name="smart_years">Lata</string>
+    <string name="smart_years_any">Wszystkie</string>
+    <string name="smart_year_from">Od</string>
+    <string name="smart_year_to">Do</string>
+    <string name="smart_artist">Wykonawca zawiera</string>
+    <string name="smart_listened">Już słuchany?</string>
+    <string name="smart_listened_any">Bez znaczenia</string>
+    <string name="smart_listened_never">Nigdy niesłuchany</string>
+    <string name="smart_listened_played">Już słuchany</string>
+    <string name="smart_sort">Kolejność</string>
+    <string name="smart_sort_artist">Wykonawca</string>
+    <string name="smart_sort_album">Album</string>
+    <string name="smart_sort_oldest">Od najstarszych</string>
+    <string name="smart_sort_newest">Od najnowszych</string>
+    <string name="smart_sort_rating">Najwyżej ocenione</string>
+    <string name="smart_sort_played">Najczęściej odtwarzane</string>
+    <string name="smart_sort_recent">Ostatnio słuchane</string>
+    <string name="smart_sort_random">Losowo, za każdym razem inaczej</string>
+    <string name="smart_max">Maksymalna liczba utworów</string>
+    <string name="smart_other_rules">Pozostałe reguły ustawione w odtwarzaczu internetowym Velvet zostają zachowane.</string>
+    <string name="smart_name_needed">Najpierw nadaj jej nazwę</string>
+    <string name="smart_everything">Cała biblioteka</string>
+    <string name="smart_empty">Żaden utwór nie spełnia jeszcze tych reguł.</string>
+    <plurals name="smart_matches">
+        <item quantity="one">%1$d pasujący utwór</item>
+        <item quantity="few">%1$d pasujące utwory</item>
+        <item quantity="many">%1$d pasujących utworów</item>
+        <item quantity="other">%1$d pasującego utworu</item>
+    </plurals>
 </resources>

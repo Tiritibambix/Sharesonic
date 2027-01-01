@@ -1,5 +1,6 @@
 package com.tiritibambix.sharesonic.ui.playlists
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -16,11 +17,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
+import com.tiritibambix.sharesonic.data.api.models.SmartPlaylist
+import com.tiritibambix.sharesonic.data.api.models.SongFilters
 import com.tiritibambix.sharesonic.ui.components.FrostedConfirmDialog
 import com.tiritibambix.sharesonic.ui.components.FrostedShareExpiryDialog
 import com.tiritibambix.sharesonic.ui.components.FrostedTextPromptDialog
@@ -39,6 +43,9 @@ fun PlaylistsScreen(
     viewModel: PlaylistsViewModel,
     onBack: () -> Unit,
     onOpenPlaylist: (name: String) -> Unit,
+    onOpenSmartPlaylist: (id: Int) -> Unit,
+    /** Opens the rules of an automatic playlist, or of a new one when null. */
+    onEditSmartPlaylist: (id: Int?) -> Unit,
     onShareCreated: (url: String) -> Unit,
     miniPlayerVisible: Boolean = false
 ) {
@@ -59,11 +66,14 @@ fun PlaylistsScreen(
     var renameTarget by remember { mutableStateOf<NativePlaylist?>(null) }
     var deleteTarget by remember { mutableStateOf<NativePlaylist?>(null) }
     var shareTarget by remember { mutableStateOf<NativePlaylist?>(null) }
+    var smartDeleteTarget by remember { mutableStateOf<SmartPlaylist?>(null) }
+    var smartShareTarget by remember { mutableStateOf<SmartPlaylist?>(null) }
 
     // Same frosted-glass pattern as the folder browser: blur the Scaffold
     // whenever any modal is open, so the panel visually sits above the list.
     val anyModalOpen = showCreateDialog || renameTarget != null ||
-        deleteTarget != null || shareTarget != null
+        deleteTarget != null || shareTarget != null ||
+        smartDeleteTarget != null || smartShareTarget != null
     val contentBlur by androidx.compose.animation.core.animateDpAsState(
         targetValue = if (anyModalOpen) 18.dp else 0.dp,
         animationSpec = androidx.compose.animation.core.tween(200),
@@ -86,7 +96,8 @@ fun PlaylistsScreen(
     LaunchedEffect(Unit) { viewModel.refreshOnReturn(silent = !isTV) }
     val listState = rememberLazyListState()
     val listFocus = rememberTvListFocus(isTV)
-    val playlistKeys = (state as? PlaylistsState.Ready)?.playlists?.map { it.name }.orEmpty()
+    val playlistKeys = (state as? PlaylistsState.Ready)
+        ?.let { ready -> ready.smart.map(::smartKey) + ready.playlists.map { it.name } }.orEmpty()
     TvListFocusEffect(listFocus, listState, keys = playlistKeys)
     TvRefocusAfter(isTV, anyModalOpen) { listFocus.pendingKey = listFocus.last }
 
@@ -104,11 +115,10 @@ fun PlaylistsScreen(
                     // TV: the create FAB is only reachable after scrolling past the
                     // whole list, so "New playlist" lives in the top bar instead.
                     if (isTV) {
-                        IconButton(
-                            onClick = { showCreateDialog = true },
-                            modifier = Modifier.tvFocusRing(true, TvCircleShape)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.playlists_new_title))
+                        NewPlaylistMenu({ showCreateDialog = true }, { onEditSmartPlaylist(null) }) { open ->
+                            IconButton(onClick = open, modifier = Modifier.tvFocusRing(true, TvCircleShape)) {
+                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.playlists_new_title))
+                            }
                         }
                     }
                     IconButton(onClick = { viewModel.load() }, modifier = Modifier.tvFocusRing(isTV, TvCircleShape)) {
@@ -120,8 +130,10 @@ fun PlaylistsScreen(
         floatingActionButton = {
             if (!isTV) {
                 Column(horizontalAlignment = Alignment.End) {
-                    FloatingActionButton(onClick = { showCreateDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.playlists_new_title))
+                    NewPlaylistMenu({ showCreateDialog = true }, { onEditSmartPlaylist(null) }) { open ->
+                        FloatingActionButton(onClick = open) {
+                            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.playlists_new_title))
+                        }
                     }
                     Spacer(modifier = Modifier.height(fabBottomPadding))
                 }
@@ -141,7 +153,7 @@ fun PlaylistsScreen(
                     )
                 }
                 is PlaylistsState.Ready -> {
-                    if (s.playlists.isEmpty()) {
+                    if (s.playlists.isEmpty() && s.smart.isEmpty()) {
                         Text(
                             stringResource(R.string.playlists_empty),
                             modifier = Modifier.align(Alignment.Center),
@@ -155,14 +167,34 @@ fun PlaylistsScreen(
                                 .then(listFocus.listModifier { playlistKeys }),
                             contentPadding = PaddingValues(bottom = listBottomPadding)
                         ) {
+                            itemsIndexed(s.smart, key = { _, p -> smartKey(p) }) { idx, playlist ->
+                                PlaylistRow(
+                                    icon = Icons.Default.AutoAwesome,
+                                    name = playlist.name,
+                                    subtitle = listOfNotNull(
+                                        s.smartCounts[playlist.id]?.let { stringResource(R.string.playlists_song_count, it) },
+                                        smartSummary(playlist.filters),
+                                    ).joinToString("  ·  "),
+                                    editLabelRes = R.string.smart_edit,
+                                    onClick = { onOpenSmartPlaylist(playlist.id) },
+                                    onEdit = { onEditSmartPlaylist(playlist.id) },
+                                    onDelete = { smartDeleteTarget = playlist },
+                                    onShare = { smartShareTarget = playlist },
+                                    tvFocusModifier = listFocus.itemModifier(smartKey(playlist), idx)
+                                )
+                                HorizontalDivider(thickness = 0.5.dp)
+                            }
                             itemsIndexed(s.playlists, key = { _, p -> p.name }) { idx, playlist ->
                                 PlaylistRow(
-                                    playlist = playlist,
+                                    icon = Icons.Default.QueueMusic,
+                                    name = playlist.name,
+                                    subtitle = stringResource(R.string.playlists_song_count, playlist.songCount),
+                                    editLabelRes = R.string.common_rename,
                                     onClick = { onOpenPlaylist(playlist.name) },
-                                    onRename = { renameTarget = playlist },
+                                    onEdit = { renameTarget = playlist },
                                     onDelete = { deleteTarget = playlist },
                                     onShare  = { shareTarget = playlist },
-                                    tvFocusModifier = listFocus.itemModifier(playlist.name, idx)
+                                    tvFocusModifier = listFocus.itemModifier(playlist.name, s.smart.size + idx)
                                 )
                                 HorizontalDivider(thickness = 0.5.dp)
                             }
@@ -228,6 +260,30 @@ fun PlaylistsScreen(
         )
     }
 
+    smartDeleteTarget?.let { target ->
+        FrostedConfirmDialog(
+            title = stringResource(R.string.playlists_delete_title),
+            message = stringResource(R.string.playlists_delete_message, target.name),
+            confirmLabel = stringResource(R.string.common_delete),
+            destructive = true,
+            onConfirm = {
+                viewModel.deleteSmartPlaylist(target.id)
+                smartDeleteTarget = null
+            },
+            onDismiss = { smartDeleteTarget = null }
+        )
+    }
+
+    smartShareTarget?.let { target ->
+        FrostedShareExpiryDialog(
+            onConfirm = { expiryDays ->
+                viewModel.shareSmartPlaylist(target, expiryDays)
+                smartShareTarget = null
+            },
+            onDismiss = { smartShareTarget = null }
+        )
+    }
+
     // Errors on share are surfaced via a simple dialog for now — success
     // routes through onShareCreated → ShareConfirm.
     (shareState as? PlaylistShareState.Error)?.let { err ->
@@ -242,12 +298,73 @@ fun PlaylistsScreen(
     }
 }
 
+/** List key of an automatic playlist. No playlist name holds a line break. */
+private fun smartKey(playlist: SmartPlaylist): String = "smart\n${playlist.id}"
+
+/** The rules in short: "Reggae  ·  1970–1979  ·  ★ 4+". */
+@Composable
+private fun smartSummary(filters: SongFilters): String {
+    val from = filters.yearFrom
+    val to = filters.yearTo
+    val parts = listOfNotNull(
+        filters.artistSearch.takeIf { it.isNotBlank() },
+        filters.genres.takeIf { it.isNotEmpty() }?.let { genres ->
+            genres.take(3).joinToString(", ") + if (genres.size > 3) "…" else ""
+        },
+        when {
+            from != null && to != null -> if (from == to) "$from" else "$from–$to"
+            from != null -> "≥ $from"
+            to != null -> "≤ $to"
+            else -> null
+        },
+        filters.minRating.takeIf { it > 0 }?.let { "★ ${it / 2}" + if (it < 10) "+" else "" },
+        when (filters.playedStatus) {
+            "never" -> stringResource(R.string.smart_listened_never)
+            "played" -> stringResource(R.string.smart_listened_played)
+            else -> null
+        },
+        filters.selectedVpaths.takeIf { it.isNotEmpty() }?.joinToString(", "),
+    )
+    return if (parts.isEmpty()) stringResource(R.string.smart_everything) else parts.joinToString("  ·  ")
+}
+
+/** [button] gets the action opening the choice between a plain and an automatic playlist. */
+@Composable
+private fun NewPlaylistMenu(
+    onNewPlaylist: () -> Unit,
+    onNewSmartPlaylist: () -> Unit,
+    button: @Composable (open: () -> Unit) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val itemModifier = Modifier.tvFocusRing(LocalIsTV.current, TvRowShape, 1f)
+    Box {
+        button { expanded = true }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.playlists_new_title)) },
+                leadingIcon = { Icon(Icons.Default.QueueMusic, contentDescription = null) },
+                onClick = { expanded = false; onNewPlaylist() },
+                modifier = itemModifier
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.smart_new)) },
+                leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                onClick = { expanded = false; onNewSmartPlaylist() },
+                modifier = itemModifier
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistRow(
-    playlist: NativePlaylist,
+    icon: ImageVector,
+    name: String,
+    subtitle: String,
+    @StringRes editLabelRes: Int,
     onClick: () -> Unit,
-    onRename: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
     onShare: () -> Unit,
     /** TV: focus bookkeeping for the row's main area (see TvListFocus). */
@@ -278,7 +395,7 @@ private fun PlaylistRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                PlaylistRowContent(playlist)
+                PlaylistRowContent(icon, name, subtitle)
             }
             IconButton(
                 onClick = { showMenu = true },
@@ -290,7 +407,7 @@ private fun PlaylistRow(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            PlaylistRowMenu(showMenu, { showMenu = false }, onRename, onShare, onDelete)
+            PlaylistRowMenu(showMenu, { showMenu = false }, editLabelRes, onEdit, onShare, onDelete)
         }
         return
     }
@@ -303,31 +420,33 @@ private fun PlaylistRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        PlaylistRowContent(playlist)
-        PlaylistRowMenu(showMenu, { showMenu = false }, onRename, onShare, onDelete)
+        PlaylistRowContent(icon, name, subtitle)
+        PlaylistRowMenu(showMenu, { showMenu = false }, editLabelRes, onEdit, onShare, onDelete)
     }
 }
 
-/** Icon + name/count + chevron: the content shared by phone and TV rows. */
+/** Icon + name/details + chevron: the content shared by phone and TV rows. */
 @Composable
-private fun RowScope.PlaylistRowContent(playlist: NativePlaylist) {
+private fun RowScope.PlaylistRowContent(icon: ImageVector, name: String, subtitle: String) {
     Icon(
-        Icons.Default.QueueMusic,
+        icon,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(40.dp).padding(4.dp)
     )
     Column(modifier = Modifier.weight(1f)) {
         Text(
-            playlist.name,
+            name,
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            stringResource(R.string.playlists_song_count, playlist.songCount),
+            subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.textSecondary
+            color = MaterialTheme.colorScheme.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
     Icon(
@@ -337,12 +456,13 @@ private fun RowScope.PlaylistRowContent(playlist: NativePlaylist) {
     )
 }
 
-/** Rename / Share / Delete menu, opened by long-press (phone) or "⋮" (TV). */
+/** Rename (or edit) / Share / Delete menu, opened by long-press (phone) or "⋮" (TV). */
 @Composable
 private fun PlaylistRowMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
-    onRename: () -> Unit,
+    @StringRes editLabelRes: Int,
+    onEdit: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -350,9 +470,9 @@ private fun PlaylistRowMenu(
     val itemModifier = Modifier.tvFocusRing(isTV, TvRowShape, 1f)
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.common_rename)) },
+            text = { Text(stringResource(editLabelRes)) },
             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-            onClick = { onDismiss(); onRename() },
+            onClick = { onDismiss(); onEdit() },
             modifier = itemModifier
         )
         DropdownMenuItem(

@@ -64,6 +64,7 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Undo** | A track removed from the queue by mistake can be put back in place for a few seconds |
 | **Add to playlist** | Swipe right on a track in the browser, or tap "Playlist" in Now Playing. The frosted-glass picker lets you create a new playlist inline (name it and add in one step) or pick an existing one |
 | **Playlist management** | Create, rename, delete, share; add/remove tracks; **drag-to-reorder** tracks with long-press; play all or shuffle |
+| **Automatic playlists** | Set rules (genres, years, minimum rating, artist, already played or not) and the playlist fills itself, always up to date: "70s reggae, 4 stars and up". They are Velvet's smart playlists, so they are shared with its web player |
 | **Save queue as playlist** | From the queue view, save every track currently queued as a brand-new named playlist in one tap |
 | **Search** | Pill-shaped, Material You search bar with full-text search grouped into Folders, Artists, Albums and Songs. Tapping a folder navigates straight to it; tapping an artist opens a list of that artist's tracks (featuring/variant spellings included); swipe or long-press any song result to add it to the queue or a playlist |
 | **Scrobbling** | Playback reported to Velvet, forwarded to Last.fm + ListenBrainz (no API keys needed). Requires **"Scrobble from External Apps"** to be enabled in Velvet's server settings; otherwise Velvet silently ignores the scrobble calls |
@@ -206,6 +207,9 @@ Sharesonic runs entirely on Velvet's native API; a Subsonic compatibility layer 
 | `GET /api/v1/user/wrapped` | Listening statistics for a week, a month or a year |
 | `GET /api/v1/autodj/learned` | What Auto-DJ learned from your skips |
 | `POST /api/v1/autodj/learned/forget`, `reset` | Forget one entry, or everything |
+| `/api/v1/smart-playlists` | List, create, change and delete automatic playlists |
+| `POST /api/v1/smart-playlists/run`, `/count` | Songs matching a set of rules, and how many |
+| `GET /api/v1/db/genres` | Genres of the library |
 | `GET /api/v1/playlist/getall` | List playlists |
 | `POST /api/v1/playlist/load` | Load playlist tracks |
 | `POST /api/v1/playlist/add-song` | Add track to playlist |

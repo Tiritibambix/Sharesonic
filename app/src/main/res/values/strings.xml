@@ -394,4 +394,39 @@
         <item quantity="one">%1$d play</item>
         <item quantity="other">%1$d plays</item>
     </plurals>
+
+    <string name="smart_new">New automatic playlist</string>
+    <string name="smart_edit_title">Edit automatic playlist</string>
+    <string name="smart_edit">Edit rules</string>
+    <string name="smart_intro">Choose rules: every song that matches all of them is in the playlist, today and later.</string>
+    <string name="smart_genres_any">All genres</string>
+    <string name="smart_genres_search">Find a genre</string>
+    <string name="smart_select_all">Select all</string>
+    <string name="smart_years">Years</string>
+    <string name="smart_years_any">All</string>
+    <string name="smart_year_from">From</string>
+    <string name="smart_year_to">To</string>
+    <string name="smart_artist">Artist contains</string>
+    <string name="smart_listened">Already played?</string>
+    <string name="smart_listened_any">Doesn\'t matter</string>
+    <string name="smart_listened_never">Never played</string>
+    <string name="smart_listened_played">Already played</string>
+    <string name="smart_sort">Order</string>
+    <string name="smart_sort_artist">Artist</string>
+    <string name="smart_sort_album">Album</string>
+    <string name="smart_sort_oldest">Oldest first</string>
+    <string name="smart_sort_newest">Newest first</string>
+    <string name="smart_sort_rating">Best rated</string>
+    <string name="smart_sort_played">Most played</string>
+    <string name="smart_sort_recent">Recently played</string>
+    <string name="smart_sort_random">Random, new each time</string>
+    <string name="smart_max">Songs at most</string>
+    <string name="smart_other_rules">Other rules set in Velvet\'s web player are kept.</string>
+    <string name="smart_name_needed">Give it a name first</string>
+    <string name="smart_everything">Whole library</string>
+    <string name="smart_empty">No song matches these rules yet.</string>
+    <plurals name="smart_matches">
+        <item quantity="one">%1$d song matches</item>
+        <item quantity="other">%1$d songs match</item>
+    </plurals>
 </resources>

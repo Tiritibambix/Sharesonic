@@ -371,4 +371,38 @@
     <plurals name="stats_play_count">
         <item quantity="other">%1$d 次</item>
     </plurals>
+
+    <string name="smart_new">新建自动播放列表</string>
+    <string name="smart_edit_title">编辑自动播放列表</string>
+    <string name="smart_edit">编辑规则</string>
+    <string name="smart_intro">选择规则：符合所有规则的歌曲都会在列表中，现在和以后都是。</string>
+    <string name="smart_genres_any">所有流派</string>
+    <string name="smart_genres_search">查找流派</string>
+    <string name="smart_select_all">全选</string>
+    <string name="smart_years">年份</string>
+    <string name="smart_years_any">全部</string>
+    <string name="smart_year_from">从</string>
+    <string name="smart_year_to">到</string>
+    <string name="smart_artist">艺术家包含</string>
+    <string name="smart_listened">是否听过？</string>
+    <string name="smart_listened_any">不限</string>
+    <string name="smart_listened_never">从未播放</string>
+    <string name="smart_listened_played">已播放</string>
+    <string name="smart_sort">顺序</string>
+    <string name="smart_sort_artist">艺术家</string>
+    <string name="smart_sort_album">专辑</string>
+    <string name="smart_sort_oldest">最早的在前</string>
+    <string name="smart_sort_newest">最新的在前</string>
+    <string name="smart_sort_rating">评分最高</string>
+    <string name="smart_sort_played">播放最多</string>
+    <string name="smart_sort_recent">最近播放</string>
+    <string name="smart_sort_random">随机，每次不同</string>
+    <string name="smart_max">最多歌曲数</string>
+    <string name="smart_other_rules">在 Velvet 网页播放器中设置的其他规则会保留。</string>
+    <string name="smart_name_needed">请先命名</string>
+    <string name="smart_everything">整个音乐库</string>
+    <string name="smart_empty">目前没有歌曲符合这些规则。</string>
+    <plurals name="smart_matches">
+        <item quantity="other">%1$d 首歌曲符合</item>
+    </plurals>
 </resources>

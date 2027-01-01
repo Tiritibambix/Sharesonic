@@ -371,4 +371,38 @@
     <plurals name="stats_play_count">
         <item quantity="other">%1$d회</item>
     </plurals>
+
+    <string name="smart_new">새 자동 재생목록</string>
+    <string name="smart_edit_title">자동 재생목록 편집</string>
+    <string name="smart_edit">규칙 편집</string>
+    <string name="smart_intro">규칙을 고르면 모든 규칙에 맞는 곡이 지금도 앞으로도 자동으로 들어갑니다.</string>
+    <string name="smart_genres_any">모든 장르</string>
+    <string name="smart_genres_search">장르 찾기</string>
+    <string name="smart_select_all">모두 선택</string>
+    <string name="smart_years">연도</string>
+    <string name="smart_years_any">전체</string>
+    <string name="smart_year_from">시작</string>
+    <string name="smart_year_to">끝</string>
+    <string name="smart_artist">아티스트 이름에 포함</string>
+    <string name="smart_listened">들은 적 있음?</string>
+    <string name="smart_listened_any">상관없음</string>
+    <string name="smart_listened_never">들은 적 없음</string>
+    <string name="smart_listened_played">이미 들음</string>
+    <string name="smart_sort">순서</string>
+    <string name="smart_sort_artist">아티스트</string>
+    <string name="smart_sort_album">앨범</string>
+    <string name="smart_sort_oldest">오래된 순</string>
+    <string name="smart_sort_newest">최신순</string>
+    <string name="smart_sort_rating">평점 높은 순</string>
+    <string name="smart_sort_played">많이 들은 순</string>
+    <string name="smart_sort_recent">최근 들은 순</string>
+    <string name="smart_sort_random">무작위, 매번 다르게</string>
+    <string name="smart_max">최대 곡 수</string>
+    <string name="smart_other_rules">Velvet 웹 플레이어에서 정한 다른 규칙은 그대로 유지됩니다.</string>
+    <string name="smart_name_needed">먼저 이름을 지어 주세요</string>
+    <string name="smart_everything">전체 라이브러리</string>
+    <string name="smart_empty">아직 이 규칙에 맞는 곡이 없습니다.</string>
+    <plurals name="smart_matches">
+        <item quantity="other">%1$d곡 일치</item>
+    </plurals>
 </resources>

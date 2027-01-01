@@ -20,6 +20,10 @@ import com.tiritibambix.sharesonic.data.api.models.HomeSummaryResponse
 import com.tiritibambix.sharesonic.data.api.models.ForgetLearnedRequest
 import com.tiritibambix.sharesonic.data.api.models.LearnedKind
 import com.tiritibambix.sharesonic.data.api.models.LearnedSkipsResponse
+import com.tiritibambix.sharesonic.data.api.models.GenreCount
+import com.tiritibambix.sharesonic.data.api.models.SmartPlaylist
+import com.tiritibambix.sharesonic.data.api.models.SmartPlaylistSaveRequest
+import com.tiritibambix.sharesonic.data.api.models.SongCountRequest
 import com.tiritibambix.sharesonic.data.api.models.SongFilterRequest
 import com.tiritibambix.sharesonic.data.api.models.SongFilters
 import com.tiritibambix.sharesonic.data.api.models.StatsResponse
@@ -101,6 +105,9 @@ class VelvetRepository(private val api: VelvetApiService) {
 
         /** HTTP status Velvet answers when a playlist name is already in use. */
         const val NAME_TAKEN = 400
+
+        /** The same for an automatic playlist. */
+        const val SMART_NAME_TAKEN = 409
 
         /** Max tracks materialized for a folder shuffle (see [collectSongsFast]). Bigger
          *  folders are randomly sampled down to this — a 100k-track queue is infeasible. */
@@ -864,6 +871,56 @@ class VelvetRepository(private val api: VelvetApiService) {
     private suspend fun trackArtistRows(token: String, artist: String): List<VelvetFileMetaWrapper> =
         api.filterSongs(token, SongFilterRequest(SongFilters(artistSearch = artist.take(200))))
             .songs.filter { it.metadata?.artist == artist }
+
+    // ── Automatic playlists ───────────────────────────────────────────────────
+
+    suspend fun getSmartPlaylists(token: String): Result<List<SmartPlaylist>> = try {
+        Result.Success(api.getSmartPlaylists(token).playlists)
+    } catch (e: Exception) { callError(e) }
+
+    /** The songs matching the rules of [playlist] right now. */
+    suspend fun runSmartPlaylist(token: String, playlist: SmartPlaylist): Result<List<EntryDto>> = try {
+        val request = SongFilterRequest(playlist.filters, playlist.effectiveSort, playlist.limit.coerceIn(1, 1000))
+        Result.Success(api.filterSongs(token, request).songs.mapNotNull { fileMetaWrapperToEntryDto(it) })
+    } catch (e: Exception) { callError(e) }
+
+    /** How many songs match [filters], whatever the size of the playlist. */
+    suspend fun countSongs(token: String, filters: SongFilters): Result<Int> = try {
+        Result.Success(api.countSongs(token, SongCountRequest(filters)).count)
+    } catch (e: Exception) { callError(e) }
+
+    /**
+     * Create [playlist] when its id is 0, else replace the saved one. Returns the id.
+     * Fails with code [SMART_NAME_TAKEN] if the name is in use.
+     */
+    suspend fun saveSmartPlaylist(token: String, playlist: SmartPlaylist): Result<Int> = try {
+        val request = SmartPlaylistSaveRequest(playlist.name, playlist.filters, playlist.sort, playlist.limit)
+        if (playlist.id == 0) {
+            Result.Success(api.createSmartPlaylist(token, request).id)
+        } else {
+            api.updateSmartPlaylist(token, playlist.id, request)
+            Result.Success(playlist.id)
+        }
+    } catch (e: Exception) { callError(e) }
+
+    suspend fun deleteSmartPlaylist(token: String, id: Int): Result<Unit> = try {
+        api.deleteSmartPlaylist(token, id)
+        Result.Success(Unit)
+    } catch (e: Exception) { callError(e) }
+
+    /** Public link to the songs [playlist] holds at this moment: the link doesn't follow the rules. */
+    suspend fun shareSmartPlaylist(token: String, playlist: SmartPlaylist, expiryDays: Int?): Result<String> =
+        when (val r = runSmartPlaylist(token, playlist)) {
+            is Result.Error -> r
+            is Result.Success ->
+                if (r.data.isEmpty()) Result.Error("Playlist is empty")
+                else shareFilepaths(token, r.data.map { it.id }, expiryDays)
+        }
+
+    /** Genres of the library with their number of songs, the most frequent first. */
+    suspend fun getGenres(token: String): Result<List<GenreCount>> = try {
+        Result.Success(api.getGenres(token).genres)
+    } catch (e: Exception) { callError(e) }
 
     // ── Auto-DJ: learned from skips ───────────────────────────────────────────
 

@@ -10,11 +10,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.tiritibambix.sharesonic.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -23,6 +29,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
+import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.ui.browser.FolderBrowserScreen
 import com.tiritibambix.sharesonic.ui.browser.FolderBrowserViewModel
 import com.tiritibambix.sharesonic.ui.browser.FolderBrowserViewModelFactory
@@ -36,12 +43,17 @@ import com.tiritibambix.sharesonic.ui.search.ArtistResultsScreen
 import com.tiritibambix.sharesonic.ui.search.SearchScreen
 import com.tiritibambix.sharesonic.ui.search.SearchViewModel
 import com.tiritibambix.sharesonic.ui.search.SearchViewModelFactory
+import com.tiritibambix.sharesonic.ui.search.SongListScreen
 import com.tiritibambix.sharesonic.ui.playlists.PlaylistDetailScreen
 import com.tiritibambix.sharesonic.ui.playlists.PlaylistDetailViewModel
 import com.tiritibambix.sharesonic.ui.playlists.PlaylistDetailViewModelFactory
 import com.tiritibambix.sharesonic.ui.playlists.PlaylistsScreen
 import com.tiritibambix.sharesonic.ui.playlists.PlaylistsViewModel
 import com.tiritibambix.sharesonic.ui.playlists.PlaylistsViewModelFactory
+import com.tiritibambix.sharesonic.ui.playlists.SmartPlaylistEditScreen
+import com.tiritibambix.sharesonic.ui.playlists.SmartPlaylistEditViewModelFactory
+import com.tiritibambix.sharesonic.ui.playlists.SmartPlaylistViewModel
+import com.tiritibambix.sharesonic.ui.playlists.SmartPlaylistViewModelFactory
 import com.tiritibambix.sharesonic.ui.autodj.AutoDjSettingsScreen
 import com.tiritibambix.sharesonic.ui.autodj.AutoDjSettingsViewModel
 import com.tiritibambix.sharesonic.ui.autodj.AutoDjSettingsViewModelFactory
@@ -68,9 +80,11 @@ import com.tiritibambix.sharesonic.ui.stats.StatsScreen
 import com.tiritibambix.sharesonic.ui.stats.StatsViewModel
 import com.tiritibambix.sharesonic.ui.stats.StatsViewModelFactory
 import com.tiritibambix.sharesonic.utils.LocalIsTV
+import com.tiritibambix.sharesonic.utils.TvCircleShape
 import com.tiritibambix.sharesonic.utils.TvSafeHorizontal
 import com.tiritibambix.sharesonic.utils.TvSafeVertical
 import com.tiritibambix.sharesonic.utils.tvBlockFocusEntry
+import com.tiritibambix.sharesonic.utils.tvFocusRing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
@@ -393,6 +407,8 @@ fun AppNavGraph() {
                 onOpenPlaylist = { name ->
                     navController.navigate(Screen.PlaylistDetail.createRoute(name))
                 },
+                onOpenSmartPlaylist = { navController.navigate(Screen.SmartPlaylist.createRoute(it)) },
+                onEditSmartPlaylist = { navController.navigate(Screen.SmartPlaylistEdit.createRoute(it)) },
                 onShareCreated = ::onShareCreated,
                 miniPlayerVisible = playerState.currentSong != null
             )
@@ -422,6 +438,61 @@ fun AppNavGraph() {
                 onOpenNowPlaying = { if (isTV) panelState.expand() }
             )
         }
+
+        composable(
+            route = Screen.SmartPlaylist.route,
+            arguments = listOf(navArgument(Screen.SmartPlaylist.ARG_ID) { type = NavType.IntType })
+        ) { backStackEntry ->
+            val id = backStackEntry.arguments?.getInt(Screen.SmartPlaylist.ARG_ID) ?: return@composable
+            val smartVm: SmartPlaylistViewModel = viewModel(factory = SmartPlaylistViewModelFactory(settingsRepo, id))
+            val smart by smartVm.state.collectAsState()
+            // Each time the screen shows: the rules may have changed, and so may the songs.
+            LaunchedEffect(Unit) { smartVm.load() }
+            SongListScreen(
+                title = smart.name,
+                songs = smart.songs,
+                emptyText = stringResource(R.string.smart_empty),
+                settings = settings,
+                playerViewModel = playerVm,
+                onBack = { navController.popBackStack() },
+                onOpenNowPlaying = { if (isTV) panelState.expand() },
+                error = smart.error,
+                onRetry = smartVm::load,
+                source = PlayContext.PLAYLIST,
+                actions = {
+                    IconButton(
+                        onClick = { navController.navigate(Screen.SmartPlaylistEdit.createRoute(id)) },
+                        modifier = Modifier.tvFocusRing(isTV, TvCircleShape).size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.smart_edit),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.SmartPlaylistEdit.route,
+            arguments = listOf(navArgument(Screen.SmartPlaylistEdit.ARG_ID) { type = NavType.IntType })
+        ) { backStackEntry ->
+            val id = backStackEntry.arguments?.getInt(Screen.SmartPlaylistEdit.ARG_ID) ?: return@composable
+            val isNew = id == Screen.SmartPlaylistEdit.NEW
+            SmartPlaylistEditScreen(
+                isNew = isNew,
+                viewModel = viewModel(factory = SmartPlaylistEditViewModelFactory(settingsRepo, id)),
+                onBack = { navController.popBackStack() },
+                onSaved = { savedId ->
+                    navController.popBackStack()
+                    // A new one opens; a changed one was opened from its songs or from the list.
+                    if (isNew) navController.navigate(Screen.SmartPlaylist.createRoute(savedId))
+                },
+                miniPlayerVisible = playerState.currentSong != null
+            )
+        }
+
         composable(Screen.AutoDjSettings.route) {
             val autoDjVm: AutoDjSettingsViewModel =
                 viewModel(factory = AutoDjSettingsViewModelFactory(context))

@@ -383,4 +383,41 @@
         <item quantity="many">%1$d прослушиваний</item>
         <item quantity="other">%1$d прослушивания</item>
     </plurals>
+
+    <string name="smart_new">Новый автоматический плейлист</string>
+    <string name="smart_edit_title">Изменить автоматический плейлист</string>
+    <string name="smart_edit">Изменить правила</string>
+    <string name="smart_intro">Выберите правила: в плейлисте будут все треки, которые подходят под каждое из них, сейчас и потом.</string>
+    <string name="smart_genres_any">Все жанры</string>
+    <string name="smart_genres_search">Найти жанр</string>
+    <string name="smart_select_all">Выбрать все</string>
+    <string name="smart_years">Годы</string>
+    <string name="smart_years_any">Все</string>
+    <string name="smart_year_from">С</string>
+    <string name="smart_year_to">По</string>
+    <string name="smart_artist">Исполнитель содержит</string>
+    <string name="smart_listened">Уже прослушано?</string>
+    <string name="smart_listened_any">Неважно</string>
+    <string name="smart_listened_never">Ни разу не прослушано</string>
+    <string name="smart_listened_played">Уже прослушано</string>
+    <string name="smart_sort">Порядок</string>
+    <string name="smart_sort_artist">Исполнитель</string>
+    <string name="smart_sort_album">Альбом</string>
+    <string name="smart_sort_oldest">Сначала старые</string>
+    <string name="smart_sort_newest">Сначала новые</string>
+    <string name="smart_sort_rating">С лучшей оценкой</string>
+    <string name="smart_sort_played">Чаще всего прослушанные</string>
+    <string name="smart_sort_recent">Недавно прослушанные</string>
+    <string name="smart_sort_random">Случайный, каждый раз новый</string>
+    <string name="smart_max">Максимум треков</string>
+    <string name="smart_other_rules">Остальные правила из веб-плеера Velvet сохраняются.</string>
+    <string name="smart_name_needed">Сначала дайте ему название</string>
+    <string name="smart_everything">Вся библиотека</string>
+    <string name="smart_empty">Пока ни один трек не подходит под эти правила.</string>
+    <plurals name="smart_matches">
+        <item quantity="one">Подходит %1$d трек</item>
+        <item quantity="few">Подходят %1$d трека</item>
+        <item quantity="many">Подходят %1$d треков</item>
+        <item quantity="other">Подходят %1$d трека</item>
+    </plurals>
 </resources>

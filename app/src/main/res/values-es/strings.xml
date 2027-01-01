@@ -375,4 +375,39 @@
         <item quantity="one">%1$d escucha</item>
         <item quantity="other">%1$d escuchas</item>
     </plurals>
+
+    <string name="smart_new">Nueva lista automática</string>
+    <string name="smart_edit_title">Editar lista automática</string>
+    <string name="smart_edit">Editar reglas</string>
+    <string name="smart_intro">Elige reglas: todas las canciones que las cumplan todas están en la lista, hoy y más adelante.</string>
+    <string name="smart_genres_any">Todos los géneros</string>
+    <string name="smart_genres_search">Buscar un género</string>
+    <string name="smart_select_all">Seleccionar todo</string>
+    <string name="smart_years">Años</string>
+    <string name="smart_years_any">Todos</string>
+    <string name="smart_year_from">De</string>
+    <string name="smart_year_to">A</string>
+    <string name="smart_artist">El artista contiene</string>
+    <string name="smart_listened">¿Ya escuchada?</string>
+    <string name="smart_listened_any">Da igual</string>
+    <string name="smart_listened_never">Nunca escuchada</string>
+    <string name="smart_listened_played">Ya escuchada</string>
+    <string name="smart_sort">Orden</string>
+    <string name="smart_sort_artist">Artista</string>
+    <string name="smart_sort_album">Álbum</string>
+    <string name="smart_sort_oldest">Más antiguas primero</string>
+    <string name="smart_sort_newest">Más recientes primero</string>
+    <string name="smart_sort_rating">Mejor valoradas</string>
+    <string name="smart_sort_played">Más escuchadas</string>
+    <string name="smart_sort_recent">Escuchadas recientemente</string>
+    <string name="smart_sort_random">Al azar, distinto cada vez</string>
+    <string name="smart_max">Máximo de canciones</string>
+    <string name="smart_other_rules">Se conservan las demás reglas elegidas en el reproductor web de Velvet.</string>
+    <string name="smart_name_needed">Primero ponle un nombre</string>
+    <string name="smart_everything">Toda la biblioteca</string>
+    <string name="smart_empty">Ninguna canción cumple estas reglas todavía.</string>
+    <plurals name="smart_matches">
+        <item quantity="one">%1$d canción coincide</item>
+        <item quantity="other">%1$d canciones coinciden</item>
+    </plurals>
 </resources>

@@ -10,6 +10,7 @@ import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
+import com.tiritibambix.sharesonic.data.api.models.SmartPlaylist
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.utils.UserMessages
 import kotlinx.coroutines.async
@@ -22,7 +23,13 @@ import kotlinx.coroutines.launch
 
 sealed interface PlaylistsState {
     data object Loading : PlaylistsState
-    data class Ready(val playlists: List<NativePlaylist>) : PlaylistsState
+    data class Ready(
+        val playlists: List<NativePlaylist>,
+        /** Automatic playlists: rules saved on the server, no fixed songs. */
+        val smart: List<SmartPlaylist> = emptyList(),
+        /** Current number of songs of each automatic playlist, by id. */
+        val smartCounts: Map<Int, Int> = emptyMap(),
+    ) : PlaylistsState
     data class Error(val message: String) : PlaylistsState
 }
 
@@ -68,8 +75,19 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
             when (val r = repo.getPlaylists(token)) {
                 is Result.Error -> if (!silent) _state.update { PlaylistsState.Error(r.message) }
                 is Result.Success -> {
+                    val before = _state.value as? PlaylistsState.Ready
+                    val smart = when (val s = repo.getSmartPlaylists(token)) {
+                        is Result.Success -> s.data
+                        is Result.Error -> before?.smart.orEmpty()
+                    }
                     // Show list immediately with whatever getall returns
-                    _state.update { PlaylistsState.Ready(r.data) }
+                    _state.update { PlaylistsState.Ready(r.data, smart, before?.smartCounts.orEmpty()) }
+                    val counting = smart.map { playlist ->
+                        async {
+                            val count = repo.countSongs(token, playlist.filters)
+                            if (count is Result.Success) playlist.id to minOf(count.data, playlist.limit) else null
+                        }
+                    }
                     // Velvet's getall stores a denormalized songCount that is NOT updated
                     // by add-song / remove-song — load each playlist in parallel to get the real count.
                     val refreshed = r.data.map { playlist ->
@@ -81,7 +99,7 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
                                 playlist
                         }
                     }.awaitAll()
-                    _state.update { PlaylistsState.Ready(refreshed) }
+                    _state.update { PlaylistsState.Ready(refreshed, smart, counting.awaitAll().filterNotNull().toMap()) }
                 }
             }
         }
@@ -100,6 +118,10 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
 
     fun deletePlaylist(name: String) = change(R.string.playlist_error_update) { repo, token ->
         repo.deletePlaylist(token, name)
+    }
+
+    fun deleteSmartPlaylist(id: Int) = change(R.string.playlist_error_update) { repo, token ->
+        repo.deleteSmartPlaylist(token, id)
     }
 
     /** Run [action], tell the user if the server refuses it ([errorRes], or that [newName]
@@ -122,7 +144,15 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
         }
     }
 
-    fun sharePlaylist(name: String, expiryDays: Int?) {
+    fun sharePlaylist(name: String, expiryDays: Int?) = share { repo, token ->
+        repo.sharePlaylist(token, name, expiryDays)
+    }
+
+    fun shareSmartPlaylist(playlist: SmartPlaylist, expiryDays: Int?) = share { repo, token ->
+        repo.shareSmartPlaylist(token, playlist, expiryDays)
+    }
+
+    private fun share(action: suspend (VelvetRepository, String) -> Result<String>) {
         viewModelScope.launch {
             _shareState.update { PlaylistShareState.Loading }
             val settings = settingsRepo.settings.first()
@@ -135,7 +165,7 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
                 return@launch
             }
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            when (val r = repo.sharePlaylist(token, name, expiryDays)) {
+            when (val r = action(repo, token)) {
                 is Result.Success -> {
                     val url = "${settings.serverUrl.trimEnd('/')}/shared/${r.data}"
                     _shareState.update { PlaylistShareState.Done(url) }

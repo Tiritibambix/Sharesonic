@@ -394,4 +394,39 @@
         <item quantity="one">%1$d écoute</item>
         <item quantity="other">%1$d écoutes</item>
     </plurals>
+
+    <string name="smart_new">Nouvelle liste automatique</string>
+    <string name="smart_edit_title">Modifier la liste automatique</string>
+    <string name="smart_edit">Modifier les règles</string>
+    <string name="smart_intro">Choisissez des règles : tous les titres qui les respectent toutes sont dans la liste, aujourd\'hui et plus tard.</string>
+    <string name="smart_genres_any">Tous les genres</string>
+    <string name="smart_genres_search">Chercher un genre</string>
+    <string name="smart_select_all">Tout sélectionner</string>
+    <string name="smart_years">Années</string>
+    <string name="smart_years_any">Toutes</string>
+    <string name="smart_year_from">De</string>
+    <string name="smart_year_to">À</string>
+    <string name="smart_artist">L\'artiste contient</string>
+    <string name="smart_listened">Déjà écouté ?</string>
+    <string name="smart_listened_any">Peu importe</string>
+    <string name="smart_listened_never">Jamais écouté</string>
+    <string name="smart_listened_played">Déjà écouté</string>
+    <string name="smart_sort">Ordre</string>
+    <string name="smart_sort_artist">Artiste</string>
+    <string name="smart_sort_album">Album</string>
+    <string name="smart_sort_oldest">Plus anciens d\'abord</string>
+    <string name="smart_sort_newest">Plus récents d\'abord</string>
+    <string name="smart_sort_rating">Mieux notés</string>
+    <string name="smart_sort_played">Plus écoutés</string>
+    <string name="smart_sort_recent">Écoutés récemment</string>
+    <string name="smart_sort_random">Au hasard, différent à chaque fois</string>
+    <string name="smart_max">Nombre maximum de titres</string>
+    <string name="smart_other_rules">Les autres règles choisies dans le lecteur web de Velvet sont conservées.</string>
+    <string name="smart_name_needed">Donnez-lui d\'abord un nom</string>
+    <string name="smart_everything">Toute la bibliothèque</string>
+    <string name="smart_empty">Aucun titre ne respecte ces règles pour l\'instant.</string>
+    <plurals name="smart_matches">
+        <item quantity="one">%1$d titre correspond</item>
+        <item quantity="other">%1$d titres correspondent</item>
+    </plurals>
 </resources>
