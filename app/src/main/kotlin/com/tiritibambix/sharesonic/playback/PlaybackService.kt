@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.net.Uri
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -26,14 +27,13 @@ import com.tiritibambix.sharesonic.MainActivity
 import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.playback.PlaybackStateStore
+import com.tiritibambix.sharesonic.data.playback.SavedPlayback
 import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
-import com.tiritibambix.sharesonic.widget.cacheWidgetCover
-import com.tiritibambix.sharesonic.widget.deleteWidgetCover
-import com.tiritibambix.sharesonic.widget.pushWidgetState
+import com.tiritibambix.sharesonic.widget.WidgetPublisher
+import com.tiritibambix.sharesonic.widget.syncWidgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -75,8 +75,10 @@ class PlaybackService : MediaSessionService() {
 
     private lateinit var bluetoothResume: BluetoothResume
 
-    /** Widget text + cover refresh in progress (see [publishTrack]). */
-    private var widgetTrackJob: Job? = null
+    private lateinit var widgetPublisher: WidgetPublisher
+
+    /** Seconds played since [saveSession] last ran from the clock. */
+    private var unsavedSeconds = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -181,33 +183,15 @@ class PlaybackService : MediaSessionService() {
             settingsRepo.vpaths.collect { cachedVpaths = it }
         }
 
-        // Widget transport command channel. The widget writes "<CMD>@<nonce>"
-        // to DataStore; we execute it on the ExoPlayer directly here — the
-        // reliable widget→playback path (same DataStore-observed mechanism as
-        // Auto-DJ, no MediaController IPC). serviceScope is Main, so ExoPlayer
-        // is touched on the right thread. We ignore the value replayed on
-        // subscription (baseline nonce) so a stale command isn't re-run on
-        // service start.
-        serviceScope.launch {
-            var lastNonce: String? = null
-            settingsRepo.widgetCommand.collect { raw ->
-                if (raw.isBlank()) return@collect
-                val parts = raw.split("@")
-                val cmd = parts.getOrNull(0) ?: return@collect
-                val nonce = parts.getOrNull(1)
-                if (lastNonce == null) { lastNonce = nonce; return@collect }
-                if (nonce == lastNonce) return@collect
-                lastNonce = nonce
-                runWidgetCommand(player, cmd)
-            }
-        }
+        widgetPublisher = WidgetPublisher(applicationContext, player, settingsRepo, serviceScope)
+        widgetPublisher.start()
 
-        // Player events → widget snapshot + Auto-DJ trigger on track end.
+        // Player events → Auto-DJ and the saved session.
         player.addListener(object : Player.Listener {
             private var itemCount = 0
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                publishSnapshot(player)
+                if (!isPlaying) saveSession(player)
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // The crossfade is driven by the UI: closed mid-fade, it would leave
@@ -220,9 +204,8 @@ class PlaybackService : MediaSessionService() {
                     if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
                         autoDj.onTrackChanged(it, cooldownSize = 0)
                     }
-                    publishTrack(it)
                 }
-                publishSnapshot(player)
+                saveSession(player)
             }
             override fun onRepeatModeChanged(repeatMode: Int) {
                 // Auto-DJ may have a next track to find again.
@@ -269,7 +252,6 @@ class PlaybackService : MediaSessionService() {
                         if (enabled) autoDj.fetchNext(serviceScope)
                     }
                 }
-                publishSnapshot(player)
             }
         })
 
@@ -280,6 +262,7 @@ class PlaybackService : MediaSessionService() {
         serviceScope.launch {
             while (true) {
                 delay(1_000)
+                if (player.isPlaying && ++unsavedSeconds >= SAVE_EVERY_S) saveSession(player)
                 if (!autoDjOn || PlayerUi.isAlive) continue
                 if (!player.isPlaying || player.hasNextMediaItem()) continue
                 val id = player.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() } ?: continue
@@ -315,6 +298,7 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(sessionActivityIntent)
             .build()
+        instance = this
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -328,34 +312,45 @@ class PlaybackService : MediaSessionService() {
 
     // ── Widget ────────────────────────────────────────────────────────────────
 
+    /** What the widget's buttons ask for. Each of them ends with music playing, except a
+     *  pause. */
+    enum class Command { PREVIOUS, PLAY_PAUSE, NEXT }
+
     /**
-     * Started by the widget while no queue is loaded (app and service gone): bring back
-     * the saved session and run the command on it. See [startFromWidget].
+     * Started by the widget while nothing plays: bring back the saved session if no queue is
+     * loaded, and run the command on it. See [runFromWidget].
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_WIDGET_COMMAND) {
             // Android kills an app whose service was started this way and doesn't show a
             // notification within seconds. Loading the queue comes after.
             showStartingNotification()
-            val cmd = intent.getStringExtra(EXTRA_COMMAND).orEmpty()
-            serviceScope.launch { resumeFromWidget(cmd) }
+            val command = intent.getStringExtra(EXTRA_COMMAND)?.let { Command.valueOf(it) }
+                ?: Command.PLAY_PAUSE
+            serviceScope.launch { resumeFromWidget(command) }
         }
         return super.onStartCommand(intent, flags, startId)
     }
 
-    private suspend fun resumeFromWidget(cmd: String) {
+    private suspend fun resumeFromWidget(command: Command) {
         val session = mediaSession ?: return
         val player = session.player
-        if (player.mediaItemCount == 0 && !restoreSavedQueue(player)) {
+        val restored = player.mediaItemCount > 0 || restoreSavedQueue(player)
+        isStarting = false
+        if (!restored) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
+            syncWidgets(this)
             return
         }
-        // Next / previous move within the restored queue; every button starts playback.
-        if (cmd != "PLAY_PAUSE") runWidgetCommand(player, cmd)
-        if (!player.isPlaying) player.togglePlayPause()
         // Normally done when the app connects: hands the notification over to Media3.
         addSession(session)
+        startPlaying(player, command)
+    }
+
+    private fun startPlaying(player: Player, command: Command) {
+        if (command != Command.PLAY_PAUSE) runWidgetCommand(player, command)
+        if (!player.wantsToPlay) player.togglePlayPause()
     }
 
     /** Load the session the app saved last. False when there is none. */
@@ -364,28 +359,54 @@ class PlaybackService : MediaSessionService() {
         val settings = settingsRepo.settings.first()
         if (player.mediaItemCount > 0) return true // the app was opened in the meantime
         if (saved == null || saved.queue.isEmpty()) return false
+        val index = saved.index.coerceIn(0, saved.queue.lastIndex)
+        // Saved as it ended: play it again rather than stop at once.
+        val atTheEnd = saved.queue[index].duration?.let { saved.positionMs >= (it - 2) * 1000L } ?: false
+        // First, so that the widget doesn't see a queue that is loaded but paused.
+        player.playWhenReady = true
         player.setMediaItems(
             saved.queue.map { mediaItem(settings, it) },
-            saved.index.coerceIn(0, saved.queue.lastIndex),
-            saved.positionMs,
+            index,
+            if (atTheEnd) 0L else saved.positionMs,
         )
         player.prepare()
         return true
     }
 
-    private suspend fun runWidgetCommand(player: Player, cmd: String) {
-        when (cmd) {
-            "PLAY_PAUSE" -> player.togglePlayPause()
-            "NEXT" -> if (player.hasNextMediaItem()) {
+    /**
+     * Save the session while the app is closed; it does it itself when it is open. Otherwise
+     * the next start, from the widget or the app, would go back to what was playing when the
+     * app was closed.
+     */
+    private fun saveSession(player: Player) {
+        unsavedSeconds = 0
+        if (PlayerUi.isAlive || player.mediaItemCount == 0) return
+        val queue = (0 until player.mediaItemCount).map { QueueSongs.resolve(player.getMediaItemAt(it)) }
+        val index = player.currentMediaItemIndex
+        val position = if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
+        val savedAt = System.currentTimeMillis()
+        serviceScope.launch {
+            val store = PlaybackStateStore(applicationContext)
+            val unshuffledIds = store.load()?.unshuffledIds
+            if (PlayerUi.isAlive) return@launch
+            store.save(SavedPlayback(queue, index, position.coerceAtLeast(0L), savedAt, unshuffledIds))
+        }
+    }
+
+    private fun runWidgetCommand(player: Player, command: Command) {
+        when (command) {
+            Command.PLAY_PAUSE -> if (player.wantsToPlay) player.pause() else player.togglePlayPause()
+            Command.NEXT -> if (player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()
-            } else if (settingsRepo.autoDjEnabled.first()) {
+            } else if (autoDjOn) {
                 // Nothing queued — the early prefetch either hasn't run yet
                 // or came back empty. Generate the next pick on demand and
                 // advance to it when it lands — same as the in-app skip.
                 pendingSkip = true
                 autoDj.fetchNext(serviceScope, onUnavailable = { pendingSkip = false })
             }
-            "PREV" -> if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
+            Command.PREVIOUS -> if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem()
+                else player.seekTo(0L)
         }
     }
 
@@ -411,40 +432,6 @@ class PlaybackService : MediaSessionService() {
                 .build(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
         )
-    }
-
-    /** Show [song] on the widget. The ViewModel does it while the app is open; without
-     *  this the widget kept the old title once the app was closed. */
-    private fun publishTrack(song: EntryDto) {
-        if (PlayerUi.isAlive) return
-        widgetTrackJob?.cancel()
-        widgetTrackJob = serviceScope.launch {
-            val cover = coverUrl(settingsRepo.settings.first(), song)
-            deleteWidgetCover(applicationContext)
-            pushWidgetState(applicationContext) {
-                it.copy(
-                    title = song.displayName,
-                    artist = song.artist,
-                    filepath = song.id,
-                    coverArtUrl = cover,
-                    rating = (song.rating ?: 0) / 2,
-                )
-            }
-            if (cover == null) return@launch
-            withContext(Dispatchers.IO) { cacheWidgetCover(applicationContext, cover) }
-            val version = System.currentTimeMillis()
-            pushWidgetState(applicationContext) { it.copy(coverVersion = version) }
-        }
-    }
-
-    /** Push isPlaying into the widget's Glance state. The ViewModel supplies the
-     *  richer fields (title/artist/rating/coverArtUrl) when it's alive — this
-     *  keeps isPlaying fresh even after the Activity is destroyed. */
-    private fun publishSnapshot(player: Player) {
-        val playing = player.isPlaying
-        serviceScope.launch {
-            pushWidgetState(applicationContext) { it.copy(isPlaying = playing) }
-        }
     }
 
     /** Re-apply the user's saved equalizer gains + on/off once the effect is attached. */
@@ -479,14 +466,10 @@ class PlaybackService : MediaSessionService() {
                     .setTitle(song.displayName)
                     .setArtist(song.artist)
                     .setAlbumTitle(song.album)
-                    .setArtworkUri(coverUrl(settings, song)?.let(Uri::parse))
+                    .setArtworkUri(albumArtUrl(settings, song)?.let(Uri::parse))
                     .build()
             )
             .build()
-    }
-
-    private fun coverUrl(settings: ServerSettings, song: EntryDto): String? = song.coverArt?.let {
-        "${settings.serverUrl.trimEnd('/')}/album-art/$it?token=${settings.jwtToken}"
     }
 
     /**
@@ -506,33 +489,79 @@ class PlaybackService : MediaSessionService() {
         private const val EARLY_PREFETCH_MS = 2_000L
         /** Second attempt this close to the end, if the first one returned nothing. */
         private const val BACKSTOP_PREFETCH_MS = 25_000L
+        /** How often the position is saved while the app is closed. */
+        private const val SAVE_EVERY_S = 15
 
         private const val ACTION_WIDGET_COMMAND = "com.tiritibambix.sharesonic.WIDGET_COMMAND"
         private const val EXTRA_COMMAND = "command"
 
-        /** True while a running service holds a queue, so widget commands sent through
-         *  DataStore have something to act on. Same process as the widget callbacks. */
+        /** The running service. The widget's buttons run in the same process. Main thread. */
+        private var instance: PlaybackService? = null
+
+        /** True while a running service holds a queue. */
         @Volatile
         var hasQueue: Boolean = false
             private set
 
+        /** True from a tap on the widget until the queue it brings back is loaded. */
+        @Volatile
+        var isStarting: Boolean = false
+            private set
+
         /**
-         * Start the service for a widget tap when there is no queue to act on. Android
-         * allows this from the background because the user just tapped our widget.
-         * @throws IllegalStateException if the system refuses anyway.
+         * Run a widget button. False when there is nothing to play.
+         *
+         * Music that plays keeps its service in the foreground, and only needs the order.
+         * Otherwise the service is started again even if it is still there: paused, Android
+         * lets it go at any time, and a player that starts in the background is cut off. It
+         * allows this because the user just tapped our widget.
          */
-        fun startFromWidget(context: Context, command: String) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, PlaybackService::class.java)
-                    .setAction(ACTION_WIDGET_COMMAND)
-                    .putExtra(EXTRA_COMMAND, command),
-            )
+        suspend fun runFromWidget(context: Context, command: Command): Boolean =
+            withContext(Dispatchers.Main) {
+                val service = instance
+                val player = service?.mediaSession?.player
+                if (service != null && player != null && player.wantsToPlay) {
+                    service.runWidgetCommand(player, command)
+                    return@withContext true
+                }
+                val loaded = player != null && player.mediaItemCount > 0
+                if (!loaded && PlaybackStateStore(context).load() == null) return@withContext false
+                isStarting = true
+                try {
+                    ContextCompat.startForegroundService(
+                        context,
+                        Intent(context, PlaybackService::class.java)
+                            .setAction(ACTION_WIDGET_COMMAND)
+                            .putExtra(EXTRA_COMMAND, command.name),
+                    )
+                    true
+                } catch (e: IllegalStateException) {
+                    Log.w("SharesonicWidget", "could not start playback: ${e.message}")
+                    isStarting = false
+                    if (service != null && player != null && loaded) service.startPlaying(player, command)
+                    loaded
+                }
+            }
+
+        /** The widget's repeat button, whether the player is there or not. */
+        suspend fun cycleRepeat(context: Context) = withContext(Dispatchers.Main) {
+            val repo = SettingsRepository(context)
+            val next = nextRepeatMode(instance?.mediaSession?.player?.repeatMode ?: repo.repeatMode.first())
+            instance?.mediaSession?.player?.repeatMode = next
+            repo.saveRepeatMode(next)
+        }
+
+        /** Write the current track on the widgets again. */
+        suspend fun refreshWidgets() = withContext(Dispatchers.Main) {
+            instance?.widgetPublisher?.republish()
+            Unit
         }
     }
 
     override fun onDestroy() {
+        instance = null
         hasQueue = false
+        isStarting = false
         // Close the play that is open and the listening session before the player goes.
         playStatsListener?.release()
         bluetoothResume.release()
@@ -543,6 +572,13 @@ class PlaybackService : MediaSessionService() {
             release()
             mediaSession = null
         }
+        // Whatever it was playing has stopped.
+        syncWidgets(this)
         super.onDestroy()
     }
+}
+
+/** Address of the cover of a native track. */
+internal fun albumArtUrl(settings: ServerSettings, song: EntryDto): String? = song.coverArt?.let {
+    "${settings.serverUrl.trimEnd('/')}/album-art/$it?token=${settings.jwtToken}"
 }

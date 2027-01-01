@@ -14,7 +14,7 @@ The goal is an app that does a handful of things well:
 * Rate tracks 0–5 stars from Now Playing, with an explicit way to clear back to "unrated"
 * Manage playlists (create, rename, delete; add/remove tracks; play all / shuffle)
 * Persistent mini player during navigation
-* Home-screen widget: transport, rating and Auto-DJ, working with the app closed (see [Home-screen widget](#home-screen-widget))
+* Home-screen widget: transport, rating, Auto-DJ and repeat, in the app's theme, working with the app closed (see [Home-screen widget](#home-screen-widget))
 * Repeat (queue or track) and shuffle in the player
 * Sleep timer (pause after a chosen duration)
 * Lyrics viewer for the current track
@@ -786,13 +786,28 @@ GET    /api/v1/db/genres              → { genres: [{ genre, cnt }] }
 
 ### Home-screen widget
 
-Glance widget (`widget/`). Transport buttons write a command to DataStore that
-`PlaybackService` runs on its ExoPlayer. When no queue is loaded (`PlaybackService.hasQueue`
-is false: app and service gone), nobody listens to DataStore, so the callback starts the
-service with `startFromWidget`; the service restores the session saved by
-`PlaybackStateStore`, runs the command and plays. It must call `startForeground` right away
-(`showStartingNotification`), before loading anything. While the app is closed the service
-also publishes the track title, rating and cover to the widget (`publishTrack`).
+Glance widget (`widget/`), in any size from 2x1 up.
+
+* **Commands.** The buttons run in the service's process and call it directly
+  (`PlaybackService.runFromWidget`). While music plays the order goes straight to the player. Otherwise
+  (paused, or app and service gone) the service is started in the foreground first, since Android cuts off a
+  player that starts in the background; it restores the session saved by `PlaybackStateStore` if no queue is
+  loaded, runs the command and plays. It must call `startForeground` right away (`showStartingNotification`),
+  before loading anything. Every button ends with music playing, except a pause.
+* **Who writes what.** `WidgetPublisher`, in the service, is the only one that puts the current track on the
+  widget; the ViewModel doesn't. The play button follows `Player.wantsToPlay`, not `isPlaying`, which drops at
+  each change of track. When no player event will come (process just started, service destroyed, widget just
+  placed), `syncWidgets` shows the saved session. Theme, accent, language, Auto-DJ and repeat are not copied:
+  `WidgetLook` reads them from the settings, inside `provideContent` (what is read outside is frozen for the
+  session), and a change needs `redrawWidgets`.
+* **Layout.** `SizeMode.Exact`: each length is worked out from the widget's real size, never fixed, and buttons
+  that don't fit are left out (repeat, then Auto-DJ). Four layouts: one line, cover beside the buttons, cover
+  over the buttons (4x2), centred (narrow or tall).
+* **Drawing.** Glance's `cornerRadius` does nothing before Android 12: discs are drawables, and the cover and
+  background are rounded in their bitmap. A tint must be opaque; transparency comes from the drawable
+  (`widget_circle_soft`).
+* While the app is closed the service saves the session itself (`saveSession`), or the next start would go back
+  to the track that was playing when the app was closed.
 
 ### Ratings, saved session
 

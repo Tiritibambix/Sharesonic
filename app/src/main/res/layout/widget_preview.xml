@@ -1,47 +1,172 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    Static preview shown in the launcher's "add widget" chooser. Real rendering
-    happens via Glance in provideGlance; this layout is only picked up by
-    launchers that don't yet support Glance previews at chooser time.
--->
+<!-- What the widget picker shows (Android 12 and later): the usual size, in the default
+     theme. SharesonicWidget.kt draws the real one. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:padding="12dp"
-    android:background="?android:attr/colorBackground">
-
-    <ImageView
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:src="@drawable/ic_widget_music"
-        android:contentDescription="@null"
-        android:background="@android:color/darker_gray" />
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/widget_bg">
 
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginStart="12dp"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <ImageView
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:padding="22dp"
+            android:background="@drawable/widget_tile"
+            android:src="@drawable/ic_widget_music"
+            android:tint="#8B5CF6"
+            android:contentDescription="@null" />
+
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textStyle="bold"
-            android:textSize="14sp"
-            android:textColor="?android:attr/textColorPrimary" />
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/widget_description"
-            android:textSize="12sp"
-            android:textColor="?android:attr/textColorSecondary" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="@string/app_name"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="#EEEEFF" />
 
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="19dp"
+                    android:scaleType="fitStart"
+                    android:src="@drawable/ic_widget_star_filled"
+                    android:tint="#8B5CF6"
+                    android:contentDescription="@null" />
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="19dp"
+                    android:scaleType="fitStart"
+                    android:src="@drawable/ic_widget_star_filled"
+                    android:tint="#8B5CF6"
+                    android:contentDescription="@null" />
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="19dp"
+                    android:scaleType="fitStart"
+                    android:src="@drawable/ic_widget_star_filled"
+                    android:tint="#8B5CF6"
+                    android:contentDescription="@null" />
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="19dp"
+                    android:scaleType="fitStart"
+                    android:src="@drawable/ic_widget_star_filled"
+                    android:tint="#8B5CF6"
+                    android:contentDescription="@null" />
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="19dp"
+                    android:scaleType="fitStart"
+                    android:src="@drawable/ic_widget_star_outline"
+                    android:tint="#B9BDD1"
+                    android:contentDescription="@null" />
+
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:background="@drawable/widget_circle_strong"
+            android:backgroundTint="#8B5CF6"
+            android:src="@drawable/ic_widget_autodj"
+            android:tint="#8B5CF6"
+            android:contentDescription="@null" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:background="@drawable/widget_circle_soft"
+            android:backgroundTint="#EEEEFF"
+            android:src="@drawable/ic_widget_prev"
+            android:tint="#EEEEFF"
+            android:contentDescription="@null" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:padding="12dp"
+            android:background="@drawable/widget_circle"
+            android:backgroundTint="#8B5CF6"
+            android:src="@drawable/ic_widget_play"
+            android:tint="#0D0B1A"
+            android:contentDescription="@null" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:background="@drawable/widget_circle_soft"
+            android:backgroundTint="#EEEEFF"
+            android:src="@drawable/ic_widget_next"
+            android:tint="#EEEEFF"
+            android:contentDescription="@null" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:padding="10dp"
+            android:background="@drawable/widget_circle_soft"
+            android:backgroundTint="#EEEEFF"
+            android:src="@drawable/ic_widget_repeat"
+            android:tint="#B9BDD1"
+            android:contentDescription="@null" />
+
+    </LinearLayout>
 </LinearLayout>

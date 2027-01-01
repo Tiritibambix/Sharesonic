@@ -1,5 +1,6 @@
 package com.tiritibambix.sharesonic.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -281,13 +282,9 @@ fun AppTheme.defaultPrimary(): Color = when (this) {
     AppTheme.LEGACY          -> LegacyColorScheme.primary
 }
 
-@Composable
-fun SharesonicTheme(
-    appTheme: AppTheme = AppTheme.VELVET,
-    accent: Color? = null,
-    content: @Composable () -> Unit
-) {
-    val baseScheme = when (appTheme) {
+/** The theme's colours, with [accent] as its primary unless null. */
+fun AppTheme.colorScheme(accent: Color? = null): ColorScheme {
+    val base = when (this) {
         AppTheme.VELVET          -> VelvetColorScheme
         AppTheme.DARK            -> DarkAppColorScheme
         AppTheme.LIGHT           -> LightAppColorScheme
@@ -297,18 +294,27 @@ fun SharesonicTheme(
     }
     // User-picked accent (theme's primary override). See AccentOverride.kt for
     // the derivation of onPrimary / surfaceTint / inversePrimary from `accent`.
-    val colorScheme = if (accent != null) baseScheme.withAccent(accent) else baseScheme
-    val inks = when (appTheme) {
-        AppTheme.VELVET          -> VelvetInks
-        AppTheme.DARK            -> DarkInks
-        AppTheme.LIGHT           -> LightInks
-        AppTheme.HIGH_CONTRAST   -> HighContrastInks
-        AppTheme.COLORBLIND_SAFE -> ColorblindInks
-        AppTheme.LEGACY          -> LegacyInks
-    }
-    CompositionLocalProvider(LocalSharesonicInks provides inks) {
+    return if (accent != null) base.withAccent(accent) else base
+}
+
+fun AppTheme.inks(): SharesonicInks = when (this) {
+    AppTheme.VELVET          -> VelvetInks
+    AppTheme.DARK            -> DarkInks
+    AppTheme.LIGHT           -> LightInks
+    AppTheme.HIGH_CONTRAST   -> HighContrastInks
+    AppTheme.COLORBLIND_SAFE -> ColorblindInks
+    AppTheme.LEGACY          -> LegacyInks
+}
+
+@Composable
+fun SharesonicTheme(
+    appTheme: AppTheme = AppTheme.VELVET,
+    accent: Color? = null,
+    content: @Composable () -> Unit
+) {
+    CompositionLocalProvider(LocalSharesonicInks provides appTheme.inks()) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = appTheme.colorScheme(accent),
             typography  = Typography,
             content     = content
         )

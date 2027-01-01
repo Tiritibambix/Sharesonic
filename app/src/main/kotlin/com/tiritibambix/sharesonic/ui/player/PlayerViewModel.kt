@@ -42,14 +42,12 @@ import com.tiritibambix.sharesonic.playback.PlaybackService
 import com.tiritibambix.sharesonic.playback.PlayContext
 import com.tiritibambix.sharesonic.playback.PlayerUi
 import com.tiritibambix.sharesonic.playback.QueueSongs
+import com.tiritibambix.sharesonic.playback.nextRepeatMode
 import com.tiritibambix.sharesonic.playback.togglePlayPause
 import com.tiritibambix.sharesonic.ui.common.CoverFinder
 import com.tiritibambix.sharesonic.ui.common.thumbnailUrl
 import com.tiritibambix.sharesonic.utils.UserMessages
-import com.tiritibambix.sharesonic.widget.WidgetSnapshot
-import com.tiritibambix.sharesonic.widget.cacheWidgetCover
-import com.tiritibambix.sharesonic.widget.deleteWidgetCover
-import com.tiritibambix.sharesonic.widget.pushWidgetState
+
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -58,9 +56,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
+
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -211,8 +208,6 @@ class PlayerViewModel(
      *  known: if it was already past 50 %, that session scrobbled it. */
     private var resumedSongId: String? = null
 
-    /** Cover URL last cached for the widget — only re-download when it changes. */
-    private var lastWidgetCoverUrl: String? = null
 
     // ── Resume-where-you-left-off ─────────────────────────────────────────────
     private val playbackStore = PlaybackStateStore(context)
@@ -365,49 +360,7 @@ class PlayerViewModel(
                     prefetchedFor = null
                     prefetchBackstopFor = null
                 }
-                // The _state.copy(autoDjEnabled = enabled) above will re-emit
-                // through the throttled snapshot collector below — no need to
-                // publish here explicitly.
             }
-        }
-        // Push the widget's Glance state only when a widget-relevant field
-        // actually changes. The map + distinctUntilChanged keeps the 500 ms
-        // position-polling loop from re-pushing (which visibly slowed the app).
-        viewModelScope.launch {
-            _state
-                .map { s ->
-                    val song = s.currentSong
-                    WidgetSnapshot(
-                        title         = song?.title ?: song?.name,
-                        artist        = song?.artist,
-                        filepath      = song?.id?.takeUnless { it.isSubsonicNumericId() },
-                        coverArtUrl   = s.coverArtUrl,
-                        isPlaying     = s.isPlaying,
-                        rating        = (song?.rating ?: 0) / 2,
-                        autoDjEnabled = s.autoDjEnabled,
-                    )
-                }
-                .distinctUntilChanged()
-                .collect { snap ->
-                    val coverChanged = snap.coverArtUrl != lastWidgetCoverUrl
-                    // Drop the stale artwork BEFORE the push so the new track
-                    // never briefly shows the previous cover.
-                    if (coverChanged) {
-                        lastWidgetCoverUrl = snap.coverArtUrl
-                        deleteWidgetCover(context)
-                    }
-                    // Push text/buttons first — instant, no network in this path.
-                    pushWidgetState(context, snap)
-                    if (coverChanged) {
-                        // Download OFF the render path, then bump coverVersion so
-                        // the composition re-decodes the new file. Without the
-                        // bump the snapshot would be identical and the dedup in
-                        // pushWidgetState would (correctly) skip the update.
-                        cacheWidgetCover(context, snap.coverArtUrl)
-                        val version = System.currentTimeMillis()
-                        pushWidgetState(context) { it.copy(coverVersion = version) }
-                    }
-                }
         }
         restoreSavedPlayback()
         startPositionPolling()
@@ -1191,11 +1144,7 @@ class PlayerViewModel(
     fun cycleRepeat() {
         viewModelScope.launch {
             val ctrl = controllerDeferred.await()
-            ctrl.repeatMode = when (ctrl.repeatMode) {
-                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                else -> Player.REPEAT_MODE_OFF
-            }
+            ctrl.repeatMode = nextRepeatMode(ctrl.repeatMode)
         }
     }
 

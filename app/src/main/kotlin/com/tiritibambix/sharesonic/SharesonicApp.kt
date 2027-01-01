@@ -7,6 +7,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.ui.common.coverImageLoader
+import com.tiritibambix.sharesonic.widget.syncWidgets
 
 /**
  * Installs a process-wide uncaught-exception handler so a hard-to-reproduce crash
@@ -34,6 +35,8 @@ class SharesonicApp : Application(), ImageLoaderFactory {
             previous?.uncaughtException(thread, throwable)
         }
         VelvetSession.init(this)
+        // Nothing is playing in a process that just started, whatever the widget was showing.
+        syncWidgets(this)
     }
 
     /** The loader behind every AsyncImage / `context.imageLoader`. */
