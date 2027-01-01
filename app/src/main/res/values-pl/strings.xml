@@ -453,4 +453,8 @@
     <string name="home_mix_because">Bo słuchasz: %1$s</string>
     <string name="home_mix_play">Odtwórz ten miks</string>
     <string name="home_mix_empty">Ten miks nie jest już dostępny.</string>
+
+    <string name="share_failed">Nie udało się utworzyć linku</string>
+    <string name="links_revoke_failed">Nie udało się unieważnić linku</string>
+    <string name="rating_failed">Nie udało się zapisać oceny</string>
 </resources>

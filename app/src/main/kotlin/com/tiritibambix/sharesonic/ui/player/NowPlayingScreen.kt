@@ -176,6 +176,20 @@ fun NowPlayingScreen(
     // dialog (blur + black scrim), so the two overlays feel visually related.
     var showCoverZoom by remember { mutableStateOf(false) }
 
+    // The next track may have no cover, or nothing may play any more: the overlay is gone
+    // then, and would leave the page blurred for nothing, or pop up again later.
+    LaunchedEffect(state.coverArtUrl == null) {
+        if (state.coverArtUrl == null) showCoverZoom = false
+    }
+    LaunchedEffect(state.currentSong == null) {
+        if (state.currentSong == null) {
+            showFileInfoDialog = false
+            showLyricsSheet = false
+            showMoreSheet = false
+            showShareExpiryDialog = false
+        }
+    }
+
     LaunchedEffect(state.shareUrl) {
         state.shareUrl?.let { url ->
             onShareCreated(url)
@@ -1301,11 +1315,6 @@ private fun NowPlayingActions(
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.player_playlist))
                 }
-            }
-
-            state.shareError?.let {
-                Text(it, color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall)
             }
 
             // Playback error (stream failed)

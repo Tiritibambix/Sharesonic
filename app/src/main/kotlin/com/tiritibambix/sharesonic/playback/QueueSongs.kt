@@ -2,6 +2,8 @@ package com.tiritibambix.sharesonic.playback
 
 import androidx.media3.common.MediaItem
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -26,6 +28,16 @@ object QueueSongs {
         songs.remove(song.id)   // re-insert last: the eldest entry is the one evicted
         songs[song.id] = song
         if (songs.size > MAX) songs.remove(songs.keys.first())
+    }
+
+    private val _ratings = MutableSharedFlow<Pair<String, Int?>>(extraBufferCapacity = 16)
+    /** Song id to its new rating (0-10, null = none), whoever changed it. */
+    val ratings: SharedFlow<Pair<String, Int?>> = _ratings
+
+    /** [id] was rated, from the app or from the widget: the other one has to follow. */
+    fun setRating(id: String, rating: Int?) {
+        synchronized(this) { songs[id]?.let { songs[id] = it.copy(rating = rating) } }
+        _ratings.tryEmit(id to rating)
     }
 
     @Synchronized

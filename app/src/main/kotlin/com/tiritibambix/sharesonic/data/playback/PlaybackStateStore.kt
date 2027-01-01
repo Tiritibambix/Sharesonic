@@ -6,8 +6,12 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Last playback position, persisted so the app can resume where the user left
@@ -40,29 +44,46 @@ class PlaybackStateStore(private val context: Context) {
      * current index — enough to resume meaningfully without writing a megabyte
      * of JSON for a 5000-track shuffle.
      */
-    suspend fun save(state: SavedPlayback) = withContext(Dispatchers.IO) {
-        runCatching {
-            val trimmed = trim(state)
-            file().writeText(gson.toJson(trimmed))
-        }.onFailure { Log.w(TAG, "Failed to save playback state", it) }
-        Unit
+    suspend fun save(state: SavedPlayback) = write { file ->
+        // Written aside then swapped in, so that a process killed meanwhile leaves the
+        // previous session rather than half a file.
+        val temp = File(context.filesDir, "$FILE_NAME.tmp")
+        temp.writeText(gson.toJson(trim(state)))
+        if (!temp.renameTo(file)) throw IOException("could not replace ${file.name}")
     }
 
     /** Load the saved state, or null when nothing was stored / it's unreadable. */
     suspend fun load(): SavedPlayback? = withContext(Dispatchers.IO) {
-        val f = file()
-        if (!f.exists()) return@withContext null
-        runCatching {
-            val type = object : TypeToken<SavedPlayback>() {}.type
-            gson.fromJson<SavedPlayback>(f.readText(), type)
-                ?.takeIf { it.queue.isNotEmpty() }
-        }.getOrNull()
+        mutex.withLock {
+            val f = file()
+            if (!f.exists()) return@withLock null
+            runCatching {
+                val type = object : TypeToken<SavedPlayback>() {}.type
+                gson.fromJson<SavedPlayback>(f.readText(), type)
+                    ?.takeIf { it.queue.isNotEmpty() }
+            }.getOrNull()
+        }
     }
 
     /** Forget the saved position (e.g. the queue was cleared). */
-    suspend fun clear() = withContext(Dispatchers.IO) {
-        runCatching { file().delete() }
-        Unit
+    suspend fun clear() = write { file -> file.delete() }
+
+    /**
+     * Run [change] on the file, one at a time and in the order of the calls: background
+     * threads could otherwise finish an older save after a newer one, or bring back a
+     * queue that was just cleared.
+     */
+    private suspend fun write(change: (File) -> Unit) {
+        val order = calls.incrementAndGet()
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                if (order > lastDone) {
+                    lastDone = order
+                    runCatching { change(file()) }
+                        .onFailure { Log.w(TAG, "Failed to save playback state", it) }
+                }
+            }
+        }
     }
 
     /**
@@ -89,5 +110,11 @@ class PlaybackStateStore(private val context: Context) {
         const val FILE_NAME = "playback_state.json"
         /** Cap on persisted queue length — a resume window, not the whole shuffle. */
         const val MAX_QUEUE = 300
+
+        // Process-wide: the app, the service and the widget each have their own instance.
+        val mutex = Mutex()
+        val calls = AtomicLong()
+        /** Number of the latest call applied. Only used under [mutex]. */
+        var lastDone = 0L
     }
 }

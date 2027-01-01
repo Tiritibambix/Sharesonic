@@ -462,4 +462,8 @@
     <string name="home_mix_because">Parce que vous écoutez %1$s</string>
     <string name="home_mix_play">Écouter ce mix</string>
     <string name="home_mix_empty">Ce mix n\'est plus disponible.</string>
+
+    <string name="share_failed">Impossible de créer le lien</string>
+    <string name="links_revoke_failed">Impossible de révoquer le lien</string>
+    <string name="rating_failed">Impossible d\'enregistrer la note</string>
 </resources>

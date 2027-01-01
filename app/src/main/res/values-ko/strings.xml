@@ -438,4 +438,8 @@
     <string name="home_mix_because">%1$s을(를) 듣는 당신에게</string>
     <string name="home_mix_play">이 믹스 재생</string>
     <string name="home_mix_empty">이 믹스는 더 이상 사용할 수 없습니다.</string>
+
+    <string name="share_failed">링크를 만들 수 없습니다</string>
+    <string name="links_revoke_failed">링크를 취소할 수 없습니다</string>
+    <string name="rating_failed">평점을 저장할 수 없습니다</string>
 </resources>

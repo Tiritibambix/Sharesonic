@@ -443,4 +443,8 @@
     <string name="home_mix_because">Perché ascolti %1$s</string>
     <string name="home_mix_play">Riproduci questo mix</string>
     <string name="home_mix_empty">Questo mix non è più disponibile.</string>
+
+    <string name="share_failed">Impossibile creare il link</string>
+    <string name="links_revoke_failed">Impossibile revocare il link</string>
+    <string name="rating_failed">Impossibile salvare la valutazione</string>
 </resources>

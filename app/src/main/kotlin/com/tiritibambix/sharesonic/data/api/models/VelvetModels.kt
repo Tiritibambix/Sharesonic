@@ -151,8 +151,9 @@ data class VelvetInnerMetadata(
      *  (underscore) never matched, so the key silently stayed null — it never showed
      *  in the UI and Auto-DJ harmonic mixing had no anchor key. */
     @SerializedName("musical-key") val musicalKey: String? = null,
-    /** Genre tags. */
-    val genres: List<String>? = null,
+    /** The song's genre tag, one text that can name several ("Soul, Funk"). The server has
+     *  no list of genres: reading one left every song without a genre. */
+    val genre: String? = null,
     /** Genre family (electronic / disco / soft / ambient / hard / other) the
      *  server attaches to Auto-DJ candidates once an admin has approved
      *  genre-family rules. Absent otherwise — Auto-DJ then derives the family
@@ -176,7 +177,10 @@ data class VelvetInnerMetadata(
     @SerializedName("play-count") val playCount: Int? = null,
     /** When this user last played it, in ms. Same lists. */
     @SerializedName("last-played") val lastPlayed: Double? = null
-)
+) {
+    /** [genre] as the one-item list [EntryDto.genres] holds, null without a tag. */
+    val genres: List<String>? get() = genre?.takeIf { it.isNotBlank() }?.let(::listOf)
+}
 
 // ── Native share ───────────────────────────────────────────────────────────────
 
@@ -428,18 +432,8 @@ data class NativePlaylist(
 data class NativePlaylistEntry(
     val id: Int = 0,
     val filepath: String = "",
-    val metadata: NativePlaylistEntryMetadata? = null
-)
-
-/** Audio metadata returned alongside each entry in the playlist load response. */
-data class NativePlaylistEntryMetadata(
-    val filepath: String? = null,
-    val title: String? = null,
-    val artist: String? = null,
-    val album: String? = null,
-    @SerializedName("album-art") val albumArt: String? = null,
-    /** Duration in seconds (may be fractional). */
-    val duration: Double? = null
+    /** The same as everywhere else, empty for a file the server hasn't indexed. */
+    val metadata: VelvetInnerMetadata? = null
 )
 
 /** Body for POST /api/v1/playlist/load — fetch the full song list for one playlist. */

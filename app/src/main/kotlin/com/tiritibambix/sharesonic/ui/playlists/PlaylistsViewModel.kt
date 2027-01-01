@@ -13,8 +13,10 @@ import com.tiritibambix.sharesonic.data.api.models.NativePlaylist
 import com.tiritibambix.sharesonic.data.api.models.SmartPlaylist
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.utils.UserMessages
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -48,6 +50,10 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
     private val _shareState = MutableStateFlow<PlaylistShareState>(PlaylistShareState.Idle)
     val shareState: StateFlow<PlaylistShareState> = _shareState
 
+    /** The load in progress. A newer one replaces it: finishing late, it would put back a
+     *  playlist deleted since. */
+    private var loadJob: Job? = null
+
     init { load() }
 
     /**
@@ -60,7 +66,8 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
     }
 
     fun load(silent: Boolean = false) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             if (!silent) _state.update { PlaylistsState.Loading }
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) {
@@ -72,14 +79,18 @@ class PlaylistsViewModel(private val settingsRepo: SettingsRepository) : ViewMod
                 return@launch
             }
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            when (val r = repo.getPlaylists(token)) {
-                is Result.Error -> if (!silent) _state.update { PlaylistsState.Error(r.message) }
+            val r = repo.getPlaylists(token)
+            // The repository turns a cancellation into an ordinary error.
+            ensureActive()
+            when (r) {
+                is Result.Error -> if (_state.value !is PlaylistsState.Ready) _state.update { PlaylistsState.Error(r.message) }
                 is Result.Success -> {
                     val before = _state.value as? PlaylistsState.Ready
                     val smart = when (val s = repo.getSmartPlaylists(token)) {
                         is Result.Success -> s.data
                         is Result.Error -> before?.smart.orEmpty()
                     }
+                    ensureActive()
                     // Show list immediately with whatever getall returns
                     _state.update { PlaylistsState.Ready(r.data, smart, before?.smartCounts.orEmpty()) }
                     val counting = smart.map { playlist ->

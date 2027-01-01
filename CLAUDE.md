@@ -82,7 +82,7 @@ The goal is an app that does a handful of things well:
 6. **Mini player / Player panel** — `PlayerPanel.kt` is a unified overlay drawn on top of the nav host: at `t=0` it shows a persistent mini bar (thumbnail, title/artist, skip/play-pause, Auto-DJ toggle, live progress strip); dragging up (or tapping) expands it to the full Now Playing screen at `t=1`. The mini bar fades out by `t=0.4`, the full sheet fades in from `t=0.1`. Snap threshold 50%, velocity 300 dp/s. No grab handle pill — the drag gesture is on the whole sheet and the back arrow handles dismissal. The Now Playing ⇆ Queue `PagerState` is owned here (not in `NowPlayingScreen`) so the single `BackHandler` is **hierarchical**: from the Queue page, both system Back and the top-bar back arrow step back to Now Playing first; only from Now Playing does Back collapse the whole panel. **Dragging the bar sideways changes track** on phone (`Modifier.trackSwipe`, shared with the large cover; only the thumbnail and titles move). **A long press on the Auto-DJ button** (bar, top bar, TV page) opens `AutoDjQuickSheet` (`ui/autodj/`): on/off, similar artists, tempo, key, minimum rating, crossfade, and a link to the full settings. It is hosted by `PlayerPanel`, so there is only one
 7. **Playlists** — list of playlists with real track counts; long-press (or `⋮` on TV) opens a `DropdownMenu` with **Rename / Share / Delete**. Create / rename / delete open frosted-glass modals (`FrostedTextPromptDialog` + `FrostedConfirmDialog`) with the Scaffold blurring behind them; Share reuses the `FrostedShareExpiryDialog` and pipes into the same `ShareConfirm` route as folder / queue shares (`VelvetRepository.sharePlaylist` loads entries → delegates to `shareFilepaths`)
    **Automatic playlists** come first in the list, with a sparkle icon and their rules as subtitle; `+` offers a plain or an automatic one (`NewPlaylistMenu`), and their menu has **Edit rules** in place of Rename. `SmartPlaylistEditScreen` holds the rules, with the number of matching songs following each change; genres are picked in a searchable list with "select all" for what the search found ("reggae" also finds Roots Reggae). Rules only the web player can set (starred, libraries, minimum play count) are kept as they are. The songs show in `ui/search/SongListScreen.kt`, the list shared with the artist pages
-8. **Playlist detail** — track list; two regular `FloatingActionButton`s (Play All + Shuffle, matching FolderBrowser's FABs in lists of folders); swipe to remove on phone (`✕` button on TV); **drag-to-reorder on phone** — a `DragHandle` icon per row responds to `detectDragGesturesAfterLongPress`, the dragged row lifts on `zIndex(1f)` + `graphicsLayer.translationY` and follows the finger, entries are swapped in the ViewModel whenever the drag centre crosses a neighbour with an offset-compensation step so the follow stays smooth; **TV keeps a compact `↑` / `↓` arrow pair** per row (no drag on a remote). The `LazyListState` and drag state are hoisted at the screen composable so they survive Loading↔Ready transitions, and `PlaylistDetailViewModel.load()` skips the Loading transition when we already have data (both prevent the "flash to top" on reorder commit). Rename and Add songs open frosted-glass modals (`FrostedTextPromptDialog` for rename; a bespoke `FrostedCard` with search field + result list for add-songs) with the Scaffold blurring behind them. Backing methods: `moveEntry(from, to)` / `commitReorder()` / `reorderPlaylist(token, name, filepaths)` (single atomic `savePlaylist` call). Adding or removing a song is a single `add-song` / `remove-song` call, never followed by a load + `save`: rewriting the list loses a song when two adds overlap and changes every entry ID
+8. **Playlist detail** — track list; two regular `FloatingActionButton`s (Play All + Shuffle, matching FolderBrowser's FABs in lists of folders); swipe to remove on phone (`✕` button on TV); **drag-to-reorder on phone** — a `DragHandle` icon per row responds to `detectDragGesturesAfterLongPress`, the dragged row lifts on `zIndex(1f)` + `graphicsLayer.translationY` and follows the finger, entries are swapped in the ViewModel whenever the drag centre crosses a neighbour with an offset-compensation step so the follow stays smooth; **TV keeps a compact `↑` / `↓` arrow pair** per row (no drag on a remote). The `LazyListState` and drag state are hoisted at the screen composable so they survive Loading↔Ready transitions, and `PlaylistDetailViewModel.load()` skips the Loading transition when we already have data (both prevent the "flash to top" on reorder commit). Rename and Add songs open frosted-glass modals (`FrostedTextPromptDialog` for rename; a bespoke `FrostedCard` with search field + result list for add-songs) with the Scaffold blurring behind them. Backing methods: `moveEntry(from, to)` / `commitReorder()` / `reorderPlaylist(token, name, filepaths)` (single atomic `savePlaylist` call). Adding or removing a song is a single `add-song` / `remove-song` call, never followed by a load + `save`: rewriting the list loses a song when two adds overlap and changes every entry ID. Every change shows at once and goes through `PlaylistDetailViewModel.submit`, which sends them one at a time, even if the screen is closed, and reads the list again after the last one. The entry IDs on screen are wrong between a `save` and that reading (`idsOutdated`): a removal then saves the whole list instead
 9. **Search** — pill-shaped Material You search field living in the screen body (not the `TopAppBar` title slot, which clipped it); auto-focuses on entry. A **category chip row** (All · Songs · Folders · Artists · Albums, with counts), mirroring the Velvet webapp's search tabs, filters the results; it only appears when 2+ categories matched, and the choice lives in `SearchViewModel.tab` so it survives an artist drill-down. Filename-only matches (`files`) are folded into Songs, de-duplicated, like the webapp. Results (from the native `/api/v1/db/search`) are grouped into four sections, mirroring the Velvet webapp: **Folders** (real on-disk folders whose name matched — tapping navigates straight to the server-provided `browse_path`, no path guessing), **Artists**, **Albums** and **Songs**. Tapping an **Artist** opens a track list of that artist's own songs (via `artist-folder-songs`, matched on the exact tag incl. featuring/variant spellings) — like the webapp's artist profile — rather than trying to resolve the artist to a single folder. Tapping an **Album** navigates to its folder; tapping a **Song** plays it. Song rows (both in the main search results and in `ArtistResultsScreen`) also support the same **add-to-queue / add-to-playlist** flow as the folder browser: swipe on phone (left → queue, right → context menu) or `⋮` on TV opens the shared `FrostedSongContextMenu` (Play / Play next / Add to queue / Add to playlist), and add-to-playlist reuses `FrostedPlaylistPicker`. Every row has a picture: what search returns without one is looked up while it shows by `CoverFinder` (see [On-demand art](#on-demand-art))
 10. **Share confirmation** — shows the generated link with a copy + send button
 11. **Track info dialog** — opened from the ⋮ More sheet, rendered as a solid `Surface` (rounded 20 dp, theme `surface` colour, primary-tinted border) over a frosted-glass backdrop (`Modifier.blur(18.dp)` on the Scaffold when open, dark scrim between). Key/value metadata grid (title, artist, album, year, track, genres, BPM, key, duration, format, live bitrate, sample rate, channels, rating) with the full file path in a monospace card — selectable — at the bottom. Missing fields (typical of songs queued from search) are fetched fresh from `/api/v1/db/metadata` when the dialog opens
@@ -105,6 +105,10 @@ The goal is an app that does a handful of things well:
 ## Navigation
 
 Compose Navigation. Path arguments (playlist name, folder name, artist name) are **percent-encoded via `android.net.Uri.encode`** in `Screen.urlEncode`, NOT `java.net.URLEncoder`. URLEncoder is form-encoding (space → `+`, `+` → `%2B`), and Nav Compose runs `Uri.decode` on the extracted argument itself — running an additional `URLDecoder.decode` on top would turn every literal `+` in a name into a space (a real bug: a playlist named `Luana 3***+` was received as `Luana 3*** `, breaking every subsequent `/playlist/load`). Screen composables must therefore consume the argument as-is from the bundle, no second decode step.
+
+Buttons of a screen navigate with `navController.open(backStackEntry, route)` and `navController.back(backStackEntry)`
+(`AppNavGraph.kt`), which do nothing once that screen is no longer in front: it still takes taps while it slides out,
+so a double tap opened a page twice or went back past Home to an empty screen.
 
 ## Android TV adaptations
 
@@ -545,7 +549,7 @@ Content-Type: application/json
 
 { "filepath": "library/Artist/Album/track.mp3" }
 
-→ { "filepath": "...", "metadata": { bpm, "musical-key", genres, year, track, artist, album, ... }, "rg": {...} }
+→ { "filepath": "...", "metadata": { bpm, "musical-key", genre, year, track, artist, album, ... }, "rg": {...} }
 ```
 
 Full server-side metadata for one track. Sharesonic calls this when the Now Playing
@@ -558,7 +562,10 @@ dialog would be blank for search results while showing the values for browse/shu
 not `"musical_key"` (underscore). The Kotlin `VelvetInnerMetadata` model uses
 `@SerializedName("musical-key")` accordingly — a previous underscore version silently
 deserialised to null, hiding the key everywhere and starving Auto-DJ harmonic mixing
-of its anchor key. This was a real bug.
+of its anchor key. This was a real bug. Likewise the tag is **`genre`**, one string that can
+name several ("Soul, Funk"): reading a `genres` list left every song without a genre, so
+Auto-DJ never scored or filtered on it. `VelvetInnerMetadata.genres` derives the list
+`EntryDto.genres` holds.
 
 ### Lyrics
 
@@ -761,6 +768,13 @@ service with `startFromWidget`; the service restores the session saved by
 `PlaybackStateStore`, runs the command and plays. It must call `startForeground` right away
 (`showStartingNotification`), before loading anything. While the app is closed the service
 also publishes the track title, rating and cover to the widget (`publishTrack`).
+
+### Ratings, saved session
+
+* A rating can come from the app or the widget: both call `QueueSongs.setRating`, whose `ratings` flow
+  keeps the other one up to date.
+* The app, the service and the widget all write the saved session: `PlaybackStateStore` runs the writes in
+  the order of the calls and replaces the file in one go.
 
 ### Telling the user about a failure
 

@@ -50,9 +50,11 @@ import com.tiritibambix.sharesonic.widget.cacheWidgetCover
 import com.tiritibambix.sharesonic.widget.deleteWidgetCover
 import com.tiritibambix.sharesonic.widget.pushWidgetState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,6 +62,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A queue this user left on another device, newer than anything stored here.
@@ -87,7 +91,6 @@ data class PlayerState(
     val durationMs: Long = 0L,
     val shareUrl: String? = null,
     val shareLoading: Boolean = false,
-    val shareError: String? = null,
     val playbackError: String? = null,
     /** True while Auto-DJ is running — queue auto-extends as tracks are consumed. */
     val autoDjEnabled: Boolean = false,
@@ -276,7 +279,16 @@ class PlayerViewModel(
                             // without recomputing it here, the artwork (or lack of it)
                             // from the previous track stuck around indefinitely.
                             val coverUrl = cachedSettings?.let { coverArtUrl(it, song) }
-                            _state.update { it.copy(queueIndex = idx, currentSong = song, coverArtUrl = coverUrl) }
+                            // The position too: it is part of the resume point saved below.
+                            _state.update {
+                                it.copy(
+                                    queueIndex = idx,
+                                    currentSong = song,
+                                    coverArtUrl = coverUrl,
+                                    currentPositionMs = ctrl.currentPosition.coerceAtLeast(0L),
+                                    durationMs = ctrl.duration.takeIf { d -> d != C.TIME_UNSET && d > 0L } ?: 0L,
+                                )
+                            }
                             // Reset 50% threshold for new track and fire "now playing"
                             scrobbleFiredFor = null
                             // Repeated, the same track counts as a new listen.
@@ -328,6 +340,10 @@ class PlayerViewModel(
         // Keep vpaths in sync for Auto-DJ source-folder filtering
         viewModelScope.launch {
             settingsRepo.vpaths.collect { cachedVpaths = it }
+        }
+        // Ratings given from the widget
+        viewModelScope.launch {
+            QueueSongs.ratings.collect { (id, rating) -> showRating(id, rating) }
         }
         // Bridge the persistent Auto-DJ flag into PlayerState so the in-app UI
         // (Now Playing toggle, mini-bar toggle) stays live-synced with the
@@ -512,6 +528,12 @@ class PlayerViewModel(
             }
 
             val settings = settings()
+            // A song started while the saved session was loading: it stays.
+            if (ctrl.mediaItemCount > 0 || _state.value.queue.isNotEmpty()) {
+                restoreDone = true
+                savePlayback()
+                return@launch
+            }
             val index = saved.index.coerceIn(0, saved.queue.lastIndex)
             val song = saved.queue[index]
             _state.update {
@@ -578,17 +600,27 @@ class PlayerViewModel(
     fun acceptResumeOffer() {
         val offer = _state.value.resumeOffer ?: return
         _state.update { it.copy(resumeOffer = null) }
-        forgetOldQueue()
+        val before = _state.value
         viewModelScope.launch {
             val settings = settings()
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
             // One batched metadata call, so the handed-over queue carries artwork
             // and tags instead of bare filepaths.
-            val entries = repoFor(settings.serverUrl).entriesForFilepaths(token, offer.filepaths)
-            if (entries.isEmpty()) return@launch
+            val entries = VelvetSession.ensureToken(settings)
+                ?.let { repoFor(settings.serverUrl).entriesForFilepaths(it, offer.filepaths) }
+                .orEmpty()
+            if (entries.isEmpty()) {
+                UserMessages.show(R.string.stats_open_failed)
+                return@launch
+            }
             val index = offer.index.coerceIn(0, entries.lastIndex)
             val song = entries[index]
             val ctrl = controllerDeferred.await()
+            // The user started something here while this was loading: it stays.
+            val now = _state.value
+            if (now.currentSong?.id != before.currentSong?.id || (now.isPlaying && !before.isPlaying)) {
+                return@launch
+            }
+            forgetOldQueue()
             _state.update {
                 it.copy(
                     queue = entries,
@@ -733,21 +765,20 @@ class PlayerViewModel(
                         _state.update { it.copy(sleepRemainingMs = remaining) }
                     }
                 }
-                // Auto-DJ crossfade: fade the current track out in the last N seconds
+                // Auto-DJ crossfade: fade the current track out in the last N seconds.
+                // Not into the same track again.
+                val crossSec =
+                    if (_state.value.autoDjEnabled && _state.value.repeatMode != Player.REPEAT_MODE_ONE)
+                        autoDjSettings.crossfadeDurationSec
+                    else 0
+                if (crossSec > 0 && dur > crossSec * 1000L && pos >= dur - crossSec * 1000L) {
+                    ctrl.volume = ((dur - pos).toFloat() / (crossSec * 1000f)).coerceIn(0f, 1f)
+                } else if (ctrl.volume < 1f) {
+                    // Seeked back into the track, or Auto-DJ / the crossfade switched off
+                    // mid-fade: the rest would stay quiet.
+                    ctrl.volume = 1f
+                }
                 if (_state.value.autoDjEnabled) {
-                    val crossSec = autoDjSettings.crossfadeDurationSec
-                    // No fade into the same track again.
-                    val repeatsTrack = _state.value.repeatMode == Player.REPEAT_MODE_ONE
-                    if (crossSec > 0 && dur > crossSec * 1000L && !repeatsTrack) {
-                        val fadeStartMs = dur - crossSec * 1000L
-                        if (pos >= fadeStartMs) {
-                            val fadeProgress = ((dur - pos).toFloat() / (crossSec * 1000f))
-                                .coerceIn(0f, 1f)
-                            ctrl.volume = fadeProgress
-                        } else if (ctrl.volume < 1f) {
-                            ctrl.volume = 1f   // restore if user seeked back into the track
-                        }
-                    }
                     // Prefetch the next Auto-DJ pick as soon as the current track is
                     // the last queued one — Velvet's current timing. Firing ~2 s in
                     // (not at the transition instant, which used to stall the start)
@@ -933,15 +964,14 @@ class PlayerViewModel(
     fun addToQueue(song: EntryDto) {
         viewModelScope.launch {
             val settings = settings()
-            val currentQueue = _state.value.queue
-            if (currentQueue.isEmpty()) {
+            val ctrl = controllerDeferred.await()
+            if (_state.value.queue.isEmpty()) {
                 playSong(song)
                 return@launch
             }
-            val newQueue = currentQueue + song
-            _state.update { it.copy(queue = newQueue) }
-            val ctrl = controllerDeferred.await()
+            _state.update { it.copy(queue = it.queue + song) }
             ctrl.addMediaItem(mediaItem(settings, song))
+            savePlayback()
         }
     }
 
@@ -990,14 +1020,14 @@ class PlayerViewModel(
     private fun enqueueDjTrack(song: EntryDto) {
         viewModelScope.launch {
             val settings = settings()
-            val currentQueue = _state.value.queue
-            if (currentQueue.isEmpty() || !_state.value.autoDjEnabled) {
+            val ctrl = controllerDeferred.await()
+            if (_state.value.queue.isEmpty() || !_state.value.autoDjEnabled) {
                 djSkipPending = false
                 return@launch
             }
-            _state.update { it.copy(queue = currentQueue + song) }
-            val ctrl = controllerDeferred.await()
+            _state.update { it.copy(queue = it.queue + song) }
             ctrl.addMediaItem(mediaItem(settings, song))
+            savePlayback()
             if (djSkipPending) {
                 djSkipPending = false
                 val idx = _state.value.queue.lastIndex
@@ -1025,21 +1055,28 @@ class PlayerViewModel(
 
     // ── Playlist management ───────────────────────────────────────────────────
 
+    private var playlistsJob: Job? = null
+
     /**
-     * Load the user's playlists for the "Add to playlist" picker.
-     * Cached after first load; pass [forceRefresh] = true to bypass.
+     * Load the user's playlists for the "Add to playlist" picker. Asked again each time it
+     * opens, as playlists can be created, renamed or deleted elsewhere; the ones already
+     * known stay on screen meanwhile.
      */
-    fun loadPlaylists(forceRefresh: Boolean = false) {
-        if (!forceRefresh && _playlists.value.isNotEmpty()) return
-        viewModelScope.launch {
+    fun loadPlaylists() {
+        playlistsJob?.cancel()
+        playlistsJob = viewModelScope.launch {
             val settings = settings()
             if (!settings.isConfigured) return@launch
             val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            when (val r = velvet.getPlaylists(token)) {
+            val r = velvet.getPlaylists(token)
+            // The repository turns a cancellation into an ordinary error.
+            ensureActive()
+            when (r) {
                 is Result.Error -> {}
                 is Result.Success -> {
-                    _playlists.update { r.data }
+                    val counts = _playlists.value.associate { it.name to it.songCount }
+                    _playlists.update { r.data.map { it.copy(songCount = counts[it.name] ?: it.songCount) } }
                     // Refresh real song counts in parallel (getall count is denormalized)
                     val refreshed = r.data.map { playlist ->
                         async {
@@ -1085,19 +1122,21 @@ class PlayerViewModel(
                     .createPlaylistAndAddSong(it, playlistName, song.id)
             }
             if (result !is Result.Success) UserMessages.show(R.string.playlist_error_add, playlistName)
-            loadPlaylists(forceRefresh = true)
+            loadPlaylists()
         }
     }
 
     fun jumpTo(index: Int) {
-        val q = _state.value
-        if (index !in q.queue.indices) return
+        val song = _state.value.queue.getOrNull(index) ?: return
         viewModelScope.launch {
             val settings = settings()
-            val song = q.queue[index]
+            val ctrl = controllerDeferred.await()
+            if (_state.value.queue.getOrNull(index)?.id != song.id) return@launch // queue replaced
             val coverUrl = coverArtUrl(settings, song)
-            _state.update { it.copy(queueIndex = index, currentSong = song, coverArtUrl = coverUrl) }
-            controllerDeferred.await().seekTo(index, 0L)
+            _state.update {
+                it.copy(queueIndex = index, currentSong = song, coverArtUrl = coverUrl, currentPositionMs = 0L)
+            }
+            ctrl.seekTo(index, 0L)
         }
     }
 
@@ -1195,9 +1234,17 @@ class PlayerViewModel(
         if (controllerDeferred.isCompleted) controllerDeferred.getCompleted().currentPosition.coerceAtLeast(0L)
         else _state.value.currentPositionMs
 
+    private var seekSaveJob: Job? = null
+
     fun seekTo(positionMs: Long) {
         _state.update { it.copy(currentPositionMs = positionMs) }
         viewModelScope.launch { controllerDeferred.await().seekTo(positionMs) }
+        // The periodic save only runs while playing: a seek made on pause would be lost.
+        seekSaveJob?.cancel()
+        seekSaveJob = viewModelScope.launch {
+            delay(1_000)
+            if (!_state.value.isPlaying) savePlayback()
+        }
     }
 
     // ── Sleep timer ───────────────────────────────────────────────────────────
@@ -1253,7 +1300,7 @@ class PlayerViewModel(
      */
     fun shareCurrentSong(expiryDays: Int? = null) {
         val song = _state.value.currentSong ?: return
-        _state.update { it.copy(shareLoading = true, shareUrl = null, shareError = null) }
+        _state.update { it.copy(shareLoading = true, shareUrl = null) }
         viewModelScope.launch {
             val settings = settings()
             val shareUrl = if (song.id.isSubsonicNumericId()) {
@@ -1261,22 +1308,24 @@ class PlayerViewModel(
                 val api = SubsonicClient.build(settings.serverUrl, settings.username, settings.password)
                 when (val r = SubsonicRepository(api).createShare(song.id, expiryDays)) {
                     is Result.Success -> r.data.url
-                    is Result.Error   -> { _state.update { it.copy(shareLoading = false, shareError = r.message) }; return@launch }
+                    is Result.Error   -> { shareFailed(); return@launch }
                 }
             } else {
                 // Velvet native song — use filepath with native share endpoint
-                val token = VelvetSession.ensureToken(settings) ?: run {
-                    _state.update { it.copy(shareLoading = false, shareError = "Authentication failed") }
-                    return@launch
-                }
+                val token = VelvetSession.ensureToken(settings) ?: run { shareFailed(); return@launch }
                 val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
                 when (val r = velvet.share(token, song.id, expiryDays)) {
                     is Result.Success -> settings.serverUrl.trimEnd('/') + "/shared/${r.data}"
-                    is Result.Error   -> { _state.update { it.copy(shareLoading = false, shareError = r.message) }; return@launch }
+                    is Result.Error   -> { shareFailed(); return@launch }
                 }
             }
             _state.update { it.copy(shareLoading = false, shareUrl = shareUrl) }
         }
+    }
+
+    private fun shareFailed() {
+        _state.update { it.copy(shareLoading = false) }
+        UserMessages.show(R.string.share_failed)
     }
 
     /**
@@ -1290,23 +1339,20 @@ class PlayerViewModel(
     fun shareQueue(expiryDays: Int? = null) {
         val filepaths = _state.value.queue.map { it.id }.filterNot { it.isSubsonicNumericId() }
         if (filepaths.isEmpty()) {
-            _state.update { it.copy(shareError = "Nothing shareable in the queue") }
+            UserMessages.show(R.string.player_share_queue_empty)
             return
         }
-        _state.update { it.copy(shareLoading = true, shareUrl = null, shareError = null) }
+        _state.update { it.copy(shareLoading = true, shareUrl = null) }
         viewModelScope.launch {
             val settings = settings()
-            val token = VelvetSession.ensureToken(settings) ?: run {
-                _state.update { it.copy(shareLoading = false, shareError = "Authentication failed") }
-                return@launch
-            }
+            val token = VelvetSession.ensureToken(settings) ?: run { shareFailed(); return@launch }
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
             when (val r = velvet.shareQueue(token, filepaths, expiryDays)) {
                 is Result.Success -> {
                     val url = settings.serverUrl.trimEnd('/') + "/shared/${r.data}"
                     _state.update { it.copy(shareLoading = false, shareUrl = url) }
                 }
-                is Result.Error -> _state.update { it.copy(shareLoading = false, shareError = r.message) }
+                is Result.Error -> shareFailed()
             }
         }
     }
@@ -1329,7 +1375,7 @@ class PlayerViewModel(
                     .createPlaylistWithSongs(it, name.trim(), filepaths)
             }
             when {
-                result is Result.Success -> loadPlaylists(forceRefresh = true)
+                result is Result.Success -> loadPlaylists()
                 result is Result.Error && result.code == VelvetRepository.NAME_TAKEN ->
                     UserMessages.show(R.string.playlist_name_taken, name.trim())
                 else -> UserMessages.show(R.string.playlist_error_save_queue)
@@ -1361,37 +1407,45 @@ class PlayerViewModel(
         val newRatingNative = newStars.takeIf { it > 0 }?.times(2)
 
         // Optimistic update — reflect immediately in currentSong and the queue entry.
-        // EntryDto.rating always holds the native 0–10 value, so the UI's `/ 2` stays correct.
-        fun applyRating(s: EntryDto) = if (s.id == song.id) s.copy(rating = newRatingNative) else s
-        _state.update {
-            it.copy(
-                currentSong = it.currentSong?.let(::applyRating),
-                queue = it.queue.map(::applyRating)
-            )
-        }
-        QueueSongs.put(applyRating(song))
+        showRating(song.id, newRatingNative)
+        QueueSongs.setRating(song.id, newRatingNative)
 
         viewModelScope.launch {
-            val settings = settings()
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            // rateSong() expects the UI 0–5 scale and doubles it internally — pass `newStars`, not the native value.
-            val result = velvet.rateSong(token, song.id, newStars.takeIf { it > 0 })
-            if (result is Result.Error) {
-                // Revert on failure — keep state truthful to what the server holds.
-                fun revert(s: EntryDto) = if (s.id == song.id) s.copy(rating = song.rating) else s
-                _state.update {
-                    it.copy(
-                        currentSong = it.currentSong?.let(::revert),
-                        queue = it.queue.map(::revert)
-                    )
+            // One at a time: two quick taps could otherwise reach the server the wrong way
+            // round and leave it with the first one.
+            ratingCalls.withLock {
+                val settings = settings()
+                val result = VelvetSession.ensureToken(settings)?.let { token ->
+                    // rateSong() expects the UI 0–5 scale and doubles it internally — pass `newStars`, not the native value.
+                    VelvetRepository(VelvetClient.build(settings.serverUrl))
+                        .rateSong(token, song.id, newStars.takeIf { it > 0 })
                 }
-                QueueSongs.put(song)
+                // A cancelled call comes back as an ordinary error.
+                ensureActive()
+                if (result !is Result.Success) {
+                    UserMessages.show(R.string.rating_failed)
+                    // Keep state truthful to what the server holds, unless the song was
+                    // rated again since: that tap has its own call.
+                    val shown = _state.value.queue.firstOrNull { it.id == song.id }
+                    if (shown == null || shown.rating == newRatingNative) {
+                        showRating(song.id, song.rating)
+                        QueueSongs.setRating(song.id, song.rating)
+                    }
+                }
             }
         }
     }
 
-    fun clearShare() = _state.update { it.copy(shareUrl = null, shareError = null) }
+    private val ratingCalls = Mutex()
+
+    /** Put [rating] (native 0–10 scale, so the UI's `/ 2` stays correct) on song [id],
+     *  wherever it is in the queue. */
+    private fun showRating(id: String, rating: Int?) {
+        fun rated(s: EntryDto) = if (s.id == id && s.rating != rating) s.copy(rating = rating) else s
+        _state.update { it.copy(currentSong = it.currentSong?.let(::rated), queue = it.queue.map(::rated)) }
+    }
+
+    fun clearShare() = _state.update { it.copy(shareUrl = null) }
 
     fun clearPlaybackError() = _state.update { it.copy(playbackError = null) }
 
@@ -1551,12 +1605,6 @@ class PlayerViewModel(
     }
 
     /**
-     * Build the cover art URL for a song.
-     *
-     * - Subsonic cover art IDs start with "al-" / "ar-" or are numeric → Subsonic getCoverArt
-     * - Velvet native album art IDs are filenames (e.g. "abc123.jpg") → /album-art/<file>?token=<jwt>
-     */
-    /**
      * The one way to turn a song into a player item. Carries [MediaMetadata]
      * (title / artist / album / artwork) so the media notification and lock
      * screen can show the track. Items used to be built with `MediaItem.fromUri`
@@ -1584,6 +1632,12 @@ class PlayerViewModel(
     /** Cover URL of any queued song, or null when it has none (or settings aren't loaded yet). */
     fun coverUrl(song: EntryDto): String? = cachedSettings?.let { coverArtUrl(it, song) }
 
+    /**
+     * Build the cover art URL for a song.
+     *
+     * - Subsonic cover art IDs start with "al-" / "ar-" or are numeric → Subsonic getCoverArt
+     * - Velvet native album art IDs are filenames (e.g. "abc123.jpg") → /album-art/<file>?token=<jwt>
+     */
     private fun coverArtUrl(settings: ServerSettings, song: EntryDto): String? {
         val id = song.coverArt ?: return null
         val base = settings.serverUrl.trimEnd('/')

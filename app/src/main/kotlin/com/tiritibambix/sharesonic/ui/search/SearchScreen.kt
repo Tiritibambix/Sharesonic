@@ -54,6 +54,7 @@ import com.tiritibambix.sharesonic.utils.TvRowShape
 import com.tiritibambix.sharesonic.utils.rememberTvListFocus
 import com.tiritibambix.sharesonic.utils.tvFocusRing
 import com.tiritibambix.sharesonic.utils.tvTextFieldKeys
+import com.tiritibambix.sharesonic.utils.UserMessages
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -305,8 +306,8 @@ private fun SearchResults(
     val covers = playerViewModel.covers
     val foundCovers by covers.found.collectAsState()
     val artistPictures by covers.artists.collectAsState()
-    // TV: ignore repeated OK presses while an artist's tracks are loading (each
-    // press would otherwise open the artist screen once more).
+    // Ignore repeated presses while an artist's tracks are loading: each one would
+    // otherwise open the artist screen once more.
     var artistLoading by remember { mutableStateOf(false) }
     val totalCount = result.folder.size + result.song.size + result.album.size + result.artist.size
     if (totalCount == 0) {
@@ -430,8 +431,8 @@ private fun SearchResults(
                     shape = CircleShape,
                     tvFocusModifier = listFocus.itemModifier("artist_$idx"),
                     onClick = click@{
-                        if (isTV && artistLoading) return@click
-                        artistLoading = isTV
+                        if (artistLoading) return@click
+                        artistLoading = true
                         // Match the Velvet webapp's viewArtistProfile: tapping an artist
                         // shows that artist's own tracks (exact tag match via
                         // artist-folder-songs, including featuring/variant tags), never a
@@ -441,9 +442,13 @@ private fun SearchResults(
                         // listed directly and plays on tap.
                         coroutineScope.launch {
                             try {
-                                val songs = viewModel.fetchArtistSongsRaw(artist.name, artist.variants).orEmpty()
-                                viewModel.setArtistResults(songs)
-                                onOpenArtistResults(artist.name)
+                                val songs = viewModel.fetchArtistSongsRaw(artist.name, artist.variants)
+                                if (songs == null) {
+                                    UserMessages.show(R.string.stats_open_failed)
+                                } else {
+                                    viewModel.setArtistResults(songs)
+                                    onOpenArtistResults(artist.name)
+                                }
                             } finally {
                                 artistLoading = false
                             }

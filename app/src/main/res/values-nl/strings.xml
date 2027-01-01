@@ -443,4 +443,8 @@
     <string name="home_mix_because">Omdat je naar %1$s luistert</string>
     <string name="home_mix_play">Deze mix afspelen</string>
     <string name="home_mix_empty">Deze mix is niet meer beschikbaar.</string>
+
+    <string name="share_failed">Kan de link niet maken</string>
+    <string name="links_revoke_failed">Kan de link niet intrekken</string>
+    <string name="rating_failed">Kan de beoordeling niet opslaan</string>
 </resources>

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -77,6 +78,11 @@ class AutoDjOrchestrator(
     /** Available library vpaths for the source-folder filter. */
     private val getCachedVpaths: () -> List<String>,
 ) {
+    /**
+     * Guards every history below: [onTrackChanged] and [reset] change them on the main
+     * thread while a fetch reads and extends them on a background one.
+     */
+    private val lock = Any()
 
     /** Positional indices already returned this session — passed back to avoid repeats. */
     @Volatile
@@ -113,12 +119,15 @@ class AutoDjOrchestrator(
 
     /** Per-artist similar-artist cache (artist → response) so alternating
      *  artists don't re-hit the server on every fetch. Cleared by [reset]. */
-    private val similarCache = mutableMapOf<String, SimilarArtistsResponse>()
+    private val similarCache = ConcurrentHashMap<String, SimilarArtistsResponse>()
     /** Similar-artist data in effect for the current fetch. */
+    @Volatile
     private var similarArtists: List<String> = emptyList()
+    @Volatile
     private var variantRankMap: Map<String, Int> = emptyMap()
     /** Artist the list in [similarArtists] actually came from. Differs from the
      *  current artist when the list was kept after a miss (see [fetchNext]). */
+    @Volatile
     private var similarSource: String = ""
     private val _similarNames = MutableStateFlow<List<String>>(emptyList())
     /** Names of the similar artists steering the picks, closest first, for display. */
@@ -137,6 +146,10 @@ class AutoDjOrchestrator(
      * sized from [AutoDjSettings.artistCooldown] at fetch time.
      */
     fun onTrackChanged(track: EntryDto, cooldownSize: Int) {
+        synchronized(lock) { recordTrack(track) }
+    }
+
+    private fun recordTrack(track: EntryDto) {
         // A song this orchestrator queued is a DJ pick; anything else was started
         // by hand. Velvet re-seeds the session on a manual start so one deliberate
         // choice sets the direction instead of the anchors dragging the old one
@@ -148,27 +161,28 @@ class AutoDjOrchestrator(
             familyHistory.clear()
             lastPickFree = false
         }
-        val artist = track.artist?.takeIf { it.isNotBlank() } ?: return
-        pushArtistHistory(artist)
+        track.artist?.takeIf { it.isNotBlank() }?.let { pushArtistHistory(it) }
     }
 
     /** Drop all volatile state — called when Auto-DJ is toggled off. */
     fun reset() {
-        ignoreList = emptyList()
-        artistHistory.clear()
-        recentPaths.clear()
-        bpmHistory.clear()
-        yearHistory.clear()
-        lastPickFree = false
         cancelFetch()
+        ignoreList = emptyList()
+        synchronized(lock) {
+            artistHistory.clear()
+            recentPaths.clear()
+            bpmHistory.clear()
+            yearHistory.clear()
+            lastPickFree = false
+            seedFamily = null
+            familyHistory.clear()
+            genreHistory.clear()
+        }
         similarCache.clear()
         similarArtists = emptyList()
         variantRankMap = emptyMap()
         similarSource = ""
         _similarNames.value = emptyList()
-        seedFamily = null
-        familyHistory.clear()
-        genreHistory.clear()
     }
 
     private fun repoFor(url: String): VelvetRepository {
@@ -231,13 +245,15 @@ class AutoDjOrchestrator(
             ensureActive()
 
             // Update anchors + histories from the actual pick before enqueueing.
-            lastPickFree = pick.bpm == null
-            pick.bpm?.let { pushBpmHistory(it.roundToInt()) }
-            pick.year?.let { pushYearHistory(it) }
-            genreFamilyOf(pick)?.let { pushFamilyHistory(it) }
-            genreKey(pick)?.let { pushGenreHistory(it) }
-            pick.id.takeIf { it.isNotBlank() }?.let { rememberPath(it) }
-            pick.artist?.takeIf { it.isNotBlank() }?.let { pushArtistHistory(it) }
+            synchronized(lock) {
+                lastPickFree = pick.bpm == null
+                pick.bpm?.let { pushBpmHistory(it.roundToInt()) }
+                pick.year?.let { pushYearHistory(it) }
+                genreFamilyOf(pick)?.let { pushFamilyHistory(it) }
+                genreKey(pick)?.let { pushGenreHistory(it) }
+                pick.id.takeIf { it.isNotBlank() }?.let { rememberPath(it) }
+                pick.artist?.takeIf { it.isNotBlank() }?.let { pushArtistHistory(it) }
+            }
 
             // Hand the decision trace to the play-stats reporter: it rides along with
             // play-start when this track actually starts (see [DjPickTraces]).
@@ -296,7 +312,8 @@ class AutoDjOrchestrator(
             // similar-artist scope, the next pick comes from anywhere in the library
             // and Auto-DJ rarely finds its way back. Only a song the user started by
             // hand starts fresh.
-            val currentIsDjPick = current != null && current.id.isNotBlank() && current.id in recentPaths
+            val currentIsDjPick = current != null && current.id.isNotBlank() &&
+                synchronized(lock) { current.id in recentPaths }
             if (!(currentIsDjPick && similarArtists.isNotEmpty())) {
                 similarArtists = emptyList()
                 variantRankMap = emptyMap()
@@ -342,7 +359,8 @@ class AutoDjOrchestrator(
         val ignoreVPaths: List<String>? = if (cachedVpaths.any { it in autoDj.sourceFolders }) {
             cachedVpaths.filter { it !in autoDj.sourceFolders }.takeIf { it.isNotEmpty() }
         } else null
-        val cooldown = artistHistory.toList().takeLast(autoDj.artistCooldown).takeIf { it.isNotEmpty() }
+        val cooldown = synchronized(lock) { artistHistory.toList() }
+            .takeLast(autoDj.artistCooldown).takeIf { it.isNotEmpty() }
 
         // Track-length window (hard scope). Guard min > max — the server 400s
         // on a backwards window, which would stall Auto-DJ; drop the max then.
@@ -407,8 +425,9 @@ class AutoDjOrchestrator(
         val whitelist = autoDj.genreMode == "whitelist" && autoDj.genres.isNotEmpty()
         val pickGenre = genreKey(pick)
         if (pickGenre != null && !whitelist) {
-            val (consecGenre, consecCount) = genreConsecutive()
-            val escapeGenre = if (consecCount >= GENRE_CONSEC_SOFT) consecGenre else genreOverrepresented()
+            val (consecGenre, consecCount) = synchronized(lock) { genreConsecutive() }
+            val escapeGenre = if (consecCount >= GENRE_CONSEC_SOFT) consecGenre
+                else synchronized(lock) { genreOverrepresented() }
             if (escapeGenre != null && pickGenre == escapeGenre) {
                 val escaped = fetchAndPick(
                     velvet, token, autoDj, current,
@@ -434,8 +453,16 @@ class AutoDjOrchestrator(
         var candidates = batch.filterNot { keywordOn && KeywordFilter.isBlocked(it, filterWords) }
         if (candidates.isEmpty()) return Outcome.Empty
 
+        // The artists played last, as identity keys, and the references taken from the
+        // current track: read once for the whole batch.
+        val (recent, ref) = synchronized(lock) {
+            recentPaths.toSet() to ScoringRef.from(
+                current, bpmAnchor(), yearAnchor(), lastPickFree, genreAnchor(),
+                artistHistory.toList().takeLast(DIVERSITY_WINDOW).map { artistKeys(it) },
+            )
+        }
+
         // Prefer candidates not played very recently, but never empty the pool.
-        val recent = recentPaths.toSet()
         candidates.filterNot { it.id in recent }.takeIf { it.isNotEmpty() }?.let { candidates = it }
 
         // Hard artist-repeat floor: never the last HARD_FLOOR played artists.
@@ -443,9 +470,7 @@ class AutoDjOrchestrator(
         // blocked right after "Eric Prydz". If honouring it would empty the pool,
         // widen the scope first (see [Outcome.NeedsWiderScope]); only then may a
         // recent artist come back, so Auto-DJ never stalls.
-        val floor = artistHistory.toList().takeLast(HARD_FLOOR)
-            .map { artistKeys(it) }
-            .filter { it.isNotEmpty() }
+        val floor = ref.playedArtists.takeLast(HARD_FLOOR).filter { it.isNotEmpty() }
         if (floor.isNotEmpty()) {
             val beyondFloor = candidates.filterNot { c ->
                 val keys = artistKeys(c.artist)
@@ -459,9 +484,6 @@ class AutoDjOrchestrator(
         if (escapeGenre != null) {
             candidates.filter { genreKey(it) != escapeGenre }.takeIf { it.isNotEmpty() }?.let { candidates = it }
         }
-
-        // Precompute the current-track references once for the whole batch.
-        val ref = ScoringRef.from(current, bpmAnchor(), yearAnchor(), lastPickFree, genreAnchor())
 
         var best: EntryDto? = null
         var bestScore = Double.NEGATIVE_INFINITY
@@ -517,6 +539,8 @@ class AutoDjOrchestrator(
         val genreFamily: String?,
         /** Dominant family of the session, or null before anything is known. */
         val genreAnchor: String?,
+        /** Identity keys of the last [DIVERSITY_WINDOW] artists played, newest last. */
+        val playedArtists: List<Set<String>>,
     ) {
         companion object {
             fun from(
@@ -525,6 +549,7 @@ class AutoDjOrchestrator(
                 yearAnchor: Int?,
                 lastPickFree: Boolean,
                 genreAnchor: String?,
+                playedArtists: List<Set<String>>,
             ): ScoringRef {
                 val curBpm = current?.bpm?.roundToInt()
                 val bpmBlend = when {
@@ -547,6 +572,7 @@ class AutoDjOrchestrator(
                     genreNames = genreNames(current?.genres),
                     genreFamily = genreFamilyOf(current),
                     genreAnchor = genreAnchor,
+                    playedArtists = playedArtists,
                 )
             }
         }
@@ -634,9 +660,9 @@ class AutoDjOrchestrator(
         }
 
         // ── Artist diversity (10%, fixed) ──────────────────────────────────────
-        val recent = artistHistory.toList().takeLast(DIVERSITY_WINDOW)
+        val recent = ref.playedArtists
         val songKeys = artistKeys(song.artist)
-        val aidx = recent.indexOfFirst { artistsOverlap(songKeys, artistKeys(it)) }
+        val aidx = recent.indexOfFirst { artistsOverlap(songKeys, it) }
         score += 0.10 * when {
             aidx == -1 -> 1.0
             aidx >= recent.size - 5 -> 0.0
@@ -679,10 +705,11 @@ class AutoDjOrchestrator(
      */
     private fun genreFilterScore(candGenreRaw: String?, autoDj: AutoDjSettings): Double? {
         if (autoDj.genreMode == "off" || autoDj.genres.isEmpty()) return null
-        val raw = (candGenreRaw ?: "").lowercase()
+        val raw = (candGenreRaw ?: "").trim().lowercase()
+        val names = genreNames(listOf(raw))
         val inList = autoDj.genres.any { g ->
-            val lc = g.lowercase()
-            raw == lc || raw.startsWith("$lc,") || raw.endsWith(", $lc") || raw.contains(", $lc,")
+            val lc = g.trim().lowercase()
+            raw == lc || lc in names
         }
         return if (autoDj.genreMode == "whitelist") {
             if (raw.isNotEmpty()) (if (inList) 1.0 else 0.0) else 0.5

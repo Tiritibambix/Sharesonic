@@ -13,12 +13,17 @@ import com.tiritibambix.sharesonic.data.api.models.NativePlaylistEntry
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.utils.UserMessages
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * A playlist song entry bundling the display [dto] with the database [entryId]
@@ -63,14 +68,27 @@ class PlaylistDetailViewModel(
     val renamed: StateFlow<Boolean> = _renamed
 
     private var searchJob: Job? = null
-    // Debounces the server-side save while the user is still dragging. Cancelled
-    // and rescheduled on every reorderMove(); commits after the pause.
-    private var reorderCommitJob: Job? = null
+    private var loadJob: Job? = null
+
+    /** Changes go to the server one after the other, in the order they were made. */
+    private val changes = Mutex()
+    /** Changes not answered yet: the list is read again after the last one only. */
+    private var pendingChanges = 0
+    /** Rows are being moved on screen, and the result is not being saved yet. */
+    private var orderChanged = false
+    /** The order on screen has to be written by the next save. */
+    private var orderToSave = false
+    /** The entry ids on screen are not the server's any more, until the next load: saving an
+     *  order writes the whole list again, under new ids. */
+    private var idsOutdated = false
+    /** Ids of the entries added here, until the next load gives their real ones. */
+    private var temporaryId = 0
 
     init { load() }
 
     fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             // Skip the Loading transition when we already have entries: the
             // drag-reorder commit path calls load() to refresh entryIds after
             // savePlaylist re-inserts rows, and blanking the list makes the
@@ -88,86 +106,126 @@ class PlaylistDetailViewModel(
                 return@launch
             }
             val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            when (val r = repo.loadPlaylist(token, playlistName)) {
-                is Result.Success -> _state.update {
-                    PlaylistDetailState.Ready(
-                        name    = playlistName,
-                        entries = r.data.map { it.toPlaylistEntry() }
-                    )
+            val r = repo.loadPlaylist(token, playlistName)
+            // Cancelled because something changed since: the repository turns that into an
+            // ordinary error.
+            ensureActive()
+            when (r) {
+                is Result.Success -> {
+                    idsOutdated = false
+                    _state.update {
+                        PlaylistDetailState.Ready(
+                            name    = playlistName,
+                            entries = r.data.map { PlaylistEntry(entryId = it.id, dto = repo.songOf(it)) }
+                        )
+                    }
                 }
                 is Result.Error -> _state.update { PlaylistDetailState.Error(r.message) }
             }
         }
     }
 
+    /** Remove an entry, at once on screen; it comes back if the server refuses. */
     fun removeSong(entryId: Int) {
-        viewModelScope.launch {
-            val settings = settingsRepo.settings.first()
-            val result = VelvetSession.ensureToken(settings)?.let {
-                VelvetRepository(VelvetClient.build(settings.serverUrl)).removeSongFromPlaylist(it, entryId)
-            }
-            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_update)
-            load()
+        val current = _state.value as? PlaylistDetailState.Ready ?: return
+        // Already gone: a swipe can report twice.
+        if (current.entries.none { it.entryId == entryId }) return
+        _state.update { current.copy(entries = current.entries.filterNot { it.entryId == entryId }) }
+        if (orderChanged || idsOutdated) {
+            // Its id means nothing any more: save the list as it is now instead.
+            saveOrder()
+            return
+        }
+        submit(onFailure = { UserMessages.show(R.string.playlist_error_update) }) { repo, token ->
+            repo.removeSongFromPlaylist(token, entryId)
         }
     }
 
     fun addSong(filepath: String) {
-        viewModelScope.launch {
-            val settings = settingsRepo.settings.first()
-            val result = VelvetSession.ensureToken(settings)?.let {
-                VelvetRepository(VelvetClient.build(settings.serverUrl))
-                    .addSongToPlaylist(it, filepath, playlistName)
+        submit(onFailure = { UserMessages.show(R.string.playlist_error_add, playlistName) }) { repo, token ->
+            val result = repo.addSongToPlaylist(token, filepath, playlistName)
+            val current = _state.value
+            if (result is Result.Success && current is PlaylistDetailState.Ready) {
+                // On screen at once: an order saved right after this would leave it out.
+                val added = PlaylistEntry(--temporaryId, repo.songOf(NativePlaylistEntry(filepath = filepath)))
+                idsOutdated = true
+                _state.update { current.copy(entries = current.entries + added) }
             }
-            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_add, playlistName)
-            load()
+            result
         }
     }
 
     /**
-     * Move an entry from index [from] to index [to] in the current Ready state.
-     * Updates local state immediately (optimistic — the user sees the row jump
-     * under their finger) and schedules a debounced save. Call [commitReorder]
-     * on drag-end to flush immediately when the user releases; otherwise the
-     * debounce fires by itself if they let go without triggering that path.
+     * Send a change to the server once the ones before it are done, then read the list again
+     * if it was the last. It goes through even if the screen is closed meanwhile.
+     */
+    private fun submit(
+        onFailure: () -> Unit,
+        call: suspend (VelvetRepository, String) -> Result<Unit>,
+    ) {
+        // A list read before this change would undo it on screen.
+        loadJob?.cancel()
+        pendingChanges++
+        viewModelScope.launch {
+            val result = withContext(NonCancellable) {
+                changes.withLock {
+                    val settings = settingsRepo.settings.first()
+                    VelvetSession.ensureToken(settings)
+                        ?.let { call(VelvetRepository(VelvetClient.build(settings.serverUrl)), it) }
+                }
+            }
+            pendingChanges--
+            if (result !is Result.Success) onFailure()
+            // Rows being moved right now are saved, then read again, when they are dropped.
+            if (pendingChanges == 0 && !orderChanged) load()
+        }
+    }
+
+    /**
+     * Move an entry from index [from] to index [to], on screen only: the user sees the row
+     * jump under their finger. [commitReorder] saves the result once they let go.
      */
     fun moveEntry(from: Int, to: Int) {
         val current = _state.value as? PlaylistDetailState.Ready ?: return
         if (from == to || from !in current.entries.indices || to !in current.entries.indices) return
+        // A list read before this move would undo it.
+        loadJob?.cancel()
+        orderChanged = true
         val reordered = current.entries.toMutableList().apply { add(to, removeAt(from)) }
         _state.update { current.copy(entries = reordered) }
     }
 
-    /**
-     * Persist the current local ordering to the server. Called on drag-end
-     * (immediate) — the intermediate [moveEntry] calls only mutate local state.
-     * A debounce fallback commits 800 ms after the last [moveEntry] in case
-     * drag-end never fires (e.g. the user swipes off-screen).
-     */
-    fun commitReorder(immediate: Boolean = true) {
-        reorderCommitJob?.cancel()
-        reorderCommitJob = viewModelScope.launch {
-            if (!immediate) delay(800)
-            val ordered = (_state.value as? PlaylistDetailState.Ready)?.entries?.map { it.dto.id }
-                ?: return@launch
-            val settings = settingsRepo.settings.first()
-            val result = VelvetSession.ensureToken(settings)?.let {
-                VelvetRepository(VelvetClient.build(settings.serverUrl))
-                    .reorderPlaylist(it, playlistName, ordered)
+    /** Save the order on screen, if [moveEntry] changed it. */
+    fun commitReorder() {
+        if (orderChanged) saveOrder()
+    }
+
+    private fun saveOrder() {
+        orderChanged = false
+        orderToSave = true
+        idsOutdated = true
+        submit(onFailure = { UserMessages.show(R.string.playlist_error_update) }) { repo, token ->
+            val current = _state.value
+            // Nothing left to do when the save before this one already took this order.
+            if (!orderToSave || current !is PlaylistDetailState.Ready) {
+                Result.Success(Unit)
+            } else {
+                orderToSave = false
+                repo.reorderPlaylist(token, playlistName, current.entries.map { it.dto.id })
             }
-            if (result !is Result.Success) UserMessages.show(R.string.playlist_error_update)
-            // Refresh so entryIds line up with the server's post-save row IDs
-            // (savePlaylist re-inserts rows → their DB entry IDs change).
-            load()
         }
     }
 
     fun rename(newName: String) {
         if (newName == playlistName) return
         viewModelScope.launch {
-            val settings = settingsRepo.settings.first()
-            val result = VelvetSession.ensureToken(settings)?.let {
-                VelvetRepository(VelvetClient.build(settings.serverUrl))
-                    .renamePlaylist(it, playlistName, newName)
+            // After the changes before it, which are made under the old name.
+            val result = changes.withLock {
+                val settings = settingsRepo.settings.first()
+                VelvetSession.ensureToken(settings)?.let {
+                    VelvetRepository(VelvetClient.build(settings.serverUrl))
+                        .renamePlaylist(it, playlistName, newName)
+                }
             }
             when {
                 result is Result.Success -> _renamed.update { true }
@@ -206,26 +264,6 @@ class PlaylistDetailViewModel(
     fun clearAddSongsSearch() {
         searchJob?.cancel()
         _addSongsState.update { AddSongsState.Idle }
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private fun NativePlaylistEntry.toPlaylistEntry(): PlaylistEntry {
-        val meta = metadata
-        return PlaylistEntry(
-            entryId = id,
-            dto = EntryDto(
-                id       = filepath,
-                title    = meta?.title?.takeIf { it.isNotBlank() }
-                    ?: filepath.substringAfterLast('/').substringBeforeLast('.'),
-                artist   = meta?.artist,
-                album    = meta?.album,
-                coverArt = meta?.albumArt,
-                duration = meta?.duration?.toInt(),
-                isDir    = false,
-                path     = filepath
-            )
-        )
     }
 }
 

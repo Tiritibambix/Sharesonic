@@ -16,8 +16,10 @@ import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.ui.navigation.Screen
 import com.tiritibambix.sharesonic.utils.UserMessages
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -285,25 +287,31 @@ class FolderBrowserViewModel(
 
     // ── Add to playlist ───────────────────────────────────────────────────────
 
-    /** Cached playlist list for the swipe-to-add picker. Loaded on first swipe. */
+    /** Playlists for the swipe-to-add picker, kept while they are asked for again. */
     private val _playlists = MutableStateFlow<List<NativePlaylist>>(emptyList())
     val playlists: StateFlow<List<NativePlaylist>> = _playlists
 
+    private var playlistsJob: Job? = null
+
     /**
-     * Load the user's playlists into [playlists] for the picker dialog.
-     * No-op if already loaded; caller can force a refresh by passing [forceRefresh].
+     * Load the user's playlists into [playlists] for the picker dialog. Asked again each
+     * time it opens, as playlists can be created, renamed or deleted elsewhere.
      */
-    fun loadPlaylists(forceRefresh: Boolean = false) {
-        if (!forceRefresh && _playlists.value.isNotEmpty()) return
-        viewModelScope.launch {
+    fun loadPlaylists() {
+        playlistsJob?.cancel()
+        playlistsJob = viewModelScope.launch {
             val settings = settingsRepo.settings.first()
             if (!settings.isConfigured) return@launch
             val token = VelvetSession.ensureToken(settings) ?: return@launch
             val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            when (val r = velvet.getPlaylists(token)) {
-                is Result.Error -> {}  // silently ignored — picker shows empty list
+            val r = velvet.getPlaylists(token)
+            // The repository turns a cancellation into an ordinary error.
+            ensureActive()
+            when (r) {
+                is Result.Error -> {}  // silently ignored — picker keeps what it had
                 is Result.Success -> {
-                    _playlists.update { r.data }
+                    val counts = _playlists.value.associate { it.name to it.songCount }
+                    _playlists.update { r.data.map { it.copy(songCount = counts[it.name] ?: it.songCount) } }
                     // Velvet's getall songCount is denormalized and not updated by add-song.
                     // Refresh each playlist's real count in parallel.
                     val refreshed = r.data.map { playlist ->
@@ -344,7 +352,7 @@ class FolderBrowserViewModel(
                     .createPlaylistAndAddSong(it, playlistName, filepath)
             }
             if (result !is Result.Success) UserMessages.show(R.string.playlist_error_add, playlistName)
-            loadPlaylists(forceRefresh = true)
+            loadPlaylists()
         }
     }
 }

@@ -14,6 +14,7 @@ import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.playback.PlaybackStateStore
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.playback.PlaybackService
+import com.tiritibambix.sharesonic.playback.QueueSongs
 import kotlinx.coroutines.flow.first
 
 /**
@@ -91,16 +92,22 @@ class RateCallback : ActionCallback {
         val newStars = if (snapshot.rating == stars) 0 else stars
 
         // Optimistic: reflect the new rating in the widget immediately.
-        pushWidgetState(context) { it.copy(rating = newStars) }
+        showRating(context, filepath, newStars)
 
         val settings = SettingsRepository(context).settings.first()
-        val token = VelvetSession.ensureToken(settings) ?: return
-        val repo = VelvetRepository(VelvetClient.build(settings.serverUrl))
-        val result = repo.rateSong(token, filepath, newStars.takeIf { it > 0 })
-        if (result is Result.Error) {
-            // Revert on failure so the widget stays truthful.
-            pushWidgetState(context) { it.copy(rating = snapshot.rating) }
+        val result = VelvetSession.ensureToken(settings)?.let { token ->
+            VelvetRepository(VelvetClient.build(settings.serverUrl))
+                .rateSong(token, filepath, newStars.takeIf { it > 0 })
         }
+        // Revert on failure so the widget stays truthful.
+        if (result !is Result.Success) showRating(context, filepath, snapshot.rating)
+    }
+
+    /** Show [stars] on the widget, unless it moved on to another track, and in the app:
+     *  left out, the app would put its own old rating back on the widget. */
+    private suspend fun showRating(context: Context, filepath: String, stars: Int) {
+        pushWidgetState(context) { if (it.filepath == filepath) it.copy(rating = stars) else it }
+        QueueSongs.setRating(filepath, stars.takeIf { it > 0 }?.times(2))
     }
 
     companion object {

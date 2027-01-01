@@ -301,9 +301,12 @@ fun PlaylistDetailScreen(
                                                     dragOffsetY = 0f
                                                     viewModel.commitReorder()
                                                 },
+                                                // The rows already moved stay where they are
+                                                // on screen, so they are saved too.
                                                 onDragCancel = {
                                                     draggedKey = null
                                                     dragOffsetY = 0f
+                                                    viewModel.commitReorder()
                                                 }
                                             )
                                         }
@@ -498,7 +501,10 @@ private fun SwipeToRemoveSongRow(
     } else {
         val dismissState = rememberSwipeToDismissBoxState(
             confirmValueChange = { value ->
-                if (value == SwipeToDismissBoxValue.EndToStart) { onRemove(); true } else false
+                // Only a trigger: the row goes because the entry leaves the list. Left swiped
+                // away, it would stay an empty line if the server refuses.
+                if (value == SwipeToDismissBoxValue.EndToStart) onRemove()
+                false
             }
         )
         SwipeToDismissBox(

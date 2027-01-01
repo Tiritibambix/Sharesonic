@@ -119,6 +119,7 @@ fun FolderBrowserScreen(
      * The long-press context menu passes the pressed folder's id.
      */
     fun triggerShuffle(path: String? = null) {
+        if (shuffleLoading || playAllLoading) return
         shuffleLoading = true
         val onReady: (List<EntryDto>) -> Unit = { songs ->
             shuffleLoading = false
@@ -139,6 +140,7 @@ fun FolderBrowserScreen(
      * folder's id — not the displayed parent.
      */
     fun triggerPlayAll(path: String? = null) {
+        if (shuffleLoading || playAllLoading) return
         playAllLoading = true
         val onReady: (List<EntryDto>) -> Unit = { songs ->
             playAllLoading = false

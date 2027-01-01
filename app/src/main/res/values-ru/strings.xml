@@ -453,4 +453,8 @@
     <string name="home_mix_because">Потому что вы слушаете %1$s</string>
     <string name="home_mix_play">Слушать этот микс</string>
     <string name="home_mix_empty">Этот микс больше недоступен.</string>
+
+    <string name="share_failed">Не удалось создать ссылку</string>
+    <string name="links_revoke_failed">Не удалось отозвать ссылку</string>
+    <string name="rating_failed">Не удалось сохранить оценку</string>
 </resources>

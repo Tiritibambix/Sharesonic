@@ -462,4 +462,8 @@
     <string name="home_mix_because">Because you listen to %1$s</string>
     <string name="home_mix_play">Play this mix</string>
     <string name="home_mix_empty">This mix is no longer available.</string>
+
+    <string name="share_failed">Couldn\'t create the link</string>
+    <string name="links_revoke_failed">Couldn\'t revoke the link</string>
+    <string name="rating_failed">Couldn\'t save the rating</string>
 </resources>

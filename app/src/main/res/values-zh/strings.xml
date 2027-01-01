@@ -438,4 +438,8 @@
     <string name="home_mix_because">因为你在听 %1$s</string>
     <string name="home_mix_play">播放此混音</string>
     <string name="home_mix_empty">此混音已不可用。</string>
+
+    <string name="share_failed">无法创建链接</string>
+    <string name="links_revoke_failed">无法撤销链接</string>
+    <string name="rating_failed">无法保存评分</string>
 </resources>

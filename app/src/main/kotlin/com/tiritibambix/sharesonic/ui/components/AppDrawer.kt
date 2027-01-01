@@ -10,6 +10,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Dns
@@ -170,20 +172,24 @@ fun AppDrawer(
 
 @Composable
 private fun DrawerMenuItems(actions: DrawerActions, onClose: () -> Unit) {
-    Spacer(Modifier.height(12.dp))
-    Text(
-        stringResource(R.string.app_name),
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
-    )
-    HorizontalDivider()
-    DrawerItem(R.string.browser_drawer_server, Icons.Default.Dns) { onClose(); actions.onOpenServerSettings() }
-    DrawerItem(R.string.browser_drawer_autodj, Icons.Default.Headphones) { onClose(); actions.onOpenAutoDjSettings() }
-    DrawerItem(R.string.browser_drawer_equalizer, Icons.Default.GraphicEq) { onClose(); actions.onOpenEqualizer() }
-    DrawerItem(R.string.browser_drawer_theme, Icons.Default.Palette) { onClose(); actions.onOpenThemeSettings() }
-    DrawerItem(R.string.browser_drawer_language, Icons.Default.Language) { onClose(); actions.onOpenLanguageSettings() }
-    DrawerItem(R.string.browser_drawer_public_links, Icons.Default.Link) { onClose(); actions.onOpenPublicLinks() }
-    DrawerItem(R.string.stats_title, Icons.Default.BarChart) { onClose(); actions.onOpenStats() }
+    // Scrolls: on a TV, or a phone held sideways, the last entries don't fit.
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
+        )
+        HorizontalDivider()
+        DrawerItem(R.string.browser_drawer_server, Icons.Default.Dns) { onClose(); actions.onOpenServerSettings() }
+        DrawerItem(R.string.browser_drawer_autodj, Icons.Default.Headphones) { onClose(); actions.onOpenAutoDjSettings() }
+        DrawerItem(R.string.browser_drawer_equalizer, Icons.Default.GraphicEq) { onClose(); actions.onOpenEqualizer() }
+        DrawerItem(R.string.browser_drawer_theme, Icons.Default.Palette) { onClose(); actions.onOpenThemeSettings() }
+        DrawerItem(R.string.browser_drawer_language, Icons.Default.Language) { onClose(); actions.onOpenLanguageSettings() }
+        DrawerItem(R.string.browser_drawer_public_links, Icons.Default.Link) { onClose(); actions.onOpenPublicLinks() }
+        DrawerItem(R.string.stats_title, Icons.Default.BarChart) { onClose(); actions.onOpenStats() }
+        Spacer(Modifier.height(12.dp))
+    }
 }
 
 @Composable

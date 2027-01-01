@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
         val tag = runBlocking { SettingsRepository(newBase).appLanguage.first() }
         if (tag.isEmpty()) {
+            // Back from another language without a restart: dates and numbers would stay in it.
+            java.util.Locale.setDefault(android.content.res.Resources.getSystem().configuration.locales[0])
             super.attachBaseContext(newBase)
             return
         }

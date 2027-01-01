@@ -3,12 +3,15 @@ package com.tiritibambix.sharesonic.ui.publiclinks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.VelvetSession
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.VelvetShareListItem
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
+import com.tiritibambix.sharesonic.utils.UserMessages
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -65,15 +68,19 @@ class PublicLinksViewModel(private val settingsRepo: SettingsRepository) : ViewM
     fun delete(playlistId: String) {
         viewModelScope.launch {
             val settings = settingsRepo.settings.first()
-            val token = VelvetSession.ensureToken(settings) ?: return@launch
-            val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            if (velvet.deleteShare(token, playlistId) is Result.Success) {
+            val result = VelvetSession.ensureToken(settings)?.let { token ->
+                VelvetRepository(VelvetClient.build(settings.serverUrl)).deleteShare(token, playlistId)
+            }
+            if (result is Result.Success) {
                 val current = _state.value
                 if (current is PublicLinksState.Ready) {
                     _state.update {
                         PublicLinksState.Ready(current.links.filterNot { it.playlistId == playlistId })
                     }
                 }
+            } else {
+                ensureActive() // the screen was closed: not a failure
+                UserMessages.show(R.string.links_revoke_failed)
             }
         }
     }

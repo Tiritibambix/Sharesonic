@@ -661,6 +661,11 @@ class VelvetRepository(private val api: VelvetApiService) {
         Result.Success(api.loadPlaylist(token, NativePlaylistLoadRequest(name)))
     } catch (e: Exception) { Result.Error(e.message ?: "Network error") }
 
+    /** The song of a playlist entry, with everything the server knows about it. */
+    fun songOf(entry: NativePlaylistEntry): EntryDto =
+        fileMetaWrapperToEntryDto(VelvetFileMetaWrapper(entry.filepath, entry.metadata))
+            ?: EntryDto(id = entry.filepath)
+
     /** A failed call, with its HTTP status. A cancelled one (screen closed) is not a failure to report. */
     private fun callError(e: Exception): Result.Error {
         if (e is CancellationException) throw e

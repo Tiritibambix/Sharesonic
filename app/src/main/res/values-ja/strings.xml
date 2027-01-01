@@ -438,4 +438,8 @@
     <string name="home_mix_because">%1$s を聴くあなたに</string>
     <string name="home_mix_play">このミックスを再生</string>
     <string name="home_mix_empty">このミックスは利用できなくなりました。</string>
+
+    <string name="share_failed">リンクを作成できませんでした</string>
+    <string name="links_revoke_failed">リンクを無効にできませんでした</string>
+    <string name="rating_failed">評価を保存できませんでした</string>
 </resources>

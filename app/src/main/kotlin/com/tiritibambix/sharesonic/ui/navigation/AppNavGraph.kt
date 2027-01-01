@@ -17,12 +17,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.tiritibambix.sharesonic.R
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -89,6 +92,18 @@ import com.tiritibambix.sharesonic.utils.tvFocusRing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
+// A screen on its way out still takes taps during the transition. These two only obey the
+// screen in front: a quick second tap opened the same page twice, or went back past Home to
+// an empty screen.
+
+private fun NavHostController.back(from: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == from.id) popBackStack()
+}
+
+private fun NavHostController.open(from: NavBackStackEntry, route: String) {
+    if (currentBackStackEntry?.id == from.id) navigate(route)
+}
+
 @Composable
 fun AppNavGraph() {
     val context = LocalContext.current
@@ -106,7 +121,8 @@ fun AppNavGraph() {
 
     val isTV = LocalIsTV.current
 
-    var pendingShareUrl by remember { mutableStateOf("") }
+    // Saveable: Android can recreate the activity while the link is on screen.
+    var pendingShareUrl by rememberSaveable { mutableStateOf("") }
     fun onShareCreated(url: String) {
         pendingShareUrl = url
         // Collapse the player sheet so the ShareConfirm route isn't hidden
@@ -178,21 +194,21 @@ fun AppNavGraph() {
         }
     ) {
 
-        composable(Screen.Settings.route) {
+        composable(Screen.Settings.route) { backStackEntry ->
             SettingsScreen(
-                onNavigateToServer = { navController.navigate(Screen.ServerSettings.route) },
-                onNavigateToAutoDj = { navController.navigate(Screen.AutoDjSettings.route) },
-                onNavigateToEqualizer = { navController.navigate(Screen.EqualizerSettings.route) },
-                onNavigateToTheme = { navController.navigate(Screen.ThemeSettings.route) },
-                onNavigateToLanguage = { navController.navigate(Screen.LanguageSettings.route) },
-                onNavigateToPublicLinks = { navController.navigate(Screen.PublicLinks.route) }
+                onNavigateToServer = { navController.open(backStackEntry, Screen.ServerSettings.route) },
+                onNavigateToAutoDj = { navController.open(backStackEntry, Screen.AutoDjSettings.route) },
+                onNavigateToEqualizer = { navController.open(backStackEntry, Screen.EqualizerSettings.route) },
+                onNavigateToTheme = { navController.open(backStackEntry, Screen.ThemeSettings.route) },
+                onNavigateToLanguage = { navController.open(backStackEntry, Screen.LanguageSettings.route) },
+                onNavigateToPublicLinks = { navController.open(backStackEntry, Screen.PublicLinks.route) }
             )
         }
 
-        composable(Screen.ServerSettings.route) {
+        composable(Screen.ServerSettings.route) { backStackEntry ->
             ServerSettingsScreen(
                 viewModel = settingsVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 miniPlayerVisible = playerState.currentSong != null,
                 onNavigateToBrowser = {
                     // ServerSettingsScreen invokes this only from save()'s
@@ -213,37 +229,37 @@ fun AppNavGraph() {
             )
         }
 
-        composable(Screen.ThemeSettings.route) {
+        composable(Screen.ThemeSettings.route) { backStackEntry ->
             ThemeSettingsScreen(
                 viewModel = settingsVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 miniPlayerVisible = playerState.currentSong != null,
             )
         }
 
-        composable(Screen.LanguageSettings.route) {
+        composable(Screen.LanguageSettings.route) { backStackEntry ->
             LanguageSettingsScreen(
                 viewModel = settingsVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 miniPlayerVisible = playerState.currentSong != null,
             )
         }
 
-        composable(Screen.PublicLinks.route) {
+        composable(Screen.PublicLinks.route) { backStackEntry ->
             val publicLinksVm: PublicLinksViewModel =
                 viewModel(factory = PublicLinksViewModelFactory(settingsRepo))
             PublicLinksScreen(
                 viewModel = publicLinksVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 miniPlayerVisible = playerState.currentSong != null,
             )
         }
 
-        composable(Screen.EqualizerSettings.route) {
+        composable(Screen.EqualizerSettings.route) { backStackEntry ->
             val eqVm: EqViewModel = viewModel(factory = EqViewModelFactory(settingsRepo))
             EqSettingsScreen(
                 viewModel = eqVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 miniPlayerVisible = playerState.currentSong != null,
             )
         }
@@ -256,15 +272,15 @@ fun AppNavGraph() {
                 key = "browser_${Screen.Browser.ROOT}",
                 factory = FolderBrowserViewModelFactory(settingsRepo, Screen.Browser.ROOT)
             )
-            val drawerActions = remember(navController) {
+            val drawerActions = remember(navController, backStackEntry) {
                 DrawerActions(
-                    onOpenStats = { navController.navigate(Screen.Stats.route) },
-                    onOpenServerSettings = { navController.navigate(Screen.ServerSettings.route) },
-                    onOpenAutoDjSettings = { navController.navigate(Screen.AutoDjSettings.route) },
-                    onOpenEqualizer = { navController.navigate(Screen.EqualizerSettings.route) },
-                    onOpenThemeSettings = { navController.navigate(Screen.ThemeSettings.route) },
-                    onOpenLanguageSettings = { navController.navigate(Screen.LanguageSettings.route) },
-                    onOpenPublicLinks = { navController.navigate(Screen.PublicLinks.route) },
+                    onOpenStats = { navController.open(backStackEntry, Screen.Stats.route) },
+                    onOpenServerSettings = { navController.open(backStackEntry, Screen.ServerSettings.route) },
+                    onOpenAutoDjSettings = { navController.open(backStackEntry, Screen.AutoDjSettings.route) },
+                    onOpenEqualizer = { navController.open(backStackEntry, Screen.EqualizerSettings.route) },
+                    onOpenThemeSettings = { navController.open(backStackEntry, Screen.ThemeSettings.route) },
+                    onOpenLanguageSettings = { navController.open(backStackEntry, Screen.LanguageSettings.route) },
+                    onOpenPublicLinks = { navController.open(backStackEntry, Screen.PublicLinks.route) },
                 )
             }
             HomeScreen(
@@ -274,15 +290,15 @@ fun AppNavGraph() {
                 lifecycle = backStackEntry.lifecycle,
                 drawerActions = drawerActions,
                 onOpenFolder = { path, name ->
-                    navController.navigate(Screen.Browser.createRoute(path, name))
+                    navController.open(backStackEntry, Screen.Browser.createRoute(path, name))
                 },
                 onOpenLibrary = {
-                    navController.navigate(Screen.Browser.createRoute(Screen.Browser.ROOT, "Library"))
+                    navController.open(backStackEntry, Screen.Browser.createRoute(Screen.Browser.ROOT, "Library"))
                 },
-                onOpenMix = { navController.navigate(Screen.HomeMix.createRoute(it.key)) },
+                onOpenMix = { navController.open(backStackEntry, Screen.HomeMix.createRoute(it.key)) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() },
-                onOpenSearch = { navController.navigate(Screen.Search.route) },
-                onOpenPlaylists = { navController.navigate(Screen.Playlists.route) },
+                onOpenSearch = { navController.open(backStackEntry, Screen.Search.route) },
+                onOpenPlaylists = { navController.open(backStackEntry, Screen.Playlists.route) },
                 onShareCreated = ::onShareCreated
             )
         }
@@ -306,7 +322,7 @@ fun AppNavGraph() {
                 emptyText = stringResource(R.string.home_mix_empty),
                 settings = settings,
                 playerViewModel = playerVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() },
                 source = PlayContext.PLAYLIST,
             )
@@ -343,18 +359,18 @@ fun AppNavGraph() {
                 viewModel = browserVm,
                 playerViewModel = playerVm,
                 onOpenFolder = { path, name ->
-                    navController.navigate(Screen.Browser.createRoute(path, name))
+                    navController.open(backStackEntry, Screen.Browser.createRoute(path, name))
                 },
-                onOpenStats = { navController.navigate(Screen.Stats.route) },
-                onOpenServerSettings = { navController.navigate(Screen.ServerSettings.route) },
-                onOpenAutoDjSettings = { navController.navigate(Screen.AutoDjSettings.route) },
-                onOpenThemeSettings = { navController.navigate(Screen.ThemeSettings.route) },
-                onOpenLanguageSettings = { navController.navigate(Screen.LanguageSettings.route) },
-                onOpenPublicLinks = { navController.navigate(Screen.PublicLinks.route) },
-                onOpenEqualizer = { navController.navigate(Screen.EqualizerSettings.route) },
+                onOpenStats = { navController.open(backStackEntry, Screen.Stats.route) },
+                onOpenServerSettings = { navController.open(backStackEntry, Screen.ServerSettings.route) },
+                onOpenAutoDjSettings = { navController.open(backStackEntry, Screen.AutoDjSettings.route) },
+                onOpenThemeSettings = { navController.open(backStackEntry, Screen.ThemeSettings.route) },
+                onOpenLanguageSettings = { navController.open(backStackEntry, Screen.LanguageSettings.route) },
+                onOpenPublicLinks = { navController.open(backStackEntry, Screen.PublicLinks.route) },
+                onOpenEqualizer = { navController.open(backStackEntry, Screen.EqualizerSettings.route) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() },
-                onOpenSearch = { navController.navigate(Screen.Search.route) },
-                onOpenPlaylists = { navController.navigate(Screen.Playlists.route) },
+                onOpenSearch = { navController.open(backStackEntry, Screen.Search.route) },
+                onOpenPlaylists = { navController.open(backStackEntry, Screen.Playlists.route) },
                 // Home icon in the top bar: back to the Home screen below, which keeps
                 // its content and scroll position. The navigate() is a fallback for a
                 // stack without it.
@@ -370,18 +386,18 @@ fun AppNavGraph() {
             )
         }
 
-        composable(Screen.Search.route) {
+        composable(Screen.Search.route) { backStackEntry ->
             val searchVm: SearchViewModel = viewModel(factory = SearchViewModelFactory(settingsRepo))
             SearchScreen(
                 viewModel = searchVm,
                 playerViewModel = playerVm,
                 settings = settings,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 onOpenFolder = { path, name ->
-                    navController.navigate(Screen.Browser.createRoute(path, name))
+                    navController.open(backStackEntry, Screen.Browser.createRoute(path, name))
                 },
                 onOpenArtistResults = { artistName ->
-                    navController.navigate(Screen.ArtistResults.createRoute(artistName))
+                    navController.open(backStackEntry, Screen.ArtistResults.createRoute(artistName))
                 },
                 onOpenNowPlaying = { if (isTV) panelState.expand() },
                 onShareCreated = ::onShareCreated
@@ -413,29 +429,29 @@ fun AppNavGraph() {
                 songs = songs,
                 settings = settings,
                 playerViewModel = playerVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() }
             )
         }
 
-        composable(Screen.ShareConfirm.route) {
+        composable(Screen.ShareConfirm.route) { backStackEntry ->
             ShareConfirmScreen(
                 shareUrl = pendingShareUrl,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.back(backStackEntry) }
             )
         }
 
-        composable(Screen.Playlists.route) {
+        composable(Screen.Playlists.route) { backStackEntry ->
             val playlistsVm: PlaylistsViewModel =
                 viewModel(factory = PlaylistsViewModelFactory(settingsRepo))
             PlaylistsScreen(
                 viewModel = playlistsVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 onOpenPlaylist = { name ->
-                    navController.navigate(Screen.PlaylistDetail.createRoute(name))
+                    navController.open(backStackEntry, Screen.PlaylistDetail.createRoute(name))
                 },
-                onOpenSmartPlaylist = { navController.navigate(Screen.SmartPlaylist.createRoute(it)) },
-                onEditSmartPlaylist = { navController.navigate(Screen.SmartPlaylistEdit.createRoute(it)) },
+                onOpenSmartPlaylist = { navController.open(backStackEntry, Screen.SmartPlaylist.createRoute(it)) },
+                onEditSmartPlaylist = { navController.open(backStackEntry, Screen.SmartPlaylistEdit.createRoute(it)) },
                 onShareCreated = ::onShareCreated,
                 miniPlayerVisible = playerState.currentSong != null
             )
@@ -461,7 +477,7 @@ fun AppNavGraph() {
                 initialName = playlistName,
                 viewModel = detailVm,
                 playerViewModel = playerVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() }
             )
         }
@@ -481,14 +497,14 @@ fun AppNavGraph() {
                 emptyText = stringResource(R.string.smart_empty),
                 settings = settings,
                 playerViewModel = playerVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() },
                 error = smart.error,
                 onRetry = smartVm::load,
                 source = PlayContext.PLAYLIST,
                 actions = {
                     IconButton(
-                        onClick = { navController.navigate(Screen.SmartPlaylistEdit.createRoute(id)) },
+                        onClick = { navController.open(backStackEntry, Screen.SmartPlaylistEdit.createRoute(id)) },
                         modifier = Modifier.tvFocusRing(isTV, TvCircleShape).size(36.dp)
                     ) {
                         Icon(
@@ -510,7 +526,7 @@ fun AppNavGraph() {
             SmartPlaylistEditScreen(
                 isNew = isNew,
                 viewModel = viewModel(factory = SmartPlaylistEditViewModelFactory(settingsRepo, id)),
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 onSaved = { savedId ->
                     navController.popBackStack()
                     // A new one opens; a changed one was opened from its songs or from the list.
@@ -520,24 +536,24 @@ fun AppNavGraph() {
             )
         }
 
-        composable(Screen.AutoDjSettings.route) {
+        composable(Screen.AutoDjSettings.route) { backStackEntry ->
             val autoDjVm: AutoDjSettingsViewModel =
                 viewModel(factory = AutoDjSettingsViewModelFactory(context))
             AutoDjSettingsScreen(
                 viewModel = autoDjVm,
-                onBack = { navController.popBackStack() },
-                onOpenLearned = { navController.navigate(Screen.LearnedSkips.route) },
+                onBack = { navController.back(backStackEntry) },
+                onOpenLearned = { navController.open(backStackEntry, Screen.LearnedSkips.route) },
                 miniPlayerVisible = playerState.currentSong != null
             )
         }
 
-        composable(Screen.Stats.route) {
+        composable(Screen.Stats.route) { backStackEntry ->
             val statsVm: StatsViewModel = viewModel(factory = StatsViewModelFactory(settingsRepo))
             StatsScreen(
                 viewModel = statsVm,
                 playerViewModel = playerVm,
-                onBack = { navController.popBackStack() },
-                onOpenArtist = { navController.navigate(Screen.StatsArtist.createRoute(it)) },
+                onBack = { navController.back(backStackEntry) },
+                onOpenArtist = { navController.open(backStackEntry, Screen.StatsArtist.createRoute(it)) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() },
                 miniPlayerVisible = playerState.currentSong != null
             )
@@ -560,17 +576,17 @@ fun AppNavGraph() {
                 songs = songs,
                 settings = settings,
                 playerViewModel = playerVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 onOpenNowPlaying = { if (isTV) panelState.expand() }
             )
         }
 
-        composable(Screen.LearnedSkips.route) {
+        composable(Screen.LearnedSkips.route) { backStackEntry ->
             val learnedVm: LearnedSkipsViewModel =
                 viewModel(factory = LearnedSkipsViewModelFactory(settingsRepo))
             LearnedSkipsScreen(
                 viewModel = learnedVm,
-                onBack = { navController.popBackStack() },
+                onBack = { navController.back(backStackEntry) },
                 miniPlayerVisible = playerState.currentSong != null
             )
         }

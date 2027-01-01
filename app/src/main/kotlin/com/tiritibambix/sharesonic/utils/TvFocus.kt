@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
@@ -388,12 +389,14 @@ fun Modifier.tvPressKeys(
             return@onPreviewKeyEvent false
         }
         when (event.type) {
+            // A repeat means the button is being held. One without a first press here is the
+            // end of a press made on the previous screen.
             KeyEventType.KeyDown ->
-                if (!pressed) {
+                if (event.nativeKeyEvent.repeatCount == 0) {
                     pressed = true
                     held = false
-                } else {
-                    held = true // key repeat: the button is being held
+                } else if (pressed) {
+                    held = true
                 }
             KeyEventType.KeyUp -> if (pressed) {
                 pressed = false
