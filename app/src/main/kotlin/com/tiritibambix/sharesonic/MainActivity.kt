@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,7 +36,9 @@ import com.tiritibambix.sharesonic.ui.player.PlayerViewModel
 import com.tiritibambix.sharesonic.ui.player.PlayerViewModelFactory
 import com.tiritibambix.sharesonic.ui.player.rememberAmbientColor
 import com.tiritibambix.sharesonic.ui.theme.SharesonicTheme
+import com.tiritibambix.sharesonic.ui.theme.ThemedSystemBars
 import com.tiritibambix.sharesonic.ui.theme.defaultPrimary
+import com.tiritibambix.sharesonic.ui.theme.rememberThemedConfiguration
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.TvPillShape
 import com.tiritibambix.sharesonic.utils.TvRowShape
@@ -133,7 +136,11 @@ class MainActivity : ComponentActivity() {
                 appTheme = appTheme,
                 accent = if (accentDynamic) animatedAccent else accentArgb?.let { Color(it) },
             ) {
-                CompositionLocalProvider(LocalIsTV provides runningOnTV) {
+                ThemedSystemBars(this@MainActivity, appTheme)
+                CompositionLocalProvider(
+                    LocalIsTV provides runningOnTV,
+                    LocalConfiguration provides rememberThemedConfiguration(appTheme),
+                ) {
                     AppNavGraph()
 
                     MessageBanner(lifecycle)
