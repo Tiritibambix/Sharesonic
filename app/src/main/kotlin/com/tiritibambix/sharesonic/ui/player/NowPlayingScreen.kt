@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -54,6 +55,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -850,7 +852,7 @@ private fun NowPlayingPage(
 
         Spacer(Modifier.height(12.dp))
 
-        NowPlayingTitle(state)
+        NowPlayingTitle(state, scrolls = animate)
         NowPlayingInfo(state, viewModel)
 
         Spacer(Modifier.height(14.dp))
@@ -871,9 +873,16 @@ private fun NowPlayingPage(
     }      // Box (ambient wrapper)
 }
 
-/** Title + subtitle — kept tight, they read as one block. */
+/**
+ * Title + subtitle — kept tight, they read as one block.
+ *
+ * Phone: the title keeps to one line, and a long one scrolls while [scrolls] is true. A
+ * second line was taken from the cover above, which then changed size from one track to
+ * the next. TV: the cover has its own column, so two lines cost nothing.
+ */
 @Composable
-private fun NowPlayingTitle(state: PlayerState) {
+private fun NowPlayingTitle(state: PlayerState, scrolls: Boolean = false) {
+        val isTV = LocalIsTV.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -884,9 +893,10 @@ private fun NowPlayingTitle(state: PlayerState) {
             Text(
                 text = state.currentSong!!.displayName,
                 style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
+                maxLines = if (isTV) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = if (scrolls && !isTV) Modifier.basicMarquee() else Modifier
             )
             val subtitle = buildString {
                 state.currentSong!!.artist?.let { append(it) }
@@ -1318,16 +1328,20 @@ private fun NowPlayingActions(
             }
 
             // Hint: swipe for queue (phone only — TV has no swipe, it uses the tabs).
-            // The line is reserved whatever the queue holds, and only its text
+            // Its place is kept whatever the queue holds, and only its colour
             // comes and goes: with Auto-DJ on, a single-track queue grows to two
             // the moment the next pick is appended, and letting the hint appear
-            // then stole ~14 dp from the cover mid-track.
+            // then stole its height from the cover mid-track.
             if (!isTV) {
+                val hasQueue = state.queue.size > 1
                 Text(
-                    if (state.queue.size > 1) stringResource(R.string.player_swipe_hint) else " ",
+                    stringResource(R.string.player_swipe_hint),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth(),
+                    color = if (hasQueue) MaterialTheme.colorScheme.textSecondary.copy(alpha = 0.5f)
+                            else Color.Transparent,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (hasQueue) Modifier else Modifier.clearAndSetSemantics { }),
                     textAlign = TextAlign.Center
                 )
             }
