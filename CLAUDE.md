@@ -203,7 +203,8 @@ device's own, and stay as they are at that moment.
   through `user/settings`, `{ prefs: { key: string } }`, merged key by key by the server.
 * The web player's keys: `dj_similar`, `dj_min_rating` (0-10), `dj_vpaths` (JSON list; an empty one is ignored
   there, so "all libraries" is spelled out), `dj_filter_on`, `dj_filter_words`, `crossfade`. `null` means the web
-  player switched it off, a missing key that the server never got it. It reads them when its page loads.
+  player switched it off, a missing key that the server never got it. It reads them when its page loads, when
+  its tab comes back after 30 s, and every 2 minutes while paused. It ignores `null` there, so always send "0".
 * Tempo, key, genres, track length and artist cooldown stay in the browser with the web player. They go under our
   own key `sharesonic_autodj` (JSON), for Sharesonic devices only. The Auto-DJ on/off state and "Report plays" are
   not shared.
