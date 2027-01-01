@@ -44,6 +44,7 @@ import com.tiritibambix.sharesonic.playback.PlayerUi
 import com.tiritibambix.sharesonic.playback.QueueSongs
 import com.tiritibambix.sharesonic.playback.togglePlayPause
 import com.tiritibambix.sharesonic.ui.common.CoverFinder
+import com.tiritibambix.sharesonic.ui.common.thumbnailUrl
 import com.tiritibambix.sharesonic.utils.UserMessages
 import com.tiritibambix.sharesonic.widget.WidgetSnapshot
 import com.tiritibambix.sharesonic.widget.cacheWidgetCover
@@ -1680,6 +1681,13 @@ class PlayerViewModel(
     /** Cover URL of any queued song, or null when it has none (or settings aren't loaded yet). */
     fun coverUrl(song: EntryDto): String? = cachedSettings?.let { coverArtUrl(it, song) }
 
+    /** Same cover, in the small size the lists use. */
+    fun thumbnailUrl(song: EntryDto): String? {
+        val settings = cachedSettings ?: return null
+        val art = song.coverArt ?: return null
+        return if (art.isSubsonicArt()) coverArtUrl(settings, song) else settings.thumbnailUrl(art)
+    }
+
     /**
      * Build the cover art URL for a song.
      *
@@ -1689,7 +1697,7 @@ class PlayerViewModel(
     private fun coverArtUrl(settings: ServerSettings, song: EntryDto): String? {
         val id = song.coverArt ?: return null
         val base = settings.serverUrl.trimEnd('/')
-        return if (id.startsWith("al-") || id.startsWith("ar-") || id.isSubsonicNumericId()) {
+        return if (id.isSubsonicArt()) {
             SubsonicClient.coverArtUrl(settings, id, 512)
         } else {
             "$base/album-art/$id?token=${settings.jwtToken}"
@@ -1699,6 +1707,9 @@ class PlayerViewModel(
 
 /** Returns true if this string is a Velvet Subsonic numeric track ID (bare integer). */
 private fun String.isSubsonicNumericId(): Boolean = isNotBlank() && all { it.isDigit() }
+
+private fun String.isSubsonicArt(): Boolean =
+    startsWith("al-") || startsWith("ar-") || isSubsonicNumericId()
 
 class PlayerViewModelFactory(context: Context) : ViewModelProvider.Factory {
     private val appContext = context.applicationContext

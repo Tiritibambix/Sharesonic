@@ -492,6 +492,7 @@ fun NowPlayingScreen(
                 onAddToPlaylist = { song -> playlistTargetSong = song; viewModel.loadPlaylists() },
                 topPadding = topPadding,
                 tvFocus = tvFocus,
+                animate = sheetVisible,
             )
         }
 
@@ -1497,6 +1498,8 @@ private fun QueuePage(
     topPadding: androidx.compose.ui.unit.Dp = 0.dp,
     /** TV: lets a row's add-to-playlist button get the focus back afterwards. */
     tvFocus: NowPlayingTvFocus? = null,
+    /** False while the player is collapsed: the page stays composed, but out of sight. */
+    animate: Boolean,
 ) {
     // TV: rows are keyed by position (no drag on TV, so the order is the queue
     // order), so a move / removal doesn't re-create them; each control registers
@@ -1622,6 +1625,8 @@ private fun QueuePage(
                 if (undoAt == orig) undo()
                 QueueSongRow(
                     index, song, isCurrent,
+                    coverUrl        = viewModel.thumbnailUrl(song),
+                    moving          = animate && state.isPlaying,
                     onClick         = { viewModel.jumpTo(orig) },
                     onAddToPlaylist = {
                         tvFocus?.returnTo = tvRows.requester("add_$orig")
@@ -1741,6 +1746,8 @@ private fun QueuePage(
                     Surface(color = MaterialTheme.colorScheme.surface) {
                         QueueSongRow(
                             index, song, isCurrent,
+                            coverUrl = viewModel.thumbnailUrl(song),
+                            moving = animate && state.isPlaying,
                             onClick = { viewModel.jumpTo(index) },
                             onRemove = null,
                             // Long-press the handle, then drag vertically.
@@ -1851,6 +1858,9 @@ private fun QueueSongRow(
     index: Int,
     song: com.tiritibambix.sharesonic.data.api.models.EntryDto,
     isCurrent: Boolean,
+    coverUrl: String?,
+    /** Whether the bars over the current track's cover move. */
+    moving: Boolean,
     onClick: () -> Unit,
     /** On TV, passed for all rows so a PlaylistAdd button is always visible. */
     onAddToPlaylist: (() -> Unit)? = null,
@@ -1868,7 +1878,7 @@ private fun QueueSongRow(
     fun tvMod(control: String): Modifier =
         tvFocus?.itemModifier("${control}_$index", index) ?: Modifier
     // TV: the row itself isn't clickable — D-pad focus never enters a focused
-    // node's children, so its buttons would be unreachable. The main area (number,
+    // node's children, so its buttons would be unreachable. The main area (cover,
     // title, duration) jumps to the track; the buttons are its siblings.
     Row(
         modifier = Modifier
@@ -1880,7 +1890,7 @@ private fun QueueSongRow(
                 else
                     MaterialTheme.colorScheme.surface
             )
-            .padding(horizontal = if (isTV) 8.dp else 16.dp, vertical = if (isTV) 4.dp else 10.dp),
+            .padding(horizontal = if (isTV) 8.dp else 16.dp, vertical = if (isTV) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1896,10 +1906,10 @@ private fun QueueSongRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                QueueRowContent(index, song, isCurrent)
+                QueueRowContent(song, isCurrent, coverUrl, moving)
             }
         } else {
-            QueueRowContent(index, song, isCurrent)
+            QueueRowContent(song, isCurrent, coverUrl, moving)
         }
 
         // TV: reorder arrows (replace the phone's drag handle)
@@ -1972,30 +1982,15 @@ private fun QueueSongRow(
     }
 }
 
-/** Playing indicator / number, title + artist, duration: shared by phone and TV rows. */
+/** Cover, title + artist, duration: shared by phone and TV rows. */
 @Composable
 private fun RowScope.QueueRowContent(
-    index: Int,
     song: com.tiritibambix.sharesonic.data.api.models.EntryDto,
     isCurrent: Boolean,
+    coverUrl: String?,
+    moving: Boolean,
 ) {
-        // Playing indicator or track number
-        Box(modifier = Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-            if (isCurrent) {
-                Icon(
-                    Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            } else {
-                Text(
-                    "${index + 1}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.textSecondary
-                )
-            }
-        }
+        QueueCover(song, coverUrl, isCurrent, moving)
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
