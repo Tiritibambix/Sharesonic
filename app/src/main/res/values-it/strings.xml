@@ -146,7 +146,6 @@
     <string name="player_more">Altro</string>
     <string name="player_swipe_hint">← Scorri qui per la coda</string>
     <string name="player_share_error">%1$s</string>
-    <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Aggiungi alla playlist</string>
     <string name="player_no_playlists">Nessuna playlist.\nCreane una prima.</string>
     <string name="player_playlist_entry">%1$s  (%2$d)</string>
@@ -460,4 +459,11 @@
     <string name="autodj_sync_choice_message">Le impostazioni di Auto-DJ su Velvet non sono le stesse di questo dispositivo. Quelle che non mantieni verranno sostituite.</string>
     <string name="autodj_sync_keep_server">Quelle di Velvet</string>
     <string name="autodj_sync_keep_device">Quelle di questo dispositivo</string>
+
+    <!-- Track that can't be played -->
+    <string name="player_error_title">Impossibile riprodurre %1$s</string>
+    <string name="player_error_network">Il server non è raggiungibile</string>
+    <string name="player_error_missing">Il file non è più sul server</string>
+    <string name="player_error_format">Questo dispositivo non può leggere il file</string>
+    <string name="player_error_other">Errore: %1$s</string>
 </resources>

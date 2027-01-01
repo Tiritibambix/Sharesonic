@@ -797,8 +797,12 @@ also publishes the track title, rating and cover to the widget (`publishTrack`).
 ### Telling the user about a failure
 
 A ViewModel action with no screen state of its own (playlist add / remove / rename / reorder,
-save queue) reports a failure with `UserMessages.show(R.string.…)`; `MainActivity` shows it as
-a toast in the app's language. Never drop a `Result.Error` from an action the user asked for.
+save queue) reports a failure with `UserMessages.show(R.string.…)`. `ui/components/MessageBanner.kt`,
+drawn over the whole app by `MainActivity`, shows the latest one in the app's language: a card that
+slides in from the top and never moves the page. Never add an error line inside the player or a list.
+A track that can't be played uses it too, with the reason and a Retry button
+(`PlayerViewModel.showPlaybackError`); the message goes away as soon as the player is prepared again.
+Never drop a `Result.Error` from an action the user asked for.
 `Result.Error.code == VelvetRepository.NAME_TAKEN` (400) means the playlist name is in use.
 
 ### Stored credentials

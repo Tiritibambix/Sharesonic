@@ -145,7 +145,6 @@
     <string name="player_more">その他</string>
     <string name="player_swipe_hint">← ここをスワイプでキュー</string>
     <string name="player_share_error">%1$s</string>
-    <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">プレイリストに追加</string>
     <string name="player_no_playlists">プレイリストがありません。\n先に作成してください。</string>
     <string name="player_playlist_entry">%1$s  (%2$d)</string>
@@ -455,4 +454,11 @@
     <string name="autodj_sync_choice_message">Velvet の Auto-DJ 設定はこの端末のものと異なります。残さないほうは置き換えられます。</string>
     <string name="autodj_sync_keep_server">Velvet の設定</string>
     <string name="autodj_sync_keep_device">この端末の設定</string>
+
+    <!-- Track that can't be played -->
+    <string name="player_error_title">%1$s を再生できませんでした</string>
+    <string name="player_error_network">サーバーに接続できません</string>
+    <string name="player_error_missing">ファイルがサーバーにありません</string>
+    <string name="player_error_format">この端末ではこのファイルを再生できません</string>
+    <string name="player_error_other">エラー: %1$s</string>
 </resources>

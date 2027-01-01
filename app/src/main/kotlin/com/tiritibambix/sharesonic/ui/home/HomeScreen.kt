@@ -295,7 +295,8 @@ fun HomeScreen(
                     item(key = SHELF_FOLDERS) {
                         FolderShelf(
                             folders = home.folders,
-                            error = (roots as? BrowserState.Error)?.message,
+                            // Once known, the folders stay when reloading them fails.
+                            error = (roots as? BrowserState.Error)?.message?.takeIf { home.folders == null },
                             focus = focus,
                             onOpenAll = {
                                 val parent = home.foldersParent

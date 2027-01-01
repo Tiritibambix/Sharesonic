@@ -145,7 +145,6 @@
     <string name="player_more">더보기</string>
     <string name="player_swipe_hint">← 여기를 밀어 대기열 보기</string>
     <string name="player_share_error">%1$s</string>
-    <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">재생목록에 추가</string>
     <string name="player_no_playlists">재생목록이 없습니다.\n먼저 만드세요.</string>
     <string name="player_playlist_entry">%1$s  (%2$d)</string>
@@ -455,4 +454,11 @@
     <string name="autodj_sync_choice_message">Velvet의 Auto-DJ 설정이 이 기기와 다릅니다. 유지하지 않는 설정은 대체됩니다.</string>
     <string name="autodj_sync_keep_server">Velvet의 설정</string>
     <string name="autodj_sync_keep_device">이 기기의 설정</string>
+
+    <!-- Track that can't be played -->
+    <string name="player_error_title">%1$s을(를) 재생할 수 없습니다</string>
+    <string name="player_error_network">서버에 연결할 수 없습니다</string>
+    <string name="player_error_missing">파일이 서버에 없습니다</string>
+    <string name="player_error_format">이 기기에서 재생할 수 없는 파일입니다</string>
+    <string name="player_error_other">오류: %1$s</string>
 </resources>

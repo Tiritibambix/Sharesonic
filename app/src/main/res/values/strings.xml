@@ -155,7 +155,6 @@
     <string name="player_more">More</string>
     <string name="player_swipe_hint">← Swipe here for queue</string>
     <string name="player_share_error">%1$s</string>
-    <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Add to playlist</string>
     <string name="player_no_playlists">No playlists yet.\nCreate one in the Playlists screen first.</string>
     <string name="player_playlist_entry">%1$s  (%2$d)</string>
@@ -479,4 +478,11 @@
     <string name="autodj_sync_choice_message">The Auto-DJ settings on Velvet are not the same as on this device. The ones you don\'t keep will be replaced.</string>
     <string name="autodj_sync_keep_server">Velvet\'s</string>
     <string name="autodj_sync_keep_device">This device\'s</string>
+
+    <!-- Track that can't be played -->
+    <string name="player_error_title">Couldn\'t play %1$s</string>
+    <string name="player_error_network">The server can\'t be reached</string>
+    <string name="player_error_missing">The file is no longer on the server</string>
+    <string name="player_error_format">This device can\'t read this file</string>
+    <string name="player_error_other">Error: %1$s</string>
 </resources>

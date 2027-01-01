@@ -145,7 +145,6 @@
     <string name="player_more">更多</string>
     <string name="player_swipe_hint">← 在此滑动查看队列</string>
     <string name="player_share_error">%1$s</string>
-    <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">加入播放列表</string>
     <string name="player_no_playlists">暂无播放列表。\n请先创建一个。</string>
     <string name="player_playlist_entry">%1$s  (%2$d)</string>
@@ -455,4 +454,11 @@
     <string name="autodj_sync_choice_message">Velvet 上的 Auto-DJ 设置与此设备不同。未保留的设置将被替换。</string>
     <string name="autodj_sync_keep_server">Velvet 的设置</string>
     <string name="autodj_sync_keep_device">此设备的设置</string>
+
+    <!-- Track that can't be played -->
+    <string name="player_error_title">无法播放 %1$s</string>
+    <string name="player_error_network">无法连接服务器</string>
+    <string name="player_error_missing">文件已不在服务器上</string>
+    <string name="player_error_format">此设备无法读取该文件</string>
+    <string name="player_error_other">错误：%1$s</string>
 </resources>

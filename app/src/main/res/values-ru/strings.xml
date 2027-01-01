@@ -148,7 +148,6 @@
     <string name="player_more">Ещё</string>
     <string name="player_swipe_hint">← Проведите здесь для очереди</string>
     <string name="player_share_error">%1$s</string>
-    <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Добавить в плейлист</string>
     <string name="player_no_playlists">Нет плейлистов.\nСоздайте один.</string>
     <string name="player_playlist_entry">%1$s  (%2$d)</string>
@@ -470,4 +469,11 @@
     <string name="autodj_sync_choice_message">Настройки Auto-DJ в Velvet отличаются от настроек на этом устройстве. Те, что вы не оставите, будут заменены.</string>
     <string name="autodj_sync_keep_server">Настройки Velvet</string>
     <string name="autodj_sync_keep_device">Настройки этого устройства</string>
+
+    <!-- Track that can't be played -->
+    <string name="player_error_title">Не удалось воспроизвести: %1$s</string>
+    <string name="player_error_network">Сервер недоступен</string>
+    <string name="player_error_missing">Файла больше нет на сервере</string>
+    <string name="player_error_format">Устройство не может прочитать этот файл</string>
+    <string name="player_error_other">Ошибка: %1$s</string>
 </resources>

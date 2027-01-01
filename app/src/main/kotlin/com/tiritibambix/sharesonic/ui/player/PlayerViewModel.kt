@@ -91,7 +91,6 @@ data class PlayerState(
     val durationMs: Long = 0L,
     val shareUrl: String? = null,
     val shareLoading: Boolean = false,
-    val playbackError: String? = null,
     /** True while Auto-DJ is running — queue auto-extends as tracks are consumed. */
     val autoDjEnabled: Boolean = false,
     /** Live audio bitrate of the currently playing track, in kbps (null if unknown). Shown on Now Playing only. */
@@ -319,13 +318,11 @@ class PlayerViewModel(
                     override fun onTracksChanged(tracks: Tracks) = updateAudioFormat(tracks)
                     override fun onPlayerErrorChanged(error: PlaybackException?) {
                         // Null once the player is prepared again: the message is stale.
-                        if (error == null) clearPlaybackError()
+                        if (error == null) dismissPlaybackError()
                     }
                     override fun onPlayerError(error: PlaybackException) {
-                        val msg = error.cause?.message?.takeIf { it.isNotBlank() }
-                            ?: error.message?.takeIf { it.isNotBlank() }
-                            ?: "Playback error (${error.errorCode})"
-                        _state.update { it.copy(playbackError = msg, isPlaying = false) }
+                        _state.update { it.copy(isPlaying = false) }
+                        showPlaybackError(error)
                     }
                 })
                 _state.update { it.copy(repeatMode = ctrl.repeatMode) }
@@ -923,9 +920,9 @@ class PlayerViewModel(
                 audioBitrateKbps = null,
                 audioSampleRateHz = null,
                 audioChannels = null,
-                playbackError = null,
             )
         }
+        dismissPlaybackError()
         viewModelScope.launch {
             val ctrl = controllerDeferred.await()
             ctrl.stop()
@@ -1452,12 +1449,58 @@ class PlayerViewModel(
 
     fun clearShare() = _state.update { it.copy(shareUrl = null) }
 
-    fun clearPlaybackError() = _state.update { it.copy(playbackError = null) }
+    // ── Playback errors ───────────────────────────────────────────────────────
+
+    /** The message about the track that couldn't be played, while it is still true. */
+    private var playbackError: UserMessages.Message? = null
+
+    private fun showPlaybackError(error: PlaybackException) {
+        val message = UserMessages.Message(
+            text = UserMessages.Text(
+                R.string.player_error_title,
+                _state.value.currentSong?.displayName.orEmpty(),
+            ),
+            detail = playbackErrorReason(error),
+            // The player is stopped: play prepares it again, from where it was.
+            action = UserMessages.Action(R.string.common_retry) { playPause() },
+        )
+        playbackError = message
+        UserMessages.show(message)
+    }
+
+    private fun dismissPlaybackError() {
+        playbackError?.let { UserMessages.dismiss(it) }
+        playbackError = null
+    }
+
+    private fun playbackErrorReason(error: PlaybackException): UserMessages.Text {
+        // The HTTP status only reaches the app in the text: the exception itself stays in
+        // the service.
+        val technical = error.cause?.message?.takeIf { it.isNotBlank() } ?: error.errorCodeName
+        return when (error.errorCode) {
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
+                UserMessages.Text(R.string.player_error_network)
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ->
+                UserMessages.Text(R.string.player_error_missing)
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
+                if (technical.endsWith(": 404")) UserMessages.Text(R.string.player_error_missing)
+                else UserMessages.Text(R.string.player_error_other, technical)
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
+                UserMessages.Text(R.string.player_error_format)
+            else -> UserMessages.Text(R.string.player_error_other, technical)
+        }
+    }
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
 
     override fun onCleared() {
         PlayerUi.detached()
+        dismissPlaybackError() // its button needs this model
         if (controllerDeferred.isCompleted) {
             controllerDeferred.getCompleted().release()
         }

@@ -1317,32 +1317,6 @@ private fun NowPlayingActions(
                 }
             }
 
-            // Playback error (stream failed)
-            state.playbackError?.let { err ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "⚠ $err",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        onClick = {
-                            viewModel.clearPlaybackError()
-                            // TV: this button disappears — hand focus to play/pause.
-                            if (isTV) runCatching { tvFocus.play.requestFocus() }
-                        },
-                        modifier = Modifier.tvFocusRing(isTV, TvPillShape)
-                    ) {
-                        Text(stringResource(R.string.common_dismiss), style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
-
             // Hint: swipe for queue (phone only — TV has no swipe, it uses the tabs).
             // The line is reserved whatever the queue holds, and only its text
             // comes and goes: with Auto-DJ on, a single-track queue grows to two

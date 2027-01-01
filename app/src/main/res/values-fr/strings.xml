@@ -155,7 +155,6 @@
     <string name="player_more">Plus</string>
     <string name="player_swipe_hint">← Glissez ici pour la file</string>
     <string name="player_share_error">%1$s</string>
-    <string name="player_playback_error">⚠ %1$s</string>
     <string name="player_add_playlist_title">Ajouter à une liste</string>
     <string name="player_no_playlists">Aucune liste pour l\'instant.\nCréez-en une dans l\'écran Listes.</string>
     <string name="player_playlist_entry">%1$s  (%2$d)</string>
@@ -479,4 +478,11 @@
     <string name="autodj_sync_choice_message">Les réglages de l\'Auto-DJ sur Velvet ne sont pas les mêmes que sur cet appareil. Ceux que vous ne gardez pas seront remplacés.</string>
     <string name="autodj_sync_keep_server">Ceux de Velvet</string>
     <string name="autodj_sync_keep_device">Ceux de cet appareil</string>
+
+    <!-- Track that can't be played -->
+    <string name="player_error_title">Impossible de lire %1$s</string>
+    <string name="player_error_network">Le serveur est injoignable</string>
+    <string name="player_error_missing">Le fichier n\'est plus sur le serveur</string>
+    <string name="player_error_format">Cet appareil ne sait pas lire ce fichier</string>
+    <string name="player_error_other">Erreur : %1$s</string>
 </resources>
