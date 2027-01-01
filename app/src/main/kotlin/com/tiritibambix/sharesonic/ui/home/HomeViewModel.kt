@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.HomeDay
 import com.tiritibambix.sharesonic.data.RecentAlbum
 import com.tiritibambix.sharesonic.data.Result
@@ -13,10 +14,12 @@ import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.api.models.EntryDto
 import com.tiritibambix.sharesonic.data.settings.ServerSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
+import com.tiritibambix.sharesonic.utils.UserMessages
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -45,6 +48,8 @@ data class HomeState(
     val mixes: List<HomeMix> = emptyList(),
     /** True until the first load of the shelves is over. */
     val loading: Boolean = true,
+    /** The user pulled the page down and it isn't up to date yet. */
+    val refreshing: Boolean = false,
 )
 
 /**
@@ -82,47 +87,75 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
 
     fun refresh() {
         loadJob?.cancel()
+        _state.update { it.copy(refreshing = false) }
+        loadJob = viewModelScope.launch { load() }
+    }
+
+    /** The user pulled the page down: reload everything, the hourly random picks included. */
+    fun pullRefresh() {
+        loadJob?.cancel()
+        _state.update { it.copy(refreshing = true) }
         loadJob = viewModelScope.launch {
-            val settings = settingsRepo.settings.first()
-            _state.update { it.copy(username = settings.username) }
-            val token = if (settings.isConfigured) VelvetSession.ensureToken(settings) else null
-            if (token == null) {
-                // The folder row reports the sign-in problem (root browser's state).
-                _state.update { it.copy(loading = false) }
-                return@launch
-            }
-            _session.value = settings.copy(jwtToken = token)
-            val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
-            refreshPicks(velvet, token)
-            coroutineScope {
-                launch { loadRecentAlbums(velvet, token) }
-                launch { loadContinueListening(velvet, token) }
-                launch { loadSummary(velvet, token) }
-                launch { loadMostPlayed(velvet, token) }
-            }
-            loadedAtMs = SystemClock.elapsedRealtime()
-            _state.update { it.copy(loading = false) }
+            // An answer within the same frame would leave the indicator stuck on screen.
+            val shown = launch { delay(MIN_INDICATOR_MS) }
+            picksJob?.cancel()
+            picksAtMs = 0L
+            val loaded = load()
+            shown.join()
+            _state.update { it.copy(refreshing = false) }
+            if (!loaded) UserMessages.show(R.string.home_refresh_failed)
         }
     }
 
-    private suspend fun loadRecentAlbums(velvet: VelvetRepository, token: String) {
+    /** False when nothing could be loaded. The random picks go on loading after it returns. */
+    private suspend fun load(): Boolean {
+        val settings = settingsRepo.settings.first()
+        _state.update { it.copy(username = settings.username) }
+        val token = if (settings.isConfigured) VelvetSession.ensureToken(settings) else null
+        if (token == null) {
+            // The folder row reports the sign-in problem (root browser's state).
+            _state.update { it.copy(loading = false) }
+            return false
+        }
+        _session.value = settings.copy(jwtToken = token)
+        val velvet = VelvetRepository(VelvetClient.build(settings.serverUrl))
+        refreshPicks(velvet, token)
+        val answered = coroutineScope {
+            listOf(
+                async { loadRecentAlbums(velvet, token) },
+                async { loadContinueListening(velvet, token) },
+                async { loadSummary(velvet, token) },
+                async { loadMostPlayed(velvet, token) },
+            ).awaitAll()
+        }
+        loadedAtMs = SystemClock.elapsedRealtime()
+        _state.update { it.copy(loading = false) }
+        return answered.any { it }
+    }
+
+    // Each of these returns false when the server didn't answer.
+
+    private suspend fun loadRecentAlbums(velvet: VelvetRepository, token: String): Boolean {
         val r = velvet.recentAlbums(token, RECENT_FILES)
-        if (r is Result.Success) _state.update { it.copy(recentAlbums = r.data.take(SHELF_SIZE)) }
+        if (r !is Result.Success) return false
+        _state.update { it.copy(recentAlbums = r.data.take(SHELF_SIZE)) }
+        return true
     }
 
     /** The latest plays, one song per album. */
-    private suspend fun loadContinueListening(velvet: VelvetRepository, token: String) {
+    private suspend fun loadContinueListening(velvet: VelvetRepository, token: String): Boolean {
         val r = velvet.recentlyPlayed(token, RECENT_PLAYS)
-        if (r !is Result.Success) return
+        if (r !is Result.Success) return false
         val songs = r.data
             .distinctBy { it.artist.orEmpty() to (it.album?.takeIf(String::isNotBlank) ?: it.id.substringBeforeLast('/')) }
             .take(SHELF_SIZE)
         _state.update { it.copy(continueListening = songs) }
+        return true
     }
 
-    private suspend fun loadSummary(velvet: VelvetRepository, token: String) {
+    private suspend fun loadSummary(velvet: VelvetRepository, token: String): Boolean {
         val r = velvet.homeSummary(token)
-        if (r !is Result.Success) return
+        if (r !is Result.Success) return false
         _state.update {
             it.copy(
                 todayCount = r.data.todayCount,
@@ -131,12 +164,13 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
                 days = r.data.days,
             )
         }
+        return true
     }
 
     /** The most played songs, split between older releases and the rest. */
-    private suspend fun loadMostPlayed(velvet: VelvetRepository, token: String) {
+    private suspend fun loadMostPlayed(velvet: VelvetRepository, token: String): Boolean {
         val r = velvet.mostPlayed(token, MOST_PLAYED)
-        if (r !is Result.Success) return
+        if (r !is Result.Success) return false
         val cutoff = LocalDate.now().year - NOSTALGIA_YEARS
         val (old, recent) = r.data.partition { song -> (song.year ?: 0) in 1 until cutoff }
         val nostalgia = old.takeIf { it.size >= MIN_SPLIT }.orEmpty()
@@ -148,14 +182,16 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
                 mostPlayed = if (nostalgia.isEmpty() && favourites.isEmpty()) r.data.take(SHELF_SIZE) else emptyList(),
             )
         }
+        return true
     }
 
     // ── Random picks: never played, mixes ─────────────────────────────────────
 
     /**
-     * Renewed every hour only: picked at random, they would otherwise be replaced under the
-     * user's eyes each time the screen shows. On their own, not to hold up the other shelves
-     * (similar artists can take the server several seconds).
+     * Renewed every hour only, or when the user pulls the page down: picked at random, they
+     * would otherwise be replaced under the user's eyes each time the screen shows. On their
+     * own, not to hold up the other shelves (similar artists can take the server several
+     * seconds).
      */
     private fun refreshPicks(velvet: VelvetRepository, token: String) {
         if (picksJob?.isActive == true) return
@@ -232,6 +268,7 @@ class HomeViewModel(private val settingsRepo: SettingsRepository) : ViewModel() 
         /** Below this many songs, a "most played" half is not worth a shelf. */
         private const val MIN_SPLIT = 3
         private const val STALE_MS = 60_000L
+        private const val MIN_INDICATOR_MS = 600L
         private const val PICKS_STALE_MS = 3_600_000L
         /** Never-played songs asked for before keeping one per album. */
         private const val GEMS_ASKED = 60

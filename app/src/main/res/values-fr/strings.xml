@@ -466,4 +466,17 @@
     <string name="share_failed">Impossible de créer le lien</string>
     <string name="links_revoke_failed">Impossible de révoquer le lien</string>
     <string name="rating_failed">Impossible d\'enregistrer la note</string>
+
+    <!-- Home: pull to refresh -->
+    <string name="home_refresh_failed">Impossible de mettre à jour l\'accueil</string>
+    <!-- Auto-DJ settings shared with the server -->
+    <string name="autodj_section_sync">Synchronisation</string>
+    <string name="autodj_sync">Mêmes réglages que sur Velvet</string>
+    <string name="autodj_sync_on_desc">Un changement fait ici vaut aussi pour le lecteur web et vos autres appareils, et inversement. Le tempo, la tonalité, les genres, la durée et l\'espacement des artistes ne sont partagés qu\'entre appareils Sharesonic.</string>
+    <string name="autodj_sync_off_desc">Les réglages ci-dessous restent propres à cet appareil</string>
+    <string name="autodj_sync_failed">Impossible de récupérer les réglages de Velvet</string>
+    <string name="autodj_sync_choice_title">Quels réglages garder ?</string>
+    <string name="autodj_sync_choice_message">Les réglages de l\'Auto-DJ sur Velvet ne sont pas les mêmes que sur cet appareil. Ceux que vous ne gardez pas seront remplacés.</string>
+    <string name="autodj_sync_keep_server">Ceux de Velvet</string>
+    <string name="autodj_sync_keep_device">Ceux de cet appareil</string>
 </resources>

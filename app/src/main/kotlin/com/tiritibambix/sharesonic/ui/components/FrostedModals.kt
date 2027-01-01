@@ -489,6 +489,42 @@ fun FrostedConfirmDialog(
     }
 }
 
+/** A question with several answers, one button each ([choices]: its text, what it does), and
+ *  Cancel. The answers are stacked: side by side, they don't fit in every language. */
+@Composable
+fun FrostedChoiceDialog(
+    title: String,
+    message: String,
+    choices: List<Pair<String, () -> Unit>>,
+    onDismiss: () -> Unit,
+) {
+    val isTV = LocalIsTV.current
+    FrostedOverlay(onDismiss = onDismiss) {
+        FrostedCard {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.textSecondary,
+            )
+            choices.forEach { (label, onClick) ->
+                FilledTonalButton(
+                    onClick = onClick,
+                    modifier = Modifier.fillMaxWidth().tvFocusRing(isTV, TvPillShape),
+                ) { Text(label) }
+            }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.End).tvFocusRing(isTV, TvPillShape),
+            ) { Text(stringResource(R.string.common_cancel)) }
+        }
+    }
+}
+
 /**
  * Generic frosted-glass single-line text prompt (title + optional hint + one
  * field + Cancel/Confirm). Used for "Save queue as playlist" and reusable for

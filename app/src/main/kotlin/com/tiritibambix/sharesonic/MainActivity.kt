@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tiritibambix.sharesonic.R
+import com.tiritibambix.sharesonic.data.AutoDjSync
 import com.tiritibambix.sharesonic.data.settings.AppTheme
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.ui.navigation.AppNavGraph
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
@@ -77,6 +79,12 @@ class MainActivity : ComponentActivity() {
             setLocale(locale)
         }
         super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
+    /** The Auto-DJ settings may have been changed on another device meanwhile. */
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch { AutoDjSync.sync(SettingsRepository(applicationContext)) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

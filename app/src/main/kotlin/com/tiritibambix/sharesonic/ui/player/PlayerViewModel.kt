@@ -116,6 +116,9 @@ data class PlayerState(
     /** The queue starts over after its last track. */
     val wraps: Boolean get() = repeatMode == Player.REPEAT_MODE_ALL && queue.size > 1
 
+    /** Auto-DJ is on and adds songs. It adds none while the whole queue repeats. */
+    val autoDjAdds: Boolean get() = autoDjEnabled && repeatMode != Player.REPEAT_MODE_ALL
+
     /** Place of the track after / before the current one, null when there is none. */
     val nextIndex: Int?
         get() = when {
@@ -144,7 +147,7 @@ data class PlayerState(
      */
     val canSkipNext: Boolean
         get() = nextIndex != null ||
-            (autoDjEnabled && currentSong?.id?.isSubsonicNumericId() == false)
+            (autoDjAdds && currentSong?.id?.isSubsonicNumericId() == false)
 }
 
 class PlayerViewModel(
@@ -265,6 +268,9 @@ class PlayerViewModel(
                     }
                     override fun onRepeatModeChanged(repeatMode: Int) {
                         _state.update { it.copy(repeatMode = repeatMode) }
+                        // Auto-DJ may have a next track to find again.
+                        prefetchedFor = null
+                        prefetchBackstopFor = null
                     }
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         ctrl.volume = 1f   // restore from any crossfade fade-out
@@ -778,7 +784,7 @@ class PlayerViewModel(
                     // mid-fade: the rest would stay quiet.
                     ctrl.volume = 1f
                 }
-                if (_state.value.autoDjEnabled) {
+                if (_state.value.autoDjAdds) {
                     // Prefetch the next Auto-DJ pick as soon as the current track is
                     // the last queued one — Velvet's current timing. Firing ~2 s in
                     // (not at the transition instant, which used to stall the start)
@@ -1014,14 +1020,14 @@ class PlayerViewModel(
      * Kept separate from [addToQueue] so a manual add-to-queue swipe can never
      * trigger an accidental skip.
      *
-     * A pick that lands after the queue was cleared, or Auto-DJ switched off, is dropped:
-     * it must never restart the music the user just stopped.
+     * A pick that lands after the queue was cleared, Auto-DJ switched off or the queue set
+     * to repeat is dropped: it must never restart the music the user just stopped.
      */
     private fun enqueueDjTrack(song: EntryDto) {
         viewModelScope.launch {
             val settings = settings()
             val ctrl = controllerDeferred.await()
-            if (_state.value.queue.isEmpty() || !_state.value.autoDjEnabled) {
+            if (_state.value.queue.isEmpty() || !_state.value.autoDjAdds) {
                 djSkipPending = false
                 return@launch
             }
@@ -1157,7 +1163,7 @@ class PlayerViewModel(
         // when it lands — mirrors Velvet's next() → autoDJFetch(). Native music
         // only; search-result (Subsonic numeric-id) tracks can't seed Auto-DJ.
         val cur = q.currentSong ?: return
-        if (q.autoDjEnabled && !cur.id.isSubsonicNumericId()) {
+        if (q.autoDjAdds && !cur.id.isSubsonicNumericId()) {
             djSkipPending = true
             val token = ++djSkipToken
             autoDj.fetchNext(viewModelScope, onUnavailable = {
@@ -1180,16 +1186,15 @@ class PlayerViewModel(
     // ── Repeat and shuffle ────────────────────────────────────────────────────
 
     /**
-     * Off → whole queue → this track → off. With Auto-DJ on, the whole queue is left out:
-     * that queue has no end to start over from. Turning Auto-DJ on ends such a repeat (see
-     * PlaybackService).
+     * Off → whole queue → this track → off. Auto-DJ stays on while the queue repeats but adds
+     * nothing ([PlayerState.autoDjAdds]), and carries on afterwards. Turning Auto-DJ on ends
+     * such a repeat (see PlaybackService).
      */
     fun cycleRepeat() {
         viewModelScope.launch {
             val ctrl = controllerDeferred.await()
             ctrl.repeatMode = when (ctrl.repeatMode) {
-                Player.REPEAT_MODE_OFF ->
-                    if (_state.value.autoDjEnabled) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                 else -> Player.REPEAT_MODE_OFF
             }

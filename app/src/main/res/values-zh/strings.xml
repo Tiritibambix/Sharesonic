@@ -442,4 +442,17 @@
     <string name="share_failed">无法创建链接</string>
     <string name="links_revoke_failed">无法撤销链接</string>
     <string name="rating_failed">无法保存评分</string>
+
+    <!-- Home: pull to refresh -->
+    <string name="home_refresh_failed">无法更新主页</string>
+    <!-- Auto-DJ settings shared with the server -->
+    <string name="autodj_section_sync">同步</string>
+    <string name="autodj_sync">与 Velvet 使用相同设置</string>
+    <string name="autodj_sync_on_desc">在此处的更改也会应用到网页播放器和你的其他设备，反之亦然。速度、调性、流派、时长和艺人间隔仅在 Sharesonic 设备之间共享。</string>
+    <string name="autodj_sync_off_desc">以下设置仅保留在此设备上</string>
+    <string name="autodj_sync_failed">无法从 Velvet 获取设置</string>
+    <string name="autodj_sync_choice_title">要保留哪些设置？</string>
+    <string name="autodj_sync_choice_message">Velvet 上的 Auto-DJ 设置与此设备不同。未保留的设置将被替换。</string>
+    <string name="autodj_sync_keep_server">Velvet 的设置</string>
+    <string name="autodj_sync_keep_device">此设备的设置</string>
 </resources>

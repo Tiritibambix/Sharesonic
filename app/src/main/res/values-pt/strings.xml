@@ -447,4 +447,17 @@
     <string name="share_failed">Não foi possível criar o link</string>
     <string name="links_revoke_failed">Não foi possível revogar o link</string>
     <string name="rating_failed">Não foi possível salvar a classificação</string>
+
+    <!-- Home: pull to refresh -->
+    <string name="home_refresh_failed">Não foi possível atualizar o início</string>
+    <!-- Auto-DJ settings shared with the server -->
+    <string name="autodj_section_sync">Sincronização</string>
+    <string name="autodj_sync">As mesmas definições do Velvet</string>
+    <string name="autodj_sync_on_desc">Uma alteração feita aqui também vale para o leitor web e os outros dispositivos, e vice-versa. O tempo, o tom, os géneros, a duração e o intervalo entre artistas só são partilhados entre dispositivos com Sharesonic.</string>
+    <string name="autodj_sync_off_desc">As definições abaixo ficam neste dispositivo</string>
+    <string name="autodj_sync_failed">Não foi possível obter as definições do Velvet</string>
+    <string name="autodj_sync_choice_title">Que definições queres manter?</string>
+    <string name="autodj_sync_choice_message">As definições do Auto-DJ no Velvet não são as mesmas deste dispositivo. As que não mantiveres serão substituídas.</string>
+    <string name="autodj_sync_keep_server">As do Velvet</string>
+    <string name="autodj_sync_keep_device">As deste dispositivo</string>
 </resources>

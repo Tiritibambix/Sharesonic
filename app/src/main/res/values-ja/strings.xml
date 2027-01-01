@@ -442,4 +442,17 @@
     <string name="share_failed">リンクを作成できませんでした</string>
     <string name="links_revoke_failed">リンクを無効にできませんでした</string>
     <string name="rating_failed">評価を保存できませんでした</string>
+
+    <!-- Home: pull to refresh -->
+    <string name="home_refresh_failed">ホームを更新できませんでした</string>
+    <!-- Auto-DJ settings shared with the server -->
+    <string name="autodj_section_sync">同期</string>
+    <string name="autodj_sync">Velvet と同じ設定を使う</string>
+    <string name="autodj_sync_on_desc">ここでの変更はウェブプレーヤーや他の端末にも反映され、その逆も同様です。テンポ、キー、ジャンル、曲の長さ、アーティストの間隔は Sharesonic の端末間でのみ共有されます。</string>
+    <string name="autodj_sync_off_desc">以下の設定はこの端末だけのものです</string>
+    <string name="autodj_sync_failed">Velvet から設定を取得できませんでした</string>
+    <string name="autodj_sync_choice_title">どちらの設定を残しますか？</string>
+    <string name="autodj_sync_choice_message">Velvet の Auto-DJ 設定はこの端末のものと異なります。残さないほうは置き換えられます。</string>
+    <string name="autodj_sync_keep_server">Velvet の設定</string>
+    <string name="autodj_sync_keep_device">この端末の設定</string>
 </resources>

@@ -88,7 +88,7 @@ The goal is an app that does a handful of things well:
 11. **Track info dialog** — opened from the ⋮ More sheet, rendered as a solid `Surface` (rounded 20 dp, theme `surface` colour, primary-tinted border) over a frosted-glass backdrop (`Modifier.blur(18.dp)` on the Scaffold when open, dark scrim between). Key/value metadata grid (title, artist, album, year, track, genres, BPM, key, duration, format, live bitrate, sample rate, channels, rating) with the full file path in a monospace card — selectable — at the bottom. Missing fields (typical of songs queued from search) are fetched fresh from `/api/v1/db/metadata` when the dialog opens
 12. **Sleep timer sheet** — opened from the ⋮ More sheet. Presets 15/30/45/60/90 min + custom, "cancel timer" when active. Hooked into the existing 500 ms position-polling loop in `PlayerViewModel`; the remaining time is exposed in `PlayerState.sleepRemainingMs` and the ⋮ icon is tinted with the accent colour while a timer is armed
 13. **Lyrics sheet** — opened from the ⋮ More sheet. Fetches lyrics for the current track via `/api/v1/lyrics` (server already parses synced/plain lines — no client-side LRC stripping). Timed lyrics follow the song (lit line kept in the middle, position read every 100 ms from the controller, scrolling by hand suspends it for 4 s) and tapping a line plays from it; TV: the block is one focus stop, Up / Down pick a line, OK plays from it. The sheet refetches when the track changes. Loading / plain text / "No lyrics found" / error states
-14. **Home** (`ui/home/`) — the start destination once a server is configured (`Screen.Home`); Back exits the app. Top to bottom: **folder row** (small icon + name tiles, scrolls sideways and away with the page; with a single library its sub-folders are shown instead, `HomeViewModel.setRoots`; the row's title opens the full browser), greeting + listening counters, **Auto-DJ card** ("More like *song*": the current track, else the last one played; a start button while Auto-DJ is off, `PlayerViewModel.startAutoDjFrom`), then Velvet's shelves: Recently added (album folders), Continue listening (one song per album), Yesterday, the same day last week / month / year, Nostalgia (most played, over 10 years old), Current favourites, or a single Most played when neither half has 3 songs. **Your mixes** (cards on a pile, `HomeMixes.kt`) come after Continue listening and **Never-played gems** after the past days, see [Home mixes](#home-mixes). An empty shelf is not shown. **Tapping a song plays it, tapping an album opens its folder**; the shelves scroll sideways, so queue / playlist are in the long-press menu (hold OK or Menu on TV, `tvPressKeys`) instead of swipes. Shelves reload when the screen shows and is over a minute old. The library roots and folder actions (play all, shuffle, share) come from a root `FolderBrowserViewModel`. The drawer is `ui/components/AppDrawer.kt`, shared with the Folder Browser. The top bar also has a whole-library shuffle
+14. **Home** (`ui/home/`) — the start destination once a server is configured (`Screen.Home`); Back exits the app. Top to bottom: **folder row** (small icon + name tiles, scrolls sideways and away with the page; with a single library its sub-folders are shown instead, `HomeViewModel.setRoots`; the row's title opens the full browser), greeting + listening counters, **Auto-DJ card** ("More like *song*": the current track, else the last one played; a start button while Auto-DJ is off, `PlayerViewModel.startAutoDjFrom`), then Velvet's shelves: Recently added (album folders), Continue listening (one song per album), Yesterday, the same day last week / month / year, Nostalgia (most played, over 10 years old), Current favourites, or a single Most played when neither half has 3 songs. **Your mixes** (cards on a pile, `HomeMixes.kt`) come after Continue listening and **Never-played gems** after the past days, see [Home mixes](#home-mixes). An empty shelf is not shown. **Tapping a song plays it, tapping an album opens its folder**; the shelves scroll sideways, so queue / playlist are in the long-press menu (hold OK or Menu on TV, `tvPressKeys`) instead of swipes. Shelves reload when the screen shows and is over a minute old, or when the page is pulled down (phone; `HomeViewModel.pullRefresh`, which also renews the mixes and gems). The library roots and folder actions (play all, shuffle, share) come from a root `FolderBrowserViewModel`. The drawer is `ui/components/AppDrawer.kt`, shared with the Folder Browser. The top bar also has a whole-library shuffle
 
 15. **Statistics** (`ui/stats/`) — drawer entry. Week / Month / Year chips, arrows to go back in time, then: time listened, plays, different songs, songs never played before; two single-colour bar charts (plays by hour, by weekday; tap a bar to read it, the highest one by default); the 10 most played artists and songs. Tapping an artist opens `ArtistResultsScreen` through its own route (`Screen.StatsArtist`, fed by `StatsViewModel`), tapping a song plays it. The charts come before the lists because on TV nothing after the last focusable row could be scrolled to
 
@@ -177,9 +177,9 @@ POST /api/v1/user/settings   { queue: {...} }        // merged server-side
 ```
 
 Velvet stores each user's preferences **and** playback queue so a session can be
-picked up on another device. Sharesonic reads and writes **only `queue`**: `prefs`
-holds the web player's own settings (volume, theme, the `dj_*` keys) and writing
-them from the app would overwrite them.
+picked up on another device. Sharesonic reads and writes `queue`, plus the Auto-DJ
+preferences when the user turned that on (see [Shared Auto-DJ settings](#shared-auto-dj-settings)).
+The rest of `prefs` holds the web player's own settings (volume, theme, layout): never write it.
 
 * `time` is in **seconds** (the web player stores audio time), the app's state is ms.
 * `PlayerViewModel.syncQueueToServer` publishes on the same events as the local
@@ -192,6 +192,24 @@ them from the app would overwrite them.
   It is an offer (`PlayerState.resumeOffer` → a `FrostedConfirmDialog`), never
   applied on its own. Accepting enriches the filepaths through one
   `/db/metadata/batch` call so the handed-over queue carries artwork and tags.
+
+### Shared Auto-DJ settings
+
+Switch at the top of the Auto-DJ screen (`SettingsRepository.autoDjSync`, off by default). On, the Auto-DJ
+settings are the same here, in the web player and on the user's other Sharesonic devices. Off, they are this
+device's own, and stay as they are at that moment.
+
+* `data/AutoDjSync.kt` decides what to do, `data/settings/AutoDjServerPrefs.kt` translates. Both directions go
+  through `user/settings`, `{ prefs: { key: string } }`, merged key by key by the server.
+* The web player's keys: `dj_similar`, `dj_min_rating` (0-10), `dj_vpaths` (JSON list; an empty one is ignored
+  there, so "all libraries" is spelled out), `dj_filter_on`, `dj_filter_words`, `crossfade`. `null` means the web
+  player switched it off, a missing key that the server never got it. It reads them when its page loads.
+* Tempo, key, genres, track length and artist cooldown stay in the browser with the web player. They go under our
+  own key `sharesonic_autodj` (JSON), for Sharesonic devices only. The Auto-DJ on/off state and "Report plays" are
+  not shared.
+* The last change wins. One made here sets `SYNC_PENDING` until the server has it, so a change made offline is sent
+  later instead of being replaced. Changes are read when the app or an Auto-DJ settings screen opens.
+* Turning it on with different settings on each side asks which to keep (`FrostedChoiceDialog`).
 
 ### Token refresh
 
@@ -815,7 +833,8 @@ a paused service after a few minutes and refuses to start one from the backgroun
 ### Repeat and shuffle
 
 * **Repeat** is the player's own `repeatMode`, saved by the service (`SettingsRepository.repeatMode`).
-  Repeating the whole queue is not offered with Auto-DJ on (that queue never ends), and turning Auto-DJ
+  One button: off → queue → track → off. Auto-DJ stays on while the queue repeats but adds nothing
+  (`PlayerState.autoDjAdds`, to use instead of `autoDjEnabled` wherever a pick is made), and turning Auto-DJ
   on ends it. Use `PlayerState.nextIndex` / `previousIndex`, never `queueIndex ± 1`: the queue may wrap.
 * **Shuffle** reorders the real queue around the current track (`QueueShuffle.kt`) instead of using
   ExoPlayer's shuffle mode, so the queue page shows what comes next and indices keep their meaning.

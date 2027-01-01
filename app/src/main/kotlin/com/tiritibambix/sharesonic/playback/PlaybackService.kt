@@ -150,20 +150,18 @@ class PlaybackService : MediaSessionService() {
         playStats = PlayStatsReporter(settingsRepo)
         playStatsListener = PlayStatsListener(player, playStats) { autoDjOn }.also { player.addListener(it) }
         serviceScope.launch {
+            var known = false // the first value is the saved one, not a change
             settingsRepo.autoDjEnabled.collect {
+                val turnedOn = known && it && !autoDjOn
+                known = true
                 autoDjOn = it
-                // A queue that repeats never runs out, so Auto-DJ would never add to it.
-                if (it && player.repeatMode == Player.REPEAT_MODE_ALL) {
+                // Auto-DJ adds nothing to a queue that repeats: turning it on ends the repeat.
+                if (turnedOn && player.repeatMode == Player.REPEAT_MODE_ALL) {
                     player.repeatMode = Player.REPEAT_MODE_OFF
                 }
             }
         }
-        serviceScope.launch {
-            val saved = settingsRepo.repeatMode.first()
-            if (saved != Player.REPEAT_MODE_ALL || !settingsRepo.autoDjEnabled.first()) {
-                player.repeatMode = saved
-            }
-        }
+        serviceScope.launch { player.repeatMode = settingsRepo.repeatMode.first() }
         serviceScope.launch {
             settingsRepo.autoDjSettings.collect { playStats.enabled = it.reportPlays }
         }
@@ -227,6 +225,9 @@ class PlaybackService : MediaSessionService() {
                 publishSnapshot(player)
             }
             override fun onRepeatModeChanged(repeatMode: Int) {
+                // Auto-DJ may have a next track to find again.
+                prefetchedFor = null
+                prefetchBackstopFor = null
                 serviceScope.launch { settingsRepo.saveRepeatMode(repeatMode) }
             }
             override fun onPositionDiscontinuity(

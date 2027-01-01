@@ -2,6 +2,7 @@ package com.tiritibambix.sharesonic.data
 
 import android.util.Log
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonObject
 import com.tiritibambix.sharesonic.data.api.VelvetApiService
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -45,6 +46,7 @@ import com.tiritibambix.sharesonic.data.api.models.VelvetRateSongRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetShareListItem
 import com.tiritibambix.sharesonic.data.api.models.VelvetSavedQueue
 import com.tiritibambix.sharesonic.data.api.models.VelvetShareRequest
+import com.tiritibambix.sharesonic.data.api.models.VelvetUserPrefsRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetUserSettingsRequest
 import com.tiritibambix.sharesonic.data.api.models.NativeSearchRequest
 import com.tiritibambix.sharesonic.data.api.models.RecursiveScanRequest
@@ -221,6 +223,17 @@ class VelvetRepository(private val api: VelvetApiService) {
             Log.w("VelvetRepository", "Could not publish the queue", e)
         }
     }
+
+    /** The preferences this user has on the server, mostly the web player's. */
+    suspend fun getUserPrefs(token: String): Result<JsonObject> = loggedCall("user/settings") {
+        api.getUserSettings(token).prefs ?: JsonObject()
+    }
+
+    /** Change some of them; the others keep their value. */
+    suspend fun saveUserPrefs(token: String, prefs: Map<String, String>): Result<Unit> =
+        loggedCall("user/settings (prefs)") {
+            api.saveUserPrefs(token, VelvetUserPrefsRequest(prefs)).close()
+        }
 
     /**
      * Turn filepaths into full entries (title, artist, album, art, BPM…) with one

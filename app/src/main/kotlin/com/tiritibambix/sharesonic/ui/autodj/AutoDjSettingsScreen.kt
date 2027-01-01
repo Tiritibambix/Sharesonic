@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -23,11 +24,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tiritibambix.sharesonic.R
+import com.tiritibambix.sharesonic.data.AutoDjSync
+import com.tiritibambix.sharesonic.ui.components.FrostedChoiceDialog
 import com.tiritibambix.sharesonic.ui.theme.textSecondary
 import com.tiritibambix.sharesonic.utils.LocalIsTV
 import com.tiritibambix.sharesonic.utils.TvCircleShape
 import com.tiritibambix.sharesonic.utils.TvInitialFocus
 import com.tiritibambix.sharesonic.utils.TvPillShape
+import com.tiritibambix.sharesonic.utils.TvRefocusAfter
 import com.tiritibambix.sharesonic.utils.TvRowShape
 import com.tiritibambix.sharesonic.utils.tvFocusRing
 import com.tiritibambix.sharesonic.utils.tvKeyboardOptions
@@ -55,6 +59,12 @@ fun AutoDjSettingsContent(
     val tvFirst = remember { FocusRequester() }
     TvInitialFocus(isTV, tvFirst)
 
+    val synced by viewModel.synced.collectAsState()
+    val serverChoice by viewModel.serverChoice.collectAsState()
+    val revision by AutoDjSync.revision.collectAsState()
+    LaunchedEffect(Unit) { viewModel.refreshFromServer() }
+    TvRefocusAfter(isTV, serverChoice != null) { runCatching { tvFirst.requestFocus() } }
+
     // Leave room for the mini player bar so the last rows (genres, source folders…)
     // aren't hidden behind it.
     val bottomPadding by animateDpAsState(
@@ -69,7 +79,21 @@ fun AutoDjSettingsContent(
         contentPadding = PaddingValues(bottom = bottomPadding)
     ) {
 
+        // ── Shared with the server ────────────────────────────────────────
+        item { SectionHeader(stringResource(R.string.autodj_section_sync)) }
+        item {
+            SettingRow(
+                label = stringResource(R.string.autodj_sync),
+                description = stringResource(
+                    if (synced) R.string.autodj_sync_on_desc else R.string.autodj_sync_off_desc
+                )
+            ) {
+                Switch(checked = synced, onCheckedChange = viewModel::setSynced)
+            }
+        }
+
         // ── BPM Continuity ────────────────────────────────────────────────
+        item { SectionDivider() }
         item {
             SectionHeader(stringResource(R.string.autodj_section_bpm))
         }
@@ -184,6 +208,7 @@ fun AutoDjSettingsContent(
                     label = stringResource(R.string.autodj_genres_label),
                     placeholder = stringResource(R.string.autodj_genres_placeholder),
                     values = s.genres,
+                    revision = revision,
                     onUpdate = viewModel::setGenres
                 )
             }
@@ -212,6 +237,7 @@ fun AutoDjSettingsContent(
                     label = stringResource(R.string.autodj_keywords_label),
                     placeholder = stringResource(R.string.autodj_keywords_placeholder),
                     values = s.keywordFilterWords,
+                    revision = revision,
                     onUpdate = viewModel::setKeywordFilterWords
                 )
             }
@@ -335,7 +361,13 @@ fun AutoDjSettingsScreen(
     onOpenLearned: () -> Unit,
     miniPlayerVisible: Boolean = false
 ) {
+    val serverChoice by viewModel.serverChoice.collectAsState()
+    val contentBlur by animateDpAsState(
+        targetValue = if (serverChoice != null) 18.dp else 0.dp,
+        label = "contentBlur"
+    )
     Scaffold(
+        modifier = Modifier.blur(contentBlur),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.autodj_title)) },
@@ -352,6 +384,18 @@ fun AutoDjSettingsScreen(
             onOpenLearned = onOpenLearned,
             modifier = Modifier.padding(padding),
             miniPlayerVisible = miniPlayerVisible
+        )
+    }
+
+    if (serverChoice != null) {
+        FrostedChoiceDialog(
+            title = stringResource(R.string.autodj_sync_choice_title),
+            message = stringResource(R.string.autodj_sync_choice_message),
+            choices = listOf(
+                stringResource(R.string.autodj_sync_keep_server) to { viewModel.startSync(useServer = true) },
+                stringResource(R.string.autodj_sync_keep_device) to { viewModel.startSync(useServer = false) },
+            ),
+            onDismiss = viewModel::dismissServerChoice,
         )
     }
 }
@@ -506,12 +550,14 @@ private fun TagListEditor(
     label: String,
     placeholder: String,
     values: List<String>,
+    /** Changes when [values] were replaced by something other than this field. */
+    revision: Int,
     onUpdate: (List<String>) -> Unit
 ) {
     // Once the user types, the field shows exactly what they typed. Rebuilding it from the
     // parsed list on each key turned "rock,m" into "rock, m" under the cursor, so the next
     // letters landed in the wrong place.
-    var typed by remember { mutableStateOf<String?>(null) }
+    var typed by remember(revision) { mutableStateOf<String?>(null) }
     Column(
         modifier = Modifier
             .fillMaxWidth()

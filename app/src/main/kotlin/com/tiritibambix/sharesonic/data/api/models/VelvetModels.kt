@@ -1,5 +1,6 @@
 package com.tiritibambix.sharesonic.data.api.models
 
+import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 
 // ── Login ──────────────────────────────────────────────────────────────────────
@@ -41,9 +42,9 @@ data class VelvetPairStatusResponse(
 
 // ── User settings / cross-device queue ─────────────────────────────────────────
 // `/api/v1/user/settings` keeps each user's preferences and playback queue on
-// the server so a session can be picked up on another device. Sharesonic only
-// reads and writes `queue`: `prefs` holds the web player's own settings (volume,
-// theme, the dj_* keys) and writing them from here would overwrite them.
+// the server so a session can be picked up on another device. `prefs` holds the web
+// player's own settings (volume, theme, the dj_* keys): only the Auto-DJ ones are
+// read and written here, and only when the user asked for it (see AutoDjSync).
 
 data class VelvetQueueEntry(
     val filepath: String? = null,
@@ -64,12 +65,18 @@ data class VelvetSavedQueue(
 
 data class VelvetUserSettingsResponse(
     val queue: VelvetSavedQueue? = null,
+    val prefs: JsonObject? = null,
 )
 
 /** Body for `POST /api/v1/user/settings`. Merged server-side, so sending only
  *  `queue` leaves `prefs` untouched. */
 data class VelvetUserSettingsRequest(
     val queue: VelvetSavedQueue,
+)
+
+/** Same, sending only some preferences: the server merges them key by key. */
+data class VelvetUserPrefsRequest(
+    val prefs: Map<String, String>,
 )
 
 // ── File Explorer ──────────────────────────────────────────────────────────────

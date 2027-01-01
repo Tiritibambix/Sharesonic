@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -280,7 +281,11 @@ fun HomeScreen(
                 )
             }
         ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
+            PullToRefresh(
+                refreshing = home.refreshing,
+                onRefresh = { foldersViewModel.refresh(); viewModel.pullRefresh() },
+                modifier = Modifier.padding(padding).fillMaxSize(),
+            ) {
                 LazyColumn(
                     state = rememberLazyListState(),
                     modifier = Modifier.fillMaxSize(),
@@ -476,6 +481,24 @@ fun HomeScreen(
     actionError?.let { (titleRes, message) ->
         ErrorDialog(titleRes, message) { actionError = null }
     }
+}
+
+/** Pulling [content] down reloads it. Not on TV, where nothing can be pulled. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PullToRefresh(
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    if (LocalIsTV.current) Box(modifier, content = content)
+    else PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = onRefresh,
+        modifier = modifier,
+        content = content,
+    )
 }
 
 private const val SHELF_FOLDERS = "folders"

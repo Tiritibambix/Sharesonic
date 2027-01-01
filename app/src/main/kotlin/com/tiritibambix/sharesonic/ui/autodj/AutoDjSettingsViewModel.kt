@@ -4,14 +4,20 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.tiritibambix.sharesonic.R
+import com.tiritibambix.sharesonic.data.AutoDjSync
 import com.tiritibambix.sharesonic.data.VelvetRepository
 import com.tiritibambix.sharesonic.data.Result
 import com.tiritibambix.sharesonic.data.api.VelvetClient
 import com.tiritibambix.sharesonic.data.settings.AutoDjSettings
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
+import com.tiritibambix.sharesonic.utils.UserMessages
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -71,6 +77,52 @@ class AutoDjSettingsViewModel(
         }
     }
 
+    // ── Shared with the server ────────────────────────────────────────────────
+
+    /** The settings are the same as on the server rather than this device's own. */
+    val synced: StateFlow<Boolean> =
+        settingsRepo.autoDjSync.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** The server's settings, when they differ from the ones here and the user has to say
+     *  which to keep before sharing starts. */
+    private val _serverChoice = MutableStateFlow<AutoDjSettings?>(null)
+    val serverChoice: StateFlow<AutoDjSettings?> = _serverChoice
+
+    private var syncJob: Job? = null
+
+    /** Called each time the settings are shown: take what was changed on another device. */
+    fun refreshFromServer() {
+        viewModelScope.launch { AutoDjSync.sync(settingsRepo) }
+    }
+
+    fun setSynced(on: Boolean) {
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            if (!on) {
+                settingsRepo.stopAutoDjSync()
+                return@launch
+            }
+            val there = AutoDjSync.serverSettings(settingsRepo)
+            when (there) {
+                null -> UserMessages.show(R.string.autodj_sync_failed)
+                settingsRepo.autoDjSettings.first() -> AutoDjSync.start(settingsRepo, null)
+                else -> _serverChoice.value = there
+            }
+        }
+    }
+
+    /** Start sharing with the server's settings, or with the ones here. */
+    fun startSync(useServer: Boolean) {
+        val there = _serverChoice.value ?: return
+        _serverChoice.value = null
+        viewModelScope.launch { AutoDjSync.start(settingsRepo, there.takeIf { useServer }) }
+    }
+
+    /** Neither: the settings stay this device's own. */
+    fun dismissServerChoice() {
+        _serverChoice.value = null
+    }
+
     // ── Individual setters — each one persists immediately ────────────────────
 
     fun setUseBpm(value: Boolean) = update { it.copy(useBpm = value) }
@@ -96,6 +148,7 @@ class AutoDjSettingsViewModel(
         _settings.update(transform)
         viewModelScope.launch {
             settingsRepo.saveAutoDjSettings(_settings.first())
+            AutoDjSync.settingsChanged(settingsRepo)
         }
     }
 }

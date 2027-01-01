@@ -466,4 +466,17 @@
     <string name="share_failed">Couldn\'t create the link</string>
     <string name="links_revoke_failed">Couldn\'t revoke the link</string>
     <string name="rating_failed">Couldn\'t save the rating</string>
+
+    <!-- Home: pull to refresh -->
+    <string name="home_refresh_failed">Couldn\'t update the Home screen</string>
+    <!-- Auto-DJ settings shared with the server -->
+    <string name="autodj_section_sync">Sync</string>
+    <string name="autodj_sync">Same settings as on Velvet</string>
+    <string name="autodj_sync_on_desc">A change made here also applies to the web player and your other devices, and the other way round. Tempo, key, genres, track length and artist cooldown are shared between Sharesonic devices only.</string>
+    <string name="autodj_sync_off_desc">The settings below stay on this device</string>
+    <string name="autodj_sync_failed">Couldn\'t get the settings from Velvet</string>
+    <string name="autodj_sync_choice_title">Which settings do you want to keep?</string>
+    <string name="autodj_sync_choice_message">The Auto-DJ settings on Velvet are not the same as on this device. The ones you don\'t keep will be replaced.</string>
+    <string name="autodj_sync_keep_server">Velvet\'s</string>
+    <string name="autodj_sync_keep_device">This device\'s</string>
 </resources>

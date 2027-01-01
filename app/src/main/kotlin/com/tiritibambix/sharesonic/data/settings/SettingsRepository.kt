@@ -9,8 +9,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.media3.common.Player
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
@@ -142,6 +144,8 @@ class SettingsRepository(private val context: Context) {
     /** Store the account. [vpaths] replaces the known libraries; null keeps them. */
     suspend fun save(settings: ServerSettings, vpaths: List<String>? = null) {
         context.dataStore.edit { prefs ->
+            // A change meant for one account must not be sent to another.
+            if (!readSettings(prefs).sameAccount(settings)) prefs.remove(AutoDjKeys.SYNC_PENDING)
             prefs[Keys.SERVER_URL] = settings.serverUrl
             prefs[Keys.USERNAME]   = settings.username
             prefs.writeSecret(PASSWORD, settings.password)
@@ -223,7 +227,14 @@ class SettingsRepository(private val context: Context) {
     val autoDjEnabled: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_DJ_ENABLED] ?: false }
 
     suspend fun saveAutoDjEnabled(enabled: Boolean) {
-        context.dataStore.edit { prefs -> prefs[Keys.AUTO_DJ_ENABLED] = enabled }
+        context.dataStore.edit { prefs ->
+            // Turning it on ends the repeat of the queue, to which it would add nothing. The
+            // playback service does it on the player, but it may not be running (widget).
+            if (enabled && prefs[Keys.AUTO_DJ_ENABLED] != true &&
+                prefs[Keys.REPEAT_MODE] == Player.REPEAT_MODE_ALL
+            ) prefs.remove(Keys.REPEAT_MODE)
+            prefs[Keys.AUTO_DJ_ENABLED] = enabled
+        }
     }
 
     /** Widget transport command channel. Emits "<CMD>@<nonce>"; the playback
@@ -293,9 +304,15 @@ class SettingsRepository(private val context: Context) {
         val MAX_DURATION_SEC        = intPreferencesKey("autodj_max_duration_sec")
         val ALLOW_UNKNOWN_DURATION  = booleanPreferencesKey("autodj_allow_unknown_duration")
         val REPORT_PLAYS            = booleanPreferencesKey("autodj_report_plays")
+        /** The settings above are shared with the Velvet server, see AutoDjSync. */
+        val SYNC                    = booleanPreferencesKey("autodj_sync")
+        /** They were changed here and the server doesn't have the change yet. */
+        val SYNC_PENDING            = booleanPreferencesKey("autodj_sync_pending")
     }
 
-    val autoDjSettings: Flow<AutoDjSettings> = context.dataStore.data.map { prefs ->
+    val autoDjSettings: Flow<AutoDjSettings> = context.dataStore.data.map { readAutoDj(it) }
+
+    private fun readAutoDj(prefs: Preferences) =
         AutoDjSettings(
             useBpm             = prefs[AutoDjKeys.USE_BPM]              ?: true,
             bpmTightRange      = prefs[AutoDjKeys.BPM_TIGHT_RANGE]      ?: 10,
@@ -327,30 +344,79 @@ class SettingsRepository(private val context: Context) {
             allowUnknownDuration  = prefs[AutoDjKeys.ALLOW_UNKNOWN_DURATION] ?: false,
             reportPlays           = prefs[AutoDjKeys.REPORT_PLAYS] ?: true
         )
-    }
 
     suspend fun saveAutoDjSettings(settings: AutoDjSettings) {
         context.dataStore.edit { prefs ->
-            prefs[AutoDjKeys.USE_BPM]             = settings.useBpm
-            prefs[AutoDjKeys.BPM_TIGHT_RANGE]     = settings.bpmTightRange
-            prefs[AutoDjKeys.BPM_WIDE_RANGE]      = settings.bpmWideRange
-            prefs[AutoDjKeys.REQUIRE_BPM]         = settings.requireBpm
-            prefs[AutoDjKeys.USE_HARMONIC]        = settings.useHarmonicMixing
-            prefs[AutoDjKeys.REQUIRE_KEY]         = settings.requireKey
-            prefs[AutoDjKeys.USE_SIMILAR_ARTISTS] = settings.useSimilarArtists
-            prefs[AutoDjKeys.ARTIST_COOLDOWN]     = settings.artistCooldown
-            prefs[AutoDjKeys.GENRE_MODE]              = settings.genreMode
-            prefs[AutoDjKeys.GENRES]                  = settings.genres.joinToString("|")
-            prefs[AutoDjKeys.MIN_RATING]              = settings.minRating
-            prefs[AutoDjKeys.CROSSFADE_DURATION_SEC]  = settings.crossfadeDurationSec
-            prefs[AutoDjKeys.SOURCE_FOLDERS]          = settings.sourceFolders.joinToString("|")
-            prefs[AutoDjKeys.KEYWORD_FILTER_ENABLED]  = settings.keywordFilterEnabled
-            prefs[AutoDjKeys.KEYWORD_FILTER_WORDS]    = settings.keywordFilterWords.joinToString("|")
-            prefs[AutoDjKeys.DURATION_FILTER_ENABLED] = settings.durationFilterEnabled
-            prefs[AutoDjKeys.MIN_DURATION_SEC]        = settings.minDurationSec
-            prefs[AutoDjKeys.MAX_DURATION_SEC]        = settings.maxDurationSec
-            prefs[AutoDjKeys.ALLOW_UNKNOWN_DURATION]  = settings.allowUnknownDuration
-            prefs[AutoDjKeys.REPORT_PLAYS]            = settings.reportPlays
+            writeAutoDj(prefs, settings)
+            if (prefs[AutoDjKeys.SYNC] == true) prefs[AutoDjKeys.SYNC_PENDING] = true
         }
+    }
+
+    /** The Auto-DJ settings are shared with the server rather than kept on this device. */
+    val autoDjSync: Flow<Boolean> = context.dataStore.data.map { it[AutoDjKeys.SYNC] ?: false }
+
+    suspend fun autoDjSyncPending(): Boolean =
+        context.dataStore.data.first()[AutoDjKeys.SYNC_PENDING] ?: false
+
+    /** Share the settings from now on, after replacing them by [settings] unless null. */
+    suspend fun startAutoDjSync(settings: AutoDjSettings?) {
+        context.dataStore.edit { prefs ->
+            if (settings != null) writeAutoDj(prefs, settings)
+            prefs[AutoDjKeys.SYNC] = true
+            prefs[AutoDjKeys.SYNC_PENDING] = true
+        }
+    }
+
+    /** Stop sharing. The settings stay as they are. */
+    suspend fun stopAutoDjSync() {
+        context.dataStore.edit { prefs ->
+            prefs[AutoDjKeys.SYNC] = false
+            prefs.remove(AutoDjKeys.SYNC_PENDING)
+        }
+    }
+
+    /** The server has [sent]: nothing is pending, unless they changed again meanwhile. */
+    suspend fun autoDjSent(sent: AutoDjSettings) {
+        context.dataStore.edit { prefs ->
+            if (readAutoDj(prefs) == sent) prefs.remove(AutoDjKeys.SYNC_PENDING)
+        }
+    }
+
+    /** Apply the server's settings, unless some were changed here or sharing was turned off
+     *  while they were on their way. True when that changed something. */
+    suspend fun takeServerAutoDj(merge: (AutoDjSettings) -> AutoDjSettings): Boolean {
+        var changed = false
+        context.dataStore.edit { prefs ->
+            if (prefs[AutoDjKeys.SYNC] == true && prefs[AutoDjKeys.SYNC_PENDING] != true) {
+                val here = readAutoDj(prefs)
+                val merged = merge(here)
+                changed = merged != here
+                if (changed) writeAutoDj(prefs, merged)
+            }
+        }
+        return changed
+    }
+
+    private fun writeAutoDj(prefs: MutablePreferences, settings: AutoDjSettings) {
+        prefs[AutoDjKeys.USE_BPM]             = settings.useBpm
+        prefs[AutoDjKeys.BPM_TIGHT_RANGE]     = settings.bpmTightRange
+        prefs[AutoDjKeys.BPM_WIDE_RANGE]      = settings.bpmWideRange
+        prefs[AutoDjKeys.REQUIRE_BPM]         = settings.requireBpm
+        prefs[AutoDjKeys.USE_HARMONIC]        = settings.useHarmonicMixing
+        prefs[AutoDjKeys.REQUIRE_KEY]         = settings.requireKey
+        prefs[AutoDjKeys.USE_SIMILAR_ARTISTS] = settings.useSimilarArtists
+        prefs[AutoDjKeys.ARTIST_COOLDOWN]     = settings.artistCooldown
+        prefs[AutoDjKeys.GENRE_MODE]              = settings.genreMode
+        prefs[AutoDjKeys.GENRES]                  = settings.genres.joinToString("|")
+        prefs[AutoDjKeys.MIN_RATING]              = settings.minRating
+        prefs[AutoDjKeys.CROSSFADE_DURATION_SEC]  = settings.crossfadeDurationSec
+        prefs[AutoDjKeys.SOURCE_FOLDERS]          = settings.sourceFolders.joinToString("|")
+        prefs[AutoDjKeys.KEYWORD_FILTER_ENABLED]  = settings.keywordFilterEnabled
+        prefs[AutoDjKeys.KEYWORD_FILTER_WORDS]    = settings.keywordFilterWords.joinToString("|")
+        prefs[AutoDjKeys.DURATION_FILTER_ENABLED] = settings.durationFilterEnabled
+        prefs[AutoDjKeys.MIN_DURATION_SEC]        = settings.minDurationSec
+        prefs[AutoDjKeys.MAX_DURATION_SEC]        = settings.maxDurationSec
+        prefs[AutoDjKeys.ALLOW_UNKNOWN_DURATION]  = settings.allowUnknownDuration
+        prefs[AutoDjKeys.REPORT_PLAYS]            = settings.reportPlays
     }
 }

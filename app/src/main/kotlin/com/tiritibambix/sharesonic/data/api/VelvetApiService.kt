@@ -45,6 +45,7 @@ import com.tiritibambix.sharesonic.data.api.models.SessionEndRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetLoginRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetPairStartResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetPairStatusResponse
+import com.tiritibambix.sharesonic.data.api.models.VelvetUserPrefsRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetUserSettingsRequest
 import com.tiritibambix.sharesonic.data.api.models.VelvetUserSettingsResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetLoginResponse
@@ -97,6 +98,13 @@ interface VelvetApiService {
     suspend fun saveUserSettings(
         @Header("x-access-token") token: String,
         @Body request: VelvetUserSettingsRequest
+    ): okhttp3.ResponseBody
+
+    /** Merged write too: the preferences left out keep their value, and so does the queue. */
+    @POST("api/v1/user/settings")
+    suspend fun saveUserPrefs(
+        @Header("x-access-token") token: String,
+        @Body request: VelvetUserPrefsRequest
     ): okhttp3.ResponseBody
 
     // ── File explorer ─────────────────────────────────────────────────────────
