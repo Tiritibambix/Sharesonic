@@ -177,13 +177,13 @@ private fun DrawerMenuItems(actions: DrawerActions, onClose: () -> Unit) {
         modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
     )
     HorizontalDivider()
-    DrawerItem(R.string.stats_title, Icons.Default.BarChart) { onClose(); actions.onOpenStats() }
     DrawerItem(R.string.browser_drawer_server, Icons.Default.Dns) { onClose(); actions.onOpenServerSettings() }
     DrawerItem(R.string.browser_drawer_autodj, Icons.Default.Headphones) { onClose(); actions.onOpenAutoDjSettings() }
     DrawerItem(R.string.browser_drawer_equalizer, Icons.Default.GraphicEq) { onClose(); actions.onOpenEqualizer() }
     DrawerItem(R.string.browser_drawer_theme, Icons.Default.Palette) { onClose(); actions.onOpenThemeSettings() }
     DrawerItem(R.string.browser_drawer_language, Icons.Default.Language) { onClose(); actions.onOpenLanguageSettings() }
     DrawerItem(R.string.browser_drawer_public_links, Icons.Default.Link) { onClose(); actions.onOpenPublicLinks() }
+    DrawerItem(R.string.stats_title, Icons.Default.BarChart) { onClose(); actions.onOpenStats() }
 }
 
 @Composable
