@@ -24,6 +24,33 @@ Download the latest APK directly from the [Releases](https://github.com/Tiritiba
 
 ---
 
+## Screenshots
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center"><img src="docs/screenshots/01-Home.jpg" width="160" alt="Home"/><br/>Home<br/><sub>Velvet</sub></td>
+      <td align="center"><img src="docs/screenshots/02-Now Playing.jpg" width="160" alt="Now Playing"/><br/>Now Playing<br/><sub>Velvet</sub></td>
+      <td align="center"><img src="docs/screenshots/03-Home mixes.jpg" width="160" alt="Home mixes"/><br/>Home mixes<br/><sub>Velvet</sub></td>
+      <td align="center"><img src="docs/screenshots/04-Synced lyrics.jpg" width="160" alt="Synced lyrics"/><br/>Synced lyrics<br/><sub>Velvet, accent from the cover</sub></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="docs/screenshots/05-Album.jpg" width="160" alt="Album"/><br/>Album<br/><sub>Dark</sub></td>
+      <td align="center"><img src="docs/screenshots/06-Queue.jpg" width="160" alt="Queue"/><br/>Queue<br/><sub>Dark</sub></td>
+      <td align="center"><img src="docs/screenshots/07-Statistics.jpg" width="160" alt="Statistics"/><br/>Statistics<br/><sub>Light</sub></td>
+      <td align="center"><img src="docs/screenshots/08-Search.jpg" width="160" alt="Search"/><br/>Search<br/><sub>Light</sub></td>
+    </tr>
+    <tr>
+      <td align="center"><img src="docs/screenshots/09-Auto-DJ settings.jpg" width="160" alt="Auto-DJ settings"/><br/>Auto-DJ settings<br/><sub>Legacy</sub></td>
+      <td align="center"><img src="docs/screenshots/10-Automatic playlist.jpg" width="160" alt="Automatic playlist"/><br/>Automatic playlist<br/><sub>Legacy</sub></td>
+      <td align="center"><img src="docs/screenshots/11-Folders.jpg" width="160" alt="Folders"/><br/>Folders<br/><sub>Colourblind-safe</sub></td>
+      <td align="center"><img src="docs/screenshots/12-Share link.jpg" width="160" alt="Share link"/><br/>Share link<br/><sub>High-Contrast</sub></td>
+    </tr>
+  </table>
+</div>
+
+---
+
 ## Why Sharesonic?
 
 Most music apps are built around curation: playlists you already know, albums you already love, artists you already follow. That works fine for a library of a few hundred tracks. It breaks down when you self-host thousands of albums accumulated over years.
@@ -76,33 +103,6 @@ Sharesonic is built for the other scenario: the large, chaotic, lovingly disorga
 | **Play statistics** | Plays, skips and pauses reported to Velvet exactly like its web player: they feed Wrapped, the play counts and Auto-DJ skip learning, so listening here and on the web add up. One switch at the bottom of the Auto-DJ screen turns it off |
 | **Language** | 12-language UI (English, Nederlands, Deutsch, Français, Español, Italiano, Português, Polski, Русский, 中文, 日本語, 한국어) plus "System default". Pick from the drawer or Settings hub; the app relaunches instantly in the chosen language |
 | **Crash reporter** | If the app ever crashes, the full stack trace is shown in a copyable dialog on the next launch. No adb needed to diagnose |
-
----
-
-## Screenshots
-
-<div align="center">
-  <table>
-    <tr>
-      <td align="center"><img src="docs/screenshots/01-Home.jpg" width="160" alt="Home"/><br/>Home<br/><sub>Velvet</sub></td>
-      <td align="center"><img src="docs/screenshots/02-Now Playing.jpg" width="160" alt="Now Playing"/><br/>Now Playing<br/><sub>Velvet</sub></td>
-      <td align="center"><img src="docs/screenshots/03-Home mixes.jpg" width="160" alt="Home mixes"/><br/>Home mixes<br/><sub>Velvet</sub></td>
-      <td align="center"><img src="docs/screenshots/04-Synced lyrics.jpg" width="160" alt="Synced lyrics"/><br/>Synced lyrics<br/><sub>Velvet, accent from the cover</sub></td>
-    </tr>
-    <tr>
-      <td align="center"><img src="docs/screenshots/05-Album.jpg" width="160" alt="Album"/><br/>Album<br/><sub>Dark</sub></td>
-      <td align="center"><img src="docs/screenshots/06-Queue.jpg" width="160" alt="Queue"/><br/>Queue<br/><sub>Dark</sub></td>
-      <td align="center"><img src="docs/screenshots/07-Statistics.jpg" width="160" alt="Statistics"/><br/>Statistics<br/><sub>Light</sub></td>
-      <td align="center"><img src="docs/screenshots/08-Search.jpg" width="160" alt="Search"/><br/>Search<br/><sub>Light</sub></td>
-    </tr>
-    <tr>
-      <td align="center"><img src="docs/screenshots/09-Auto-DJ settings.jpg" width="160" alt="Auto-DJ settings"/><br/>Auto-DJ settings<br/><sub>Legacy</sub></td>
-      <td align="center"><img src="docs/screenshots/10-Automatic playlist.jpg" width="160" alt="Automatic playlist"/><br/>Automatic playlist<br/><sub>Legacy</sub></td>
-      <td align="center"><img src="docs/screenshots/11-Folders.jpg" width="160" alt="Folders"/><br/>Folders<br/><sub>Colourblind-safe</sub></td>
-      <td align="center"><img src="docs/screenshots/12-Share link.jpg" width="160" alt="Share link"/><br/>Share link<br/><sub>High-Contrast</sub></td>
-    </tr>
-  </table>
-</div>
 
 ---
 
