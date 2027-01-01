@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tiritibambix.sharesonic.R
+import com.tiritibambix.sharesonic.data.settings.BPM_RANGE_MAX
 import com.tiritibambix.sharesonic.data.AutoDjSync
 import com.tiritibambix.sharesonic.ui.components.FrostedChoiceDialog
 import com.tiritibambix.sharesonic.ui.theme.textSecondary
@@ -118,8 +119,8 @@ fun AutoDjSettingsContent(
                     label = "${stringResource(R.string.autodj_bpm_tight)}  ±${s.bpmTightRange}",
                     value = s.bpmTightRange.toFloat(),
                     onValueChange = { viewModel.setBpmTightRange(it.roundToInt()) },
-                    valueRange = 5f..30f,
-                    steps = 4
+                    valueRange = 1f..BPM_RANGE_MAX.toFloat(),
+                    steps = BPM_RANGE_MAX - 2
                 )
             }
         }

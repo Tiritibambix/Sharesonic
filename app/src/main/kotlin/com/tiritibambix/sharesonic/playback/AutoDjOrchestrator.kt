@@ -12,6 +12,7 @@ import com.tiritibambix.sharesonic.data.api.models.PlayDjTrace
 import com.tiritibambix.sharesonic.data.api.models.SimilarArtistsResponse
 import com.tiritibambix.sharesonic.data.api.models.VelvetRandomSongsRequest
 import com.tiritibambix.sharesonic.data.settings.AutoDjSettings
+import com.tiritibambix.sharesonic.data.settings.GENRE_GROUP_PREFIX
 import com.tiritibambix.sharesonic.data.settings.SettingsRepository
 import com.tiritibambix.sharesonic.utils.CamelotWheel
 import com.tiritibambix.sharesonic.utils.KeywordFilter
@@ -120,6 +121,9 @@ class AutoDjOrchestrator(
     /** Per-artist similar-artist cache (artist → response) so alternating
      *  artists don't re-hit the server on every fetch. Cleared by [reset]. */
     private val similarCache = ConcurrentHashMap<String, SimilarArtistsResponse>()
+
+    /** The server's genre groups, once asked for. */
+    @Volatile private var genreGroups: Map<String, List<String>>? = null
     /** Similar-artist data in effect for the current fetch. */
     @Volatile
     private var similarArtists: List<String> = emptyList()
@@ -179,6 +183,7 @@ class AutoDjOrchestrator(
             genreHistory.clear()
         }
         similarCache.clear()
+        genreGroups = null
         similarArtists = emptyList()
         variantRankMap = emptyMap()
         similarSource = ""
@@ -405,6 +410,27 @@ class AutoDjOrchestrator(
         }
     }
 
+    /** The genre list can name whole groups (chosen in the web player): put their genres in
+     *  their place. Groups that can't be looked up are left out, like the web player does. */
+    private suspend fun withGroupsExpanded(
+        velvet: VelvetRepository,
+        token: String,
+        settings: AutoDjSettings,
+    ): AutoDjSettings {
+        if (settings.genreMode == "off") return settings
+        if (settings.genres.none { it.startsWith(GENRE_GROUP_PREFIX) }) return settings
+        if (genreGroups == null) {
+            (velvet.getGenreGroups(token) as? Result.Success)?.let { genreGroups = it.data }
+        }
+        val groups = genreGroups.orEmpty()
+        return settings.copy(
+            genres = settings.genres.flatMap { g ->
+                if (g.startsWith(GENRE_GROUP_PREFIX)) groups[g.removePrefix(GENRE_GROUP_PREFIX)].orEmpty()
+                else listOf(g)
+            }.distinct()
+        )
+    }
+
     /**
      * One Auto-DJ pick plus genre-drift prevention (web player's `_djNextPick`):
      * when the pick would extend a run of the same genre (3 in a row), or that genre
@@ -416,9 +442,10 @@ class AutoDjOrchestrator(
     private suspend fun pickNext(
         velvet: VelvetRepository,
         token: String,
-        autoDj: AutoDjSettings,
+        settings: AutoDjSettings,
         current: EntryDto?,
     ): EntryDto? {
+        val autoDj = withGroupsExpanded(velvet, token, settings)
         var pick = fetchAndPick(velvet, token, autoDj, current, dropSimilar = false, escapeGenre = null)
             ?: return null
 

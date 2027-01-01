@@ -979,6 +979,13 @@ class VelvetRepository(private val api: VelvetApiService) {
         Result.Success(api.getGenres(token).genres)
     } catch (e: Exception) { callError(e) }
 
+    /** Genres of each of the server's groups, by group name. */
+    suspend fun getGenreGroups(token: String): Result<Map<String, List<String>>> = try {
+        Result.Success(
+            api.getGenreGroups(token).groups.orEmpty().associate { g -> g.name to g.genres.map { it.genre } }
+        )
+    } catch (e: Exception) { callError(e) }
+
     // ── Auto-DJ: learned from skips ───────────────────────────────────────────
 
     /** Fails with code 404 on a Velvet too old to have it. */

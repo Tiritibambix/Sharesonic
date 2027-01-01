@@ -462,7 +462,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">Синхронизация</string>
     <string name="autodj_sync">Те же настройки, что и в Velvet</string>
-    <string name="autodj_sync_on_desc">Изменения здесь действуют и в веб-плеере, и на других ваших устройствах, и наоборот. Темп, тональность, жанры, длительность и пауза между исполнителями общие только для устройств с Sharesonic.</string>
+    <string name="autodj_sync_on_desc">Изменения здесь действуют и в веб-плеере, и на других ваших устройствах, и наоборот. Только пауза между исполнителями остаётся между устройствами с Sharesonic. Для темпа, тональности, жанров и длительности веб-плееру нужен Velvet 0.10.18 или новее.</string>
     <string name="autodj_sync_off_desc">Настройки ниже остаются только на этом устройстве</string>
     <string name="autodj_sync_failed">Не удалось получить настройки из Velvet</string>
     <string name="autodj_sync_choice_title">Какие настройки оставить?</string>
@@ -476,4 +476,9 @@
     <string name="player_error_missing">Файла больше нет на сервере</string>
     <string name="player_error_format">Устройство не может прочитать этот файл</string>
     <string name="player_error_other">Ошибка: %1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">Учиться на пропусках</string>
+    <string name="autodj_learn_desc">Выберите, на что влияет пропуск. Действует и в веб-плеере. Нужен Velvet 0.10.18 или новее.</string>
+    <string name="autodj_learn_error">Не удалось сохранить этот выбор на Velvet</string>
 </resources>

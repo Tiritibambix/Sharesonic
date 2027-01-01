@@ -452,7 +452,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">Abgleich</string>
     <string name="autodj_sync">Gleiche Einstellungen wie in Velvet</string>
-    <string name="autodj_sync_on_desc">Änderungen hier gelten auch im Webplayer und auf deinen anderen Geräten, und umgekehrt. Tempo, Tonart, Genres, Titellänge und Künstlerpause werden nur zwischen Sharesonic-Geräten geteilt.</string>
+    <string name="autodj_sync_on_desc">Änderungen hier gelten auch im Webplayer und auf deinen anderen Geräten, und umgekehrt. Nur die Künstlerpause bleibt unter Sharesonic-Geräten. Tempo, Tonart, Genres und Titellänge brauchen für den Webplayer Velvet 0.10.18 oder neuer.</string>
     <string name="autodj_sync_off_desc">Die Einstellungen unten bleiben auf diesem Gerät</string>
     <string name="autodj_sync_failed">Einstellungen konnten nicht von Velvet geladen werden</string>
     <string name="autodj_sync_choice_title">Welche Einstellungen möchtest du behalten?</string>
@@ -466,4 +466,9 @@
     <string name="player_error_missing">Die Datei ist nicht mehr auf dem Server</string>
     <string name="player_error_format">Dieses Gerät kann die Datei nicht lesen</string>
     <string name="player_error_other">Fehler: %1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">Aus Übersprungenem lernen</string>
+    <string name="autodj_learn_desc">Wähle, wogegen ein Überspringen zählt. Gilt auch im Webplayer. Erfordert Velvet 0.10.18 oder neuer.</string>
+    <string name="autodj_learn_error">Auswahl konnte nicht auf Velvet gespeichert werden</string>
 </resources>

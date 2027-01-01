@@ -650,6 +650,10 @@ data class GenreCount(val genre: String = "", @SerializedName("cnt") val count: 
 
 data class GenresResponse(val genres: List<GenreCount> = emptyList())
 
+data class GenreGroup(val name: String = "", val genres: List<GenreCount> = emptyList())
+
+data class GenreGroupsResponse(val groups: List<GenreGroup>? = null)
+
 // ── Auto-DJ: learned from skips ───────────────────────────────────────────────
 
 /** What a learned entry is about. [apiName] is the server's name for it. */

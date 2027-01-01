@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -43,6 +44,7 @@ import com.tiritibambix.sharesonic.R
 import com.tiritibambix.sharesonic.data.api.models.LearnedItem
 import com.tiritibambix.sharesonic.data.api.models.LearnedKind
 import com.tiritibambix.sharesonic.data.api.models.LearnedSkipsResponse
+import com.tiritibambix.sharesonic.data.settings.SkipLearning
 import com.tiritibambix.sharesonic.ui.components.FrostedConfirmDialog
 import com.tiritibambix.sharesonic.ui.theme.textSecondary
 import com.tiritibambix.sharesonic.utils.LocalIsTV
@@ -57,6 +59,14 @@ import com.tiritibambix.sharesonic.utils.tvFocusRing
 private class LearnedSection(val kind: LearnedKind, val titleRes: Int, val items: List<LearnedItem>) {
     fun keyOf(item: LearnedItem) = "${kind.apiName}:${item.key}"
 }
+
+/** One of the switches that say what a skip counts against. */
+private class LearnSwitch(
+    val key: String,
+    val labelRes: Int,
+    val on: Boolean,
+    val change: (Boolean) -> SkipLearning,
+)
 
 private fun sectionsOf(learned: LearnedSkipsResponse): List<LearnedSection> = listOf(
     LearnedSection(LearnedKind.SONG, R.string.search_section_songs, learned.songs),
@@ -115,25 +125,19 @@ fun LearnedSkipsScreen(
                         onRetry = if (s.message != null) viewModel::load else null,
                     )
                     is LearnedSkipsState.Ready -> {
-                        val sections = remember(s.learned) { sectionsOf(s.learned) }
-                        if (sections.isEmpty()) {
-                            CenteredMessage(
-                                title = stringResource(R.string.autodj_learned_empty),
-                                detail = if (s.reportPlays) stringResource(R.string.autodj_learned_empty_desc)
-                                else stringResource(
-                                    R.string.autodj_learned_report_off,
-                                    stringResource(R.string.autodj_report_plays)
-                                ),
-                            )
-                        } else {
-                            LearnedList(
-                                sections = sections,
-                                miniPlayerVisible = miniPlayerVisible,
-                                resetFocus = resetFocus,
-                                onForget = viewModel::forget,
-                                onForgetAll = { confirmReset = true },
-                            )
+                        val sections = remember(s.learned, s.learning.on) {
+                            if (s.learning.on) sectionsOf(s.learned) else emptyList()
                         }
+                        LearnedList(
+                            sections = sections,
+                            learning = s.learning,
+                            reportPlays = s.reportPlays,
+                            miniPlayerVisible = miniPlayerVisible,
+                            resetFocus = resetFocus,
+                            onLearning = viewModel::setLearning,
+                            onForget = viewModel::forget,
+                            onForgetAll = { confirmReset = true },
+                        )
                     }
                 }
             }
@@ -158,8 +162,11 @@ fun LearnedSkipsScreen(
 @Composable
 private fun LearnedList(
     sections: List<LearnedSection>,
+    learning: SkipLearning,
+    reportPlays: Boolean,
     miniPlayerVisible: Boolean,
     resetFocus: FocusRequester,
+    onLearning: (SkipLearning) -> Unit,
     onForget: (LearnedKind, LearnedItem) -> Unit,
     onForgetAll: () -> Unit,
 ) {
@@ -168,8 +175,16 @@ private fun LearnedList(
     val listFocus = rememberTvListFocus(isTV)
     // The rows' keys, and those of every item of the list in order: the focus has to skip
     // the introduction and the section titles.
-    val rowKeys = sections.flatMap { section -> section.items.map(section::keyOf) }
-    val itemKeys = listOf("intro") + sections.flatMap { section ->
+    val switches = buildList {
+        add(LearnSwitch("learn", R.string.autodj_learn, learning.on) { learning.copy(on = it) })
+        if (learning.on) {
+            add(LearnSwitch("learn_songs", R.string.search_section_songs, learning.songs) { learning.copy(songs = it) })
+            add(LearnSwitch("learn_artists", R.string.search_section_artists, learning.artists) { learning.copy(artists = it) })
+            add(LearnSwitch("learn_genres", R.string.autodj_learned_genres, learning.genres) { learning.copy(genres = it) })
+        }
+    }
+    val rowKeys = switches.map { it.key } + sections.flatMap { section -> section.items.map(section::keyOf) }
+    val itemKeys = switches.map { it.key } + "intro" + sections.flatMap { section ->
         listOf(section.kind.apiName) + section.items.map(section::keyOf)
     }
     TvListFocusEffect(listFocus, listState, keys = rowKeys, indexOf = { itemKeys.indexOf(it) })
@@ -179,9 +194,32 @@ private fun LearnedList(
         modifier = Modifier.fillMaxSize().then(listFocus.listModifier { rowKeys }),
         contentPadding = PaddingValues(bottom = if (miniPlayerVisible) 96.dp else 16.dp),
     ) {
+        items(switches, key = { it.key }) { switch ->
+            Box(Modifier.padding(start = if (switch.key == "learn") 0.dp else 16.dp)) {
+                SettingRow(
+                    label = stringResource(switch.labelRes),
+                    description = if (switch.key == "learn") stringResource(R.string.autodj_learn_desc) else null,
+                ) {
+                    Switch(
+                        checked = switch.on,
+                        onCheckedChange = { onLearning(switch.change(it)) },
+                        modifier = listFocus.itemModifier(switch.key, rowKeys.indexOf(switch.key)),
+                    )
+                }
+            }
+        }
         item(key = "intro") {
-            Text(
-                stringResource(R.string.autodj_learned_intro),
+            // Nothing to say when it learns from nothing.
+            if (learning.on && (learning.songs || learning.artists || learning.genres)) Text(
+                when {
+                    sections.isNotEmpty() -> stringResource(R.string.autodj_learned_intro)
+                    reportPlays -> stringResource(R.string.autodj_learned_empty) + "\n" +
+                        stringResource(R.string.autodj_learned_empty_desc)
+                    else -> stringResource(
+                        R.string.autodj_learned_report_off,
+                        stringResource(R.string.autodj_report_plays)
+                    )
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.textSecondary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -205,7 +243,7 @@ private fun LearnedList(
                 )
             }
         }
-        item(key = "reset") {
+        if (sections.isNotEmpty()) item(key = "reset") {
             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                 OutlinedButton(
                     onClick = onForgetAll,

@@ -447,7 +447,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">同步</string>
     <string name="autodj_sync">与 Velvet 使用相同设置</string>
-    <string name="autodj_sync_on_desc">在此处的更改也会应用到网页播放器和你的其他设备，反之亦然。速度、调性、流派、时长和艺人间隔仅在 Sharesonic 设备之间共享。</string>
+    <string name="autodj_sync_on_desc">在此处的更改也会应用到网页播放器和你的其他设备，反之亦然。只有艺人间隔仅在 Sharesonic 设备之间共享。速度、调性、流派和时长与网页播放器共享需要 Velvet 0.10.18 或更高版本。</string>
     <string name="autodj_sync_off_desc">以下设置仅保留在此设备上</string>
     <string name="autodj_sync_failed">无法从 Velvet 获取设置</string>
     <string name="autodj_sync_choice_title">要保留哪些设置？</string>
@@ -461,4 +461,9 @@
     <string name="player_error_missing">文件已不在服务器上</string>
     <string name="player_error_format">此设备无法读取该文件</string>
     <string name="player_error_other">错误：%1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">从跳过中学习</string>
+    <string name="autodj_learn_desc">选择跳过会影响什么。同样适用于网页播放器。需要 Velvet 0.10.18 或更高版本。</string>
+    <string name="autodj_learn_error">无法将此选择保存到 Velvet</string>
 </resources>

@@ -471,7 +471,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">Sync</string>
     <string name="autodj_sync">Same settings as on Velvet</string>
-    <string name="autodj_sync_on_desc">A change made here also applies to the web player and your other devices, and the other way round. Tempo, key, genres, track length and artist cooldown are shared between Sharesonic devices only.</string>
+    <string name="autodj_sync_on_desc">A change made here also applies to the web player and your other devices, and the other way round. Only the artist cooldown is shared between Sharesonic devices alone. Tempo, key, genres and track length need Velvet 0.10.18 or later on the web player.</string>
     <string name="autodj_sync_off_desc">The settings below stay on this device</string>
     <string name="autodj_sync_failed">Couldn\'t get the settings from Velvet</string>
     <string name="autodj_sync_choice_title">Which settings do you want to keep?</string>
@@ -485,4 +485,9 @@
     <string name="player_error_missing">The file is no longer on the server</string>
     <string name="player_error_format">This device can\'t read this file</string>
     <string name="player_error_other">Error: %1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">Learn from skips</string>
+    <string name="autodj_learn_desc">Choose what a skip counts against. This also applies to the web player. Needs Velvet 0.10.18 or later.</string>
+    <string name="autodj_learn_error">Couldn\'t save this choice on Velvet</string>
 </resources>

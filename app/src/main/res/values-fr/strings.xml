@@ -471,7 +471,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">Synchronisation</string>
     <string name="autodj_sync">Mêmes réglages que sur Velvet</string>
-    <string name="autodj_sync_on_desc">Un changement fait ici vaut aussi pour le lecteur web et vos autres appareils, et inversement. Le tempo, la tonalité, les genres, la durée et l\'espacement des artistes ne sont partagés qu\'entre appareils Sharesonic.</string>
+    <string name="autodj_sync_on_desc">Un changement fait ici vaut aussi pour le lecteur web et vos autres appareils, et inversement. Seul l\'espacement des artistes reste entre appareils Sharesonic. Tempo, tonalité, genres et durée demandent Velvet 0.10.18 ou plus récent pour le lecteur web.</string>
     <string name="autodj_sync_off_desc">Les réglages ci-dessous restent propres à cet appareil</string>
     <string name="autodj_sync_failed">Impossible de récupérer les réglages de Velvet</string>
     <string name="autodj_sync_choice_title">Quels réglages garder ?</string>
@@ -485,4 +485,9 @@
     <string name="player_error_missing">Le fichier n\'est plus sur le serveur</string>
     <string name="player_error_format">Cet appareil ne sait pas lire ce fichier</string>
     <string name="player_error_other">Erreur : %1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">Apprendre des passages</string>
+    <string name="autodj_learn_desc">Choisissez ce qui est moins joué quand vous passez un titre. Vaut aussi pour le lecteur web. Nécessite Velvet 0.10.18 ou plus récent.</string>
+    <string name="autodj_learn_error">Impossible d\'enregistrer ce choix sur Velvet</string>
 </resources>

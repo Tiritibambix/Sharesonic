@@ -462,7 +462,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">Synchronizacja</string>
     <string name="autodj_sync">Te same ustawienia co w Velvet</string>
-    <string name="autodj_sync_on_desc">Zmiana tutaj działa też w odtwarzaczu internetowym i na innych urządzeniach, i odwrotnie. Tempo, tonacja, gatunki, długość i przerwa między artystami są wspólne tylko dla urządzeń z Sharesonic.</string>
+    <string name="autodj_sync_on_desc">Zmiana tutaj działa też w odtwarzaczu internetowym i na innych urządzeniach, i odwrotnie. Tylko przerwa między artystami pozostaje między urządzeniami z Sharesonic. Tempo, tonacja, gatunki i długość wymagają Velvet 0.10.18 lub nowszego w odtwarzaczu internetowym.</string>
     <string name="autodj_sync_off_desc">Poniższe ustawienia dotyczą tylko tego urządzenia</string>
     <string name="autodj_sync_failed">Nie udało się pobrać ustawień z Velvet</string>
     <string name="autodj_sync_choice_title">Które ustawienia zachować?</string>
@@ -476,4 +476,9 @@
     <string name="player_error_missing">Pliku nie ma już na serwerze</string>
     <string name="player_error_format">To urządzenie nie obsługuje tego pliku</string>
     <string name="player_error_other">Błąd: %1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">Ucz się z pominięć</string>
+    <string name="autodj_learn_desc">Wybierz, na co wpływa pominięcie. Dotyczy też odtwarzacza internetowego. Wymaga Velvet 0.10.18 lub nowszego.</string>
+    <string name="autodj_learn_error">Nie udało się zapisać tego wyboru na Velvet</string>
 </resources>

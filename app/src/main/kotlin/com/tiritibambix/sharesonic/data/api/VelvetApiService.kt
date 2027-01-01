@@ -176,6 +176,12 @@ interface VelvetApiService {
         @Body request: SongCountRequest
     ): SongCountResponse
 
+    /** The same genres, in the groups the web player shows. */
+    @GET("api/v1/db/genre-groups")
+    suspend fun getGenreGroups(
+        @Header("x-access-token") token: String
+    ): com.tiritibambix.sharesonic.data.api.models.GenreGroupsResponse
+
     /** Genres of the library, the most frequent first. */
     @GET("api/v1/db/genres")
     suspend fun getGenres(@Header("x-access-token") token: String): GenresResponse

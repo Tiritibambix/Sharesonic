@@ -452,7 +452,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">Synchronisatie</string>
     <string name="autodj_sync">Dezelfde instellingen als in Velvet</string>
-    <string name="autodj_sync_on_desc">Een wijziging hier geldt ook voor de webspeler en je andere apparaten, en omgekeerd. Tempo, toonsoort, genres, lengte en artiestenpauze worden alleen tussen Sharesonic-apparaten gedeeld.</string>
+    <string name="autodj_sync_on_desc">Een wijziging hier geldt ook voor de webspeler en je andere apparaten, en omgekeerd. Alleen de artiestenpauze blijft tussen Sharesonic-apparaten. Tempo, toonsoort, genres en lengte vereisen Velvet 0.10.18 of nieuwer voor de webspeler.</string>
     <string name="autodj_sync_off_desc">De instellingen hieronder blijven op dit apparaat</string>
     <string name="autodj_sync_failed">Kan de instellingen niet ophalen bij Velvet</string>
     <string name="autodj_sync_choice_title">Welke instellingen wil je behouden?</string>
@@ -466,4 +466,9 @@
     <string name="player_error_missing">Het bestand staat niet meer op de server</string>
     <string name="player_error_format">Dit apparaat kan het bestand niet lezen</string>
     <string name="player_error_other">Fout: %1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">Leren van overgeslagen nummers</string>
+    <string name="autodj_learn_desc">Kies waar overslaan tegen telt. Geldt ook voor de webspeler. Vereist Velvet 0.10.18 of nieuwer.</string>
+    <string name="autodj_learn_error">Kon deze keuze niet op Velvet opslaan</string>
 </resources>

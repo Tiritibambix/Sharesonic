@@ -447,7 +447,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">同期</string>
     <string name="autodj_sync">Velvet と同じ設定を使う</string>
-    <string name="autodj_sync_on_desc">ここでの変更はウェブプレーヤーや他の端末にも反映され、その逆も同様です。テンポ、キー、ジャンル、曲の長さ、アーティストの間隔は Sharesonic の端末間でのみ共有されます。</string>
+    <string name="autodj_sync_on_desc">ここでの変更はウェブプレーヤーや他の端末にも反映され、その逆も同様です。アーティストの間隔だけは Sharesonic の端末間でのみ共有されます。テンポ、キー、ジャンル、曲の長さをウェブプレーヤーと共有するには Velvet 0.10.18 以降が必要です。</string>
     <string name="autodj_sync_off_desc">以下の設定はこの端末だけのものです</string>
     <string name="autodj_sync_failed">Velvet から設定を取得できませんでした</string>
     <string name="autodj_sync_choice_title">どちらの設定を残しますか？</string>
@@ -461,4 +461,9 @@
     <string name="player_error_missing">ファイルがサーバーにありません</string>
     <string name="player_error_format">この端末ではこのファイルを再生できません</string>
     <string name="player_error_other">エラー: %1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">スキップから学習</string>
+    <string name="autodj_learn_desc">スキップを何に反映するかを選びます。ウェブプレーヤーにも適用されます。Velvet 0.10.18 以降が必要です。</string>
+    <string name="autodj_learn_error">この設定を Velvet に保存できませんでした</string>
 </resources>

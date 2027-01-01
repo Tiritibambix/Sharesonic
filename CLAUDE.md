@@ -203,11 +203,17 @@ device's own, and stay as they are at that moment.
   through `user/settings`, `{ prefs: { key: string } }`, merged key by key by the server.
 * The web player's keys: `dj_similar`, `dj_min_rating` (0-10), `dj_vpaths` (JSON list; an empty one is ignored
   there, so "all libraries" is spelled out), `dj_filter_on`, `dj_filter_words`, `crossfade`. `null` means the web
-  player switched it off, a missing key that the server never got it. It reads them when its page loads, when
+  player (before 0.10.18) switched it off, a missing key that the server never got it. It reads them when its page loads, when
   its tab comes back after 30 s, and every 2 minutes while paused. It ignores `null` there, so always send "0".
-* Tempo, key, genres, track length and artist cooldown stay in the browser with the web player. They go under our
-  own key `sharesonic_autodj` (JSON), for Sharesonic devices only. The Auto-DJ on/off state and "Report plays" are
-  not shared.
+* Since Velvet 0.10.18 also `dj_bpm_cont`, `dj_bpm_tol` (1-20), `dj_harmonic`, `dj_genre_on`, `dj_genre_mode`,
+  `dj_genre_list` (an entry `GROUP:<name>` is a whole group, kept as is and expanded for each pick with
+  `GET /api/v1/db/genre-groups`), `dj_duration_on`, `dj_min_duration`, `dj_max_duration`, `dj_duration_unknown`.
+  For these `null` means never set: what is here stays. `dj_bpm_base` has no equivalent here and is left alone.
+* The artist cooldown goes under our own key `sharesonic_autodj` (JSON), for Sharesonic devices only. The Auto-DJ
+  on/off state and "Report plays" are not shared.
+* What a skip counts against (`dj_learn_skips`, `dj_learn_skip_songs` / `_artists` / `_genres`, on unless "0") is
+  applied by the server for every player: `SkipLearning`, set at the top of `LearnedSkipsScreen` whether or not
+  the switch above is on.
 * The last change wins. One made here sets `SYNC_PENDING` until the server has it, so a change made offline is sent
   later instead of being replaced. Changes are read when the app or an Auto-DJ settings screen opens.
 * Turning it on with different settings on each side asks which to keep (`FrostedChoiceDialog`).

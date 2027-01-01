@@ -452,7 +452,7 @@
     <!-- Auto-DJ settings shared with the server -->
     <string name="autodj_section_sync">Sincronização</string>
     <string name="autodj_sync">As mesmas definições do Velvet</string>
-    <string name="autodj_sync_on_desc">Uma alteração feita aqui também vale para o leitor web e os outros dispositivos, e vice-versa. O tempo, o tom, os géneros, a duração e o intervalo entre artistas só são partilhados entre dispositivos com Sharesonic.</string>
+    <string name="autodj_sync_on_desc">Uma alteração feita aqui também vale para o leitor web e os outros dispositivos, e vice-versa. Só o intervalo entre artistas fica entre dispositivos com Sharesonic. Tempo, tom, géneros e duração requerem o Velvet 0.10.18 ou posterior no leitor web.</string>
     <string name="autodj_sync_off_desc">As definições abaixo ficam neste dispositivo</string>
     <string name="autodj_sync_failed">Não foi possível obter as definições do Velvet</string>
     <string name="autodj_sync_choice_title">Que definições queres manter?</string>
@@ -466,4 +466,9 @@
     <string name="player_error_missing">O ficheiro já não está no servidor</string>
     <string name="player_error_format">Este dispositivo não consegue ler o ficheiro</string>
     <string name="player_error_other">Erro: %1$s</string>
+
+    <!-- What a skip counts against -->
+    <string name="autodj_learn">Aprender com o que salta</string>
+    <string name="autodj_learn_desc">Escolha o que é afetado quando salta uma faixa. Também vale para o leitor web. Requer o Velvet 0.10.18 ou posterior.</string>
+    <string name="autodj_learn_error">Não foi possível guardar esta escolha no Velvet</string>
 </resources>
